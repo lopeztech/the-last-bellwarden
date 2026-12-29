@@ -5,7 +5,7 @@ import { G, rng } from '../core/ctx.js';
 import { U, WIND_GLSL, stylize } from './materials.js';
 import { MACRO_GLSL } from './terrain.js';
 import { leafAtlas } from './paint.js';
-const DENS = { high: 1, medium: .5, low: .24 }, FADE = { high: 72, medium: 52, low: 36 }, CAP = { high: 24000, medium: 11000, low: 4500 };
+const DENS = { high: 1, medium: .5, light: .4, low: .24 }, FADE = { high: 72, medium: 52, light: 46, low: 36 }, CAP = { high: 24000, medium: 11000, light: 8000, low: 4500 };
 const shared = { uTime: U.uTime, uWind: U.uWind, uNoise: U.uNoise, uPlayer: U.uPlayer, uSunDir: U.uSunDir, uSunColor: U.uSunColor };
 const NOFLIP = 'float faceDirection = 1.; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;';
 const buf = (a, n) => new THREE.Float32BufferAttribute(a, n);
@@ -78,7 +78,7 @@ const BUILD = {
   dead(r) { const a0 = r() * 6.28, w = [tube([[0, -.3, 0, .42], [.3, 1.1, .1, .28], [-.15, 2.2, .3, .2], [.35, 3.5, 0, .1], [.15, 4.4, -.3, .02]], 7, 1.1, 1.5)]; for (let i = 0; i < 6; i++) { const a = a0 + i * 1.9, y = 1.5 + i * .42, d = r.range(1, 1.7); const p = [Math.cos(a) * d, y + r.range(.4, 1), Math.sin(a) * d]; w.push(tube([[0, y, .15, .11], [p[0] * .5, y + .12, p[2] * .5, .08], [...p, .045], [p[0] * 1.15 + r.range(-.3, .3), p[1] + r.range(.2, .6), p[2] * 1.15, .01]], 5)); w.push(tube([[p[0] * .6, y + .2, p[2] * .6, .05], [p[0] * .9, y - .05 + r.range(-.2, .4), p[2] * .6 + .3, .01]], 4)); } return { wood: finishWood(w, 1.6), cards: [] }; },
 };
 const BARK = { oak: 0x8a5a3c, blossom: 0x6d4540, birch: 0xe9e0d2, pine: 0x7a4c36, dead: 0x6a5a66 };
-const PLANTS = new Set(), PD = { high: 62, medium: 42, low: 28 };
+const PLANTS = new Set(), PD = { high: 62, medium: 42, light: 36, low: 28 };
 /** keep only the copies near the camera at the front of the instance buffer */
 function thin(im, full) { im.userData.thin = { m: im.instanceMatrix.array.slice(), c: im.instanceColor?.array.slice(), n: im.count, at: new THREE.Vector3(1e9, 0, 0), q: '', full }; PLANTS.add(im); return im; }
 function tickPlants(scene, cam) { const e = cam.matrixWorld.elements; for (const im of PLANTS) { const t = im.userData.thin; if (t.at.distanceToSquared(_cp.set(e[12], e[13], e[14])) < 9 && t.q === G.quality) continue; if (rootOf(im) !== scene) continue; t.at.copy(_cp); t.q = G.quality; const D = PD[G.quality] * t.full, M = im.instanceMatrix.array, C = im.instanceColor?.array; let k = 0; for (let i = 0; i < t.n; i++) { const o = i * 16, dx = t.m[o + 12] - _cp.x, dy = t.m[o + 13] - _cp.y, dz = t.m[o + 14] - _cp.z; if (dx * dx + dy * dy + dz * dz > D * D) continue; for (let j = 0; j < 16; j++) M[k * 16 + j] = t.m[o + j]; if (C) for (let j = 0; j < 3; j++) C[k * 3 + j] = t.c[i * 3 + j]; k++; } im.count = Math.max(1, k); im.visible = k > 0; im.instanceMatrix.needsUpdate = true; if (C) im.instanceColor.needsUpdate = true; } }

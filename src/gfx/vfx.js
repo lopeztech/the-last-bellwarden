@@ -55,7 +55,7 @@ export class Vfx {
     const shots = this.shots; this.shots = []; for (const s of shots) { this.#release(s, true); s.done(); } for (const L of this.lights) { L.t = L.dur; L.peak = 0; L.l.intensity = 0; }
   }
   update(dt) {
-    if (G.scene && G.scene !== this.scene) this.attach(G.scene); const scene = this.scene, cam = G.camera; if (!scene || !cam) return; this.t += dt; SH.uT.value = this.t; for (const p of this.pools) p.now = this.t; const F = this.F; F.q = G.quality === 'low' ? .5 : G.quality === 'medium' ? .75 : 1; cam.updateWorldMatrix?.(true, false); F.cam.setFromMatrixPosition(cam.matrixWorld); this.#ambient(dt);
+    if (G.scene && G.scene !== this.scene) this.attach(G.scene); const scene = this.scene, cam = G.camera; if (!scene || !cam) return; this.t += dt; SH.uT.value = this.t; for (const p of this.pools) p.now = this.t; const F = this.F; F.q = G.quality === 'low' ? .5 : G.quality === 'medium' || G.quality === 'light' ? .75 : 1; cam.updateWorldMatrix?.(true, false); F.cam.setFromMatrixPosition(cam.matrixWorld); this.#ambient(dt);
     for (let i = this.later.length - 1; i >= 0; i--) if (this.later[i].t <= this.t) { const l = this.later[i]; this.later.splice(i, 1); l.f(); }
     this.flames.begin(); const A = this.active; for (let i = A.length - 1; i >= 0; i--) {
       const e = A[i]; if (e.stopped && !e.def.linger) { this.#release(e); A[i] = A[A.length - 1]; A.pop(); continue; } if (e.stopped) { e.dying = (e.dying ?? 0) + dt; if (e.dying > e.def.linger) { this.#release(e); A[i] = A[A.length - 1]; A.pop(); continue; } }

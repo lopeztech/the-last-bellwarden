@@ -6,7 +6,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { chromium } from 'playwright';
 import { serve } from './serve.mjs';
-import { VIEWS, ARENAS, photograph, judge } from './look.mjs';
+import { VIEWS, LIGHT_VIEWS, LIGHT_BUDGET, ARENAS, photograph, judge } from './look.mjs';
 import { STORY } from './story.mjs';
 import { ENCOUNTERS } from '../../src/data/encounters.js';
 
@@ -144,6 +144,22 @@ check('a save from the first release still loads', async page => {
   assert(s.items && s.settings, 'the old save was not filled in with newer fields');
 });
 
+check('a save keeps its Graphics choice, and Auto suits the machine', async page => {
+  // Pretend to be Chrome on a 2018 MacBook Air
+  await page.addInitScript(() => { const P = WebGL2RenderingContext.prototype, real = P.getParameter; P.getParameter = function (k) { return k === 0x9246 ? 'ANGLE (Intel Inc., ANGLE Metal Renderer: Intel(R) UHD Graphics 617, Unspecified Version)' : real.call(this, k); }; });
+  const start = async settings => {
+    await page.goto('about:blank'); await page.goto(server.url); await page.evaluate(s => { localStorage.clear(); if (s) localStorage.setItem('bellfall.settings.v1', JSON.stringify(s)); }, settings);
+    await page.goto(server.url); await page.waitForFunction(() => window.G?.ready || window.G?.failed, null, { timeout: 120_000 });
+    return page.evaluate(() => `${G.gfx.picked}/${G.quality}`);
+  };
+  for (const [what, settings, want] of [['a new player', null, 'auto/light'], ['an older save on the old default', { quality: 'high' }, 'auto/light'], ['an older save set to low', { quality: 'low' }, 'low/low'], ['a player who picked high', { quality: 'high', graphics: 'high' }, 'high/high']]) {
+    const got = await start(settings); assert(got === want, `${what} got ${got}, expected ${want}`);
+  }
+  // what Auto learnt has to outlive walking into another zone
+  const kept = await page.evaluate(() => { G.ui.setSetting('graphics', 'auto'); G.gfx.pacer.step = 2; G.gfx.resize(); G.bus.emit('zone', 'overworld'); return `${G.quality} at ${G.gfx.renderScale}`; });
+  assert(kept === 'light at 0.76', `after a zone change Auto was ${kept}`);
+});
+
 for (const zone of ['overworld', 'undercroft']) check(`explore the ${zone} from every entry point`, async page => {
   await intoZone(page, zone);
   const spawns = await page.evaluate(() => Object.keys(G.zone.spawns));
@@ -166,6 +182,15 @@ for (const [place, [zone, spawns]] of Object.entries(VIEWS)) check(`look at the 
     await page.evaluate(([z, s]) => { G.flow.goto(z, s).catch(e => console.error(e)); }, [zone, spawn]);
     await simUntil(page, `G.mode !== 'transition' && !G.flow.busy`, { what: `${spawn} to load` }); await sim(page, 1.5);
     judge(`${zone}-${spawn}`, await photograph(page), OUT);
+  }
+});
+check('look at the light tier', async page => {
+  await intoZone(page, 'overworld', 'light');
+  for (const spot of LIGHT_VIEWS) {
+    page.doing = spot; const [zone, spawn] = spot.split('-');
+    await page.evaluate(([z, s]) => { G.flow.goto(z, s).catch(e => console.error(e)); }, [zone, spawn]);
+    await simUntil(page, `G.mode !== 'transition' && !G.flow.busy`, { what: `${spawn} to load` }); await sim(page, 1.5);
+    judge(`light-${spot}`, await photograph(page), OUT, LIGHT_BUDGET);
   }
 });
 check('look at every arena', async page => {

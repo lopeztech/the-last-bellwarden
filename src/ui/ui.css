@@ -218,3 +218,5 @@ html,body{margin:0;height:100%;background:#0a1626;color:var(--cream);overflow:hi
 .croll .tlogo{width:min(24rem,70vw);margin-bottom:3rem}#ui .croll h3{font:700 1.250rem/1.3 var(--display);color:var(--brass-hi);margin:2.4rem 0 .35rem}#ui .croll p{margin:.15rem 0;font-size:1.250rem;line-height:1.4;color:var(--cream)}.croll small{font-size:1.050rem;color:#b9c8dc}
 #ui .croll .last{margin-top:9rem;padding-bottom:42vh;font-size:1.700rem;font-family:var(--display)}
 .cskip{position:absolute;right:2rem;bottom:1.6rem;color:var(--cream);opacity:.75}
+/* blurring the live view behind the menu is dear on graphics built into the processor, and the shade is nearly solid anyway */
+[data-gfx=light] .mshade,[data-gfx=low] .mshade{backdrop-filter:none}

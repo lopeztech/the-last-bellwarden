@@ -9,13 +9,16 @@ import { SKY, createSky } from './sky.js';
 import { Post } from './post.js';
 import { WATER } from './water.js';
 import { tickFoliage, releaseFoliage } from './foliage.js';
+import { Pacer, guessTier } from './adapt.js';
 export { createSky, createMurk, createDistantIslands, createClouds } from './sky.js';
 
-/** What each tier really buys. mp = megapixel cap for the 3D view */
+/** What each tier really buys. mp = megapixel cap for the 3D view. dofDiv = how much smaller the background blur is drawn. lite = cheaper rock and brush shading.
+ *  light is for graphics built into the processor (2018 MacBook Air and the like): one sharp pixel per point, and the costly passes left out or shrunk. */
 export const TIERS = {
   high: { mp: 2.3, dpr: 1.5, split: 26, casterMin: .42, detail: .008, charD: 60, shadowEvery: 1, shadow: 1536, ao: true, aoSamples: 16, bloomLevels: 6, shafts: true, dof: true, smaa: 2, edges: true },
   medium: { mp: 1.45, dpr: 1.25, split: 20, casterMin: .6, detail: .014, charD: 42, shadowEvery: 2, shadow: 1024, ao: true, aoSamples: 8, bloomLevels: 5, shafts: true, dof: true, smaa: 1, edges: true },
-  low: { mp: .72, dpr: 1, split: 15, casterMin: 1.1, detail: .024, charD: 30, shadowEvery: 3, shadow: 640, ao: false, bloomLevels: 4, shafts: false, dof: false, smaa: 0, edges: false },
+  light: { mp: 1.15, dpr: 1, split: 18, casterMin: .8, detail: .017, charD: 38, shadowEvery: 2, shadow: 1024, ao: false, bloomLevels: 5, shafts: true, dof: true, dofDiv: 4, smaa: 1, edges: true, lite: true },
+  low: { mp: .72, dpr: 1, split: 15, casterMin: 1.1, detail: .024, charD: 30, shadowEvery: 3, shadow: 640, ao: false, bloomLevels: 4, shafts: false, dof: false, smaa: 0, edges: false, lite: true },
 };
 const isCol = k => /^(sun|hemiSky|hemiGround|rim|fog|fogSun|low|skyTop|skyMid|skyLow|skyBelow|skySun|cloudLit|cloudShade|auroraC|shadowTint|highTint)$/.test(k);
 const parse = name => { const s = PRESETS[name] ?? (console.warn('no lighting preset', name), PRESETS.meadow), o = { name }; for (const k in s) o[k] = isCol(k) ? new THREE.Color(s[k]) : Array.isArray(s[k]) ? new THREE.Vector3(...s[k]).normalize() : s[k]; return o; };
@@ -25,10 +28,15 @@ const seen = new WeakSet(), _bs = new THREE.Sphere(), _c3 = new THREE.Vector3(),
 export class Gfx {
   constructor(canvas) {
     const r = this.renderer = G.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false }); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.NoToneMapping; r.info.autoReset = false; r.autoClear = true; r.setClearColor(0x070c18, 1);
-    this.env = new Map(); this.post = new Post(r); this.focusTarget = null; this.renderScale = 1; this.auto = true; this.stats = { calls: 0, triangles: 0, ms: 16 }; this.q = TIERS[G.quality] ?? TIERS.high; this._shake = { a: 0, t: 0, d: 1, s: 0 }; this._flash = { c: new THREE.Color(), t: 0, d: 1, k: 0, v: new THREE.Vector4() }; this._dof = { d: 10, k: 0, td: 10, tk: 0 }; this._punch = 0; this._bad = 0; this._good = 0; this._n = rng(5); this.live = null; this.warming = null; this.covered = false; this._tok = 0;
-    addEventListener('resize', () => this.resize());
+    this.env = new Map(); this.post = new Post(r); this.focusTarget = null; this.auto = true; this.pacer = new Pacer(G.quality); this.stats = { calls: 0, triangles: 0, ms: 16 }; this.q = TIERS[G.quality] ?? TIERS.high; this._shake = { a: 0, t: 0, d: 1, s: 0 }; this._flash = { c: new THREE.Color(), t: 0, d: 1, k: 0, v: new THREE.Vector4() }; this._dof = { d: 10, k: 0, td: 10, tk: 0 }; this._punch = 0; this._n = rng(5); this.live = null; this.warming = null; this.covered = false; this._tok = 0;
+    addEventListener('resize', () => this.resize()); G.bus.on('zone', () => this.pacer.fresh());
   }
-  setQuality(q) { if (!TIERS[q]) q = 'high'; G.quality = q; this.q = TIERS[q]; this.renderScale = 1; this._bad = 0; if (!this._baked && G.assets?.props.size) { this._baked = true; for (const p of G.assets.props.values()) bakeBase(p); } for (const e of this.env.values()) this.#shadowSize(e); this.resize(); G.bus.emit('quality', q); }
+  /** the name of the graphics card, as far as the browser tells */
+  get card() { if (this._card === undefined) { const gl = this.renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); this._card = String((x && gl.getParameter(x.UNMASKED_RENDERER_WEBGL)) || gl.getParameter(gl.RENDERER) || ''); } return this._card; }
+  get renderScale() { return this.pacer.scale; }
+  /** what the player picked: 'auto' or a tier. Auto starts from a guess and moves between tiers; a picked tier stays, and only its resolution may ease down. */
+  setQuality(q) { const auto = !TIERS[q]; this.picked = auto ? 'auto' : q; this.pacer.set(auto ? guessTier(this.card, navigator.hardwareConcurrency) : q, auto); this.#useTier(); }
+  #useTier() { const q = G.quality = this.pacer.tier; this.q = TIERS[q]; U.uLite.value = this.q.lite ? 1 : 0; document.body.dataset.gfx = q; if (!this._baked && G.assets?.props.size) { this._baked = true; for (const p of G.assets.props.values()) bakeBase(p); } for (const e of this.env.values()) this.#shadowSize(e); this.resize(); G.bus.emit('quality', q); }
   #shadowSize(e) { e.sun.shadow.mapSize.set(this.q.shadow, this.q.shadow); }
   resize() {
     const w = Math.max(2, innerWidth), h = Math.max(2, innerHeight), r = this.renderer, q = this.q; let pr = Math.min(devicePixelRatio || 1, q.dpr); pr = Math.min(pr, Math.sqrt(q.mp * 1e6 / (w * h))) * this.renderScale; r.setPixelRatio(pr); r.setSize(w, h, false); r.getDrawingBufferSize(_s2); this.post.configure(q, _s2.x, _s2.y); this.w = _s2.x; this.h = _s2.y; if (G.camera?.isPerspectiveCamera) { G.camera.aspect = w / h; G.camera.updateProjectionMatrix(); }
@@ -66,7 +74,7 @@ export class Gfx {
   setDof(focusDistance, strength = 1) { this._dof.td = focusDistance || 10; this._dof.tk = focusDistance ? strength : 0; }
   releaseScene(scene) { const e = this.env.get(scene); if (!e) return; e.sun.dispose(); releaseFoliage(scene); if (e.sky) { e.sky.geometry.dispose(); e.sky.material.dispose(); } this.env.delete(scene); if (this.live === e) this.live = null; }
   render(dt) {
-    const r = this.renderer, e = this.env.get(G.scene), w = this.post.wipe; U.uTime.value = G.time.now; if (!G.manual) this.#watch(dt); r.info.reset();
+    const r = this.renderer, e = this.env.get(G.scene), w = this.post.wipe; U.uTime.value = G.time.now; if (!G.manual) this.#watch(); r.info.reset();
     if (w.full || !e) { if (w.active) w.render(r, this.w, this.h); else { r.setRenderTarget(null); r.clear(); } return; }
     if (w.phase === 'in' && w.kind === 'shatter' && !w.need) { w.render(r, this.w, this.h); return; }          // the world is frozen in the glass
     if (this.live !== e) this.live = e; const c = G.camera, p = e.p; this.#apply(e, G.scene); const P = G.player; if (P?.position && P.zone?.scene === G.scene) U.uPlayer.value.copy(P.position); else U.uPlayer.value.set(0, -999, 0); e.sun.shadow.focus = this.focusTarget ?? (U.uPlayer.value.y > -900 ? U.uPlayer.value : null);
@@ -89,10 +97,10 @@ export class Gfx {
   #adopt(scene) { scene.traverse(o => { if (!o.isSkinnedMesh || o.frustumCulled || seen.has(o)) return; seen.add(o); const b = o.skeleton?.bones[0]; if (!b) return; o.updateWorldMatrix(true, false); b.updateWorldMatrix(true, false); const k = b.matrixWorld.getMaxScaleOnAxis(); _p.setFromMatrixPosition(b.matrixWorld); _p.y += k; o.boundingSphere = new THREE.Sphere(_p.clone(), 2.6 * k).applyMatrix4(_im.copy(o.matrixWorld).invert()); o.frustumCulled = true; }); }
   #world(c) { const r = this.renderer; r.setRenderTarget(this.post.scene); r.clear(); r.render(G.scene, c); }
   #history(c) { this.post.keepHistory(c); WATER.uHistC.value = this.post.histC.texture; WATER.uHistD.value = this.post.histD.texture; WATER.uHistVP.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); WATER.uHistOn.value = 1; }
-  /** step quality down when the frame rate stays poor for several seconds of ordinary play */
-  #watch(dt) {
-    const now = performance.now(); dt = Math.min(1.5, (now - (this._last ?? now)) / 1000); this._last = now; if (!(dt > 0)) return;          // the loop's own dt is capped, so measure
-    this.stats.ms = damp(this.stats.ms, dt * 1000, 2, dt); if (!this.auto || document.hidden || this.covered || !(G.mode === 'field' || G.mode === 'battle') ) { this._bad = 0; return; } this._bad = this.stats.ms > 25 ? this._bad + Math.min(dt, .4) : Math.max(0, this._bad - dt * 2);
-    if (this._bad > 4) { this._bad = -3; if (this.renderScale > .8 && G.quality !== 'low') { this.renderScale = .78; this.resize(); } else if (G.quality === 'high') this.setQuality('medium'); else if (G.quality === 'medium') this.setQuality('low'); else if (this.renderScale > .7) { this.renderScale *= .85; this.resize(); } else this.auto = false; }
+  /** hand the length of each ordinary frame to the pacer, and follow what it decides */
+  #watch() {
+    const now = performance.now(), sec = (now - (this._last ?? now)) / 1000; this._last = now; if (!(sec > 0)) return;          // the loop's own dt is capped, so measure
+    this.stats.ms = damp(this.stats.ms, Math.min(1.5, sec) * 1000, 2, Math.min(1.5, sec)); if (!this.auto || document.hidden || this.covered || !(G.mode === 'field' || G.mode === 'battle')) { this.pacer.pause(); return; }
+    if (!this.pacer.frame(sec)) return; if (this.pacer.tier !== G.quality) this.#useTier(); else this.resize();
   }
 }

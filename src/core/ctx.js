@@ -3,7 +3,7 @@ export const G = {
   renderer: null, canvas: null,
   scene: null, camera: null,          // the view being rendered right now
   time: { now: 0, dt: 0, scale: 1, frame: 0 },
-  quality: 'high',                    // 'high' | 'medium' | 'low'
+  quality: 'high',                    // 'high' | 'medium' | 'light' | 'low' : the tier in use, which Auto may change
   mode: 'boot',                       // 'boot'|'title'|'field'|'dialogue'|'menu'|'cutscene'|'battle'|'transition'|'ending'
   bus: null, input: null, assets: null, state: null,
   gfx: null, vfx: null, audio: null, ui: null,

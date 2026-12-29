@@ -17,7 +17,8 @@ export class UI {
   }
   // ---- settings live beside the save, so they survive new games
   readSettings() { try { return JSON.parse(localStorage.getItem(SET)) ?? {}; } catch { return {}; } }
-  applySettings(over) { const s = Object.assign(G.state.settings, over); s.textSpeed ??= 1; G.audio.setVolumes({ music: s.music, sfx: s.sfx }); G.input.sens = s.sens; G.input.invertY = s.invertY; if (!G.params.has('q') && s.quality && s.quality !== G.quality) { G.quality = s.quality; G.gfx.setQuality(s.quality); } }
+  applySettings(over) { const s = Object.assign(G.state.settings, over); s.textSpeed ??= 1; G.audio.setVolumes({ music: s.music, sfx: s.sfx }); G.input.sens = s.sens; G.input.invertY = s.invertY; // 'high' used to be the default that nobody chose, so in an older save it means Auto
+    s.graphics ??= s.quality && s.quality !== 'high' ? s.quality : 'auto'; if (!G.params.has('q') && s.graphics !== G.gfx.picked) G.gfx.setQuality(s.graphics); }
   setSetting(k, v) { G.state.settings[k] = v; this.applySettings(); try { localStorage.setItem(SET, JSON.stringify(G.state.settings)); } catch { } }
   // ---- layers: {el, nav, close}
   push(el, navOpts = {}) { const nav = navOpts.nav ?? new Nav(el, navOpts); const L = { el, nav }; el.classList.add('layer'); if (!el.parentNode) this.root.append(el); this.layers.push(L); return L; }
