@@ -1,0 +1,81 @@
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# One live run per pull request (or per branch). A newer push cancels the run it replaces.
+# cancel-closed.yml uses the same group name to stop runs whose pull request has closed.
+concurrency:
+  group: checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  code:
+    name: Code and assets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Broken code, missing files and missing exports
+        run: npm run check:code
+      - name: Damaged or missing art
+        if: ${{ !cancelled() }}
+        run: npm run check:assets
+
+  play:
+    name: Playthrough (${{ matrix.part }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        # Each is a word in the names of the checks in tools/check/play.mjs
+        part: [save, explore, battle]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps --only-shell chromium
+      - name: Play the game
+        run: npm run check:play -- ${{ matrix.part }}
+      - name: Keep screenshots of what failed
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: failed-${{ matrix.part }}
+          path: check-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # The one check that main requires. It fails unless every job above passed, so a skipped
+  # or cancelled job can never count as a pass.
+  ready:
+    name: Ready to merge
+    if: always()
+    needs: [code, play]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - env:
+          PASSED: ${{ needs.code.result == 'success' && needs.play.result == 'success' }}
+        run: |
+          echo "Every check passed: $PASSED"
+          test "$PASSED" = true
