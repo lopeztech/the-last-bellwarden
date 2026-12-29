@@ -6,6 +6,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { chromium } from 'playwright';
 import { serve } from './serve.mjs';
+import { VIEWS, ARENAS, photograph, judge } from './look.mjs';
+import { STORY } from './story.mjs';
 import { ENCOUNTERS } from '../../src/data/encounters.js';
 
 const only = process.argv[2] ?? '', OUT = 'check-results';
@@ -30,6 +32,9 @@ async function perform({ name, run }) {
   page.on('response', r => { if (r.status() >= 400) note(`${r.status()}: ${r.url()}`); });
   page.crashed = new Promise((_, no) => page.once('pageerror', () => no(new Error('the page broke'))));
   page.crashed.catch(() => {});
+  await page.addInitScript({ path: new URL('./driver.mjs', import.meta.url).pathname });
+  // The same dice every time, so a failure can be repeated.
+  await page.addInitScript(() => { let s = 20261229; Math.random = () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; });
   // Take the clock away from the page before the first frame.
   await page.addInitScript(() => { let g; Object.defineProperty(window, 'G', { get: () => g, set: v => { g = v; g.manual = true; } }); });
 
@@ -52,8 +57,8 @@ async function perform({ name, run }) {
 }
 
 const assert = (ok, message) => { if (!ok) throw new Error(message); };
-const open = async (page, query = '') => {
-  await page.goto(`${server.url}?q=low${query}`);
+const open = async (page, query = '', quality = 'low') => {
+  await page.goto(`${server.url}?q=${quality}${query}`);
   // A module that will not parse never sets G, so stop at the first page error too.
   await Promise.race([page.crashed, page.waitForFunction(() => window.G?.ready || window.G?.failed, null, { timeout: 120_000 })]);
   const failed = await page.evaluate(() => G.failed?.message);
@@ -74,7 +79,7 @@ const draw = page => page.evaluate(() => {
   G.draw(); const gl = G.gfx.renderer?.getContext?.() ?? G.renderer.getContext(); const e = gl.getError();
   if (e) throw new Error(`WebGL error ${e} while drawing`);
 });
-const intoZone = async (page, zone) => { await open(page, `&dev=1&zone=${zone}`); await simUntil(page, `G.mode === 'field' && !G.flow.busy`, { what: `the ${zone} to load` }); };
+const intoZone = async (page, zone, quality) => { await open(page, `&dev=1&zone=${zone}`, quality); await simUntil(page, `G.mode === 'field' && !G.flow.busy`, { what: `the ${zone} to load` }); };
 
 check('new game, walk, jump, save and continue', async page => {
   await open(page);
@@ -103,6 +108,33 @@ check('new game, walk, jump, save and continue', async page => {
   assert(after === before, `saved ${before} glints but loaded ${after}`);
 });
 
+check('story from the first morning to the ending', async page => {
+  await open(page);
+  await simUntil(page, `document.querySelector('.titem')`, { what: 'the title menu' });
+  await simUntil(page, `document.querySelector('.intro')`, { press: 'confirm', what: 'the opening story' });
+  await simUntil(page, `G.zone`, { press: 'cancel', what: 'the island' });
+  await page.evaluate(async () => { G.state.settings.textSpeed = 9; G.state.settings.battleSpeed = 2; await D.settle('the opening scene to finish'); });
+  for (const [name, step] of STORY) { page.doing = name; const t = Date.now(); await page.evaluate(step); if (process.env.VERBOSE) console.log(`       ${name} (${((Date.now() - t) / 1000).toFixed(1)} s)`); }
+  page.doing = 'ringing the Great Bell';
+  await page.evaluate(async () => { const e = D.entity('ring_bell'); await D.put(e.pos.x, e.pos.y + .2, e.pos.z + 1); D.tap('interact'); await G.sim(.3); await D.until(() => G.mode === 'ending', 'the ending to begin', 240); });
+  // the game goes back to its title when the credits end
+  const home = page.waitForEvent('load', { timeout: 120_000 }).then(() => true);
+  const credits = page.evaluate(() => D.until(() => false, 'the credits to end', 240)).catch(e => { if (!/navigat|destroyed|closed/i.test(e.message)) throw e; });
+  await Promise.race([home, credits.then(() => home)]);
+  await page.waitForFunction(() => window.G?.ready, null, { timeout: 60_000 });
+  const s = await page.evaluate(async () => (await import('/src/data/state.js')).load());
+  assert(s?.flags.finished, 'the finished game was not saved');
+});
+
+check('story travel does not pile up memory', async page => {
+  await intoZone(page, 'overworld');
+  const visit = zone => page.evaluate(async z => { G.flow.goto(z).catch(e => console.error(e)); await G.sim(.5); await D.settle(z); await G.sim(1); G.draw(); const m = G.gfx.renderer.info.memory; return { geometries: m.geometries, textures: m.textures }; }, zone);
+  const round = async () => { await visit('undercroft'); return visit('overworld'); };
+  await round(); const first = await round(); await round(); const last = await round();
+  if (process.env.VERBOSE) console.log('       ', first, last);
+  for (const k of ['geometries', 'textures']) assert(last[k] <= first[k] * 1.1 + 5, `${k} grew from ${first[k]} to ${last[k]} over two trips to the Undercroft and back`);
+});
+
 check('a save from the first release still loads', async page => {
   // The keys keep the game's first name on purpose. Renaming them would wipe every player's progress.
   await page.addInitScript(() => localStorage.setItem('bellfall.save.v1', JSON.stringify({ v: 1, party: [], glints: 321, quest: 'undercroft', zone: 'overworld', spawn: 'village_start', flags: { marshal_defeated: true } })));
@@ -124,6 +156,27 @@ for (const zone of ['overworld', 'undercroft']) check(`explore the ${zone} from 
     const p = await page.evaluate(s => { const b = G.player.body.position, at = G.zone.spawns[s].pos; return { ok: [b.x, b.y, b.z].every(Number.isFinite), off: b.distanceTo(at), y: b.y, kill: G.zone.killY }; }, spawn);
     assert(p.ok && p.y > p.kill && p.off < 6, `at ${zone}/${spawn} Bram ended ${p.off.toFixed(1)} units from the entry point`);
     await draw(page);
+  }
+});
+
+for (const [place, [zone, spawns]] of Object.entries(VIEWS)) check(`look at the ${place}`, async page => {
+  await intoZone(page, zone, 'high');
+  for (const spawn of spawns) {
+    page.doing = spawn;
+    await page.evaluate(([z, s]) => { G.flow.goto(z, s).catch(e => console.error(e)); }, [zone, spawn]);
+    await simUntil(page, `G.mode !== 'transition' && !G.flow.busy`, { what: `${spawn} to load` }); await sim(page, 1.5);
+    judge(`${zone}-${spawn}`, await photograph(page), OUT);
+  }
+});
+check('look at every arena', async page => {
+  await open(page, '&dev=1&zone=none', 'high');
+  for (const [arena, id] of Object.entries(ARENAS)) {
+    page.doing = arena;
+    await page.evaluate(([id, arena]) => { window.fight = null; G.flow.battle(id, { arena }).then(r => { window.fight = r; }, e => console.error(e)); }, [id, arena]);
+    await simUntil(page, `G.battle.active && G.battle.ui.finish`, { limit: 90, what: 'the first turn' });
+    judge(`battle-${arena}`, await photograph(page), OUT);
+    await page.evaluate(() => { for (const f of G.battle.combat.foes) f.hp = 1; for (const h of G.battle.combat.heroes) { h.hp = h.hpMax = 9999; } });
+    await simUntil(page, `window.fight`, { press: 'confirm', limit: 200, what: 'the battle to end' });
   }
 });
 

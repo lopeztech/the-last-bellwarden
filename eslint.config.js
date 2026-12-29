@@ -17,5 +17,5 @@ export default [
   { files: ['src/**/*.js'], languageOptions: { globals: globals.browser }, rules: bugsOnly },
   // Known and harmless: a shader helper sets `uniforms` twice on purpose.
   { files: ['src/world/overworld/ambient.js'], rules: { 'no-dupe-keys': 'off' } },
-  { files: ['tools/**/*.mjs'], languageOptions: { globals: { ...globals.node, ...globals.browser, G: 'readonly' } }, rules: bugsOnly },
+  { files: ['tools/**/*.mjs'], languageOptions: { globals: { ...globals.node, ...globals.browser, G: 'readonly', D: 'readonly', THREE: 'readonly' } }, rules: bugsOnly },
 ];

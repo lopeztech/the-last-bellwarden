@@ -12,5 +12,8 @@ export class Zone {
   onUpdate(f) { this.updaters.push(f); }
   update(dt) { for (const f of this.updaters) f(dt); this.entities.updatePlatforms?.(dt); this.physics.sync(); this.entities.update(dt); }
   /** called when the player falls below killY etc. */
-  dispose() { for (const e of [...this.entities.list]) e.dispose?.(); this.scene.traverse(o => { if (o.isInstancedMesh) o.dispose(); }); G.gfx.releaseScene?.(this.scene); }
+  dispose() {
+    // Free every mesh the zone put on the graphics card. Shared ones (kit props) are simply uploaded again when next drawn.
+    const free = o => { if (o.isInstancedMesh) o.dispose(); o.geometry?.dispose(); o.skeleton?.dispose(); for (const m of [o.material].flat()) if (m?.map?.isCanvasTexture) m.map.dispose(); }; for (const e of [...this.entities.list]) { e.dispose?.(); e.root?.traverse(free); } this.scene.traverse(free); G.gfx.releaseScene?.(this.scene);
+  }
 }
