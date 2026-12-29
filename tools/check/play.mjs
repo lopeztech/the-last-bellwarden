@@ -172,9 +172,6 @@ for (const zone of ['overworld', 'undercroft']) check(`explore the ${zone} from 
     const p = await page.evaluate(s => { const b = G.player.body.position, at = G.zone.spawns[s].pos; return { ok: [b.x, b.y, b.z].every(Number.isFinite), off: b.distanceTo(at), y: b.y, kill: G.zone.killY }; }, spawn);
     assert(p.ok && p.y > p.kill && p.off < 6, `at ${zone}/${spawn} Bram ended ${p.off.toFixed(1)} units from the entry point`);
     await draw(page);
-    // Still objects skip their matrix sums (src/core/still.js). Work every one out the long way and compare.
-    const stale = await page.evaluate(() => { G.scene.updateMatrixWorld(); const bad = []; const go = (o, up) => { const l = o.matrixAutoUpdate && !o.pivot ? new THREE.Matrix4().compose(o.position, o.quaternion, o.scale) : o.matrix, w = up ? new THREE.Matrix4().multiplyMatrices(up, l) : l; if (w.elements.some((v, i) => !(Math.abs(v - o.matrixWorld.elements[i]) < 1e-3))) bad.push(o.name || o.type); for (const c of o.children) go(c, w); }; go(G.scene, null); return bad; });
-    assert(!stale.length, `${stale.length} objects are drawn in the wrong place, starting with ${stale.slice(0, 5).join(', ')}`);
   }
 });
 

@@ -1,6 +1,5 @@
 // Boot, game loop and top-level flow. OWNER: core.
 import * as THREE from 'three';
-import './core/still.js';
 import { G, tickTimers, wait } from './core/ctx.js';
 import { Input } from './core/input.js';
 import { Assets } from './core/assets.js';
