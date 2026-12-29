@@ -1,5 +1,6 @@
 // Boot, game loop and top-level flow. OWNER: core.
 import * as THREE from 'three';
+import './core/still.js';
 import { G, tickTimers, wait } from './core/ctx.js';
 import { Input } from './core/input.js';
 import { Assets } from './core/assets.js';
@@ -53,10 +54,10 @@ G.draw = () => G.gfx.render(0.0001);
 async function boot() {
   const bar = document.getElementById('bootbar'), msg = document.getElementById('bootmsg');
   try {
-    G.canvas = document.getElementById('game'); G.quality = P.get('q') ?? 'high'; G.gfx = new Gfx(G.canvas); G.input = new Input(G.canvas); G.state = newState(); G.vfx = new Vfx(); G.audio = new Audio(); G.ui = new UI(document.getElementById('ui')); G.assets = new Assets();
+    G.canvas = document.getElementById('game'); G.quality = P.get('q') ?? 'light'; G.gfx = new Gfx(G.canvas); G.input = new Input(G.canvas); G.state = newState(); G.vfx = new Vfx(); G.audio = new Audio(); G.ui = new UI(document.getElementById('ui')); G.assets = new Assets();
     for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => G.audio.unlock(), { once: true });
     await G.assets.loadAll(p => { bar.style.width = p * 100 + '%'; }); G.battle = new Battle(); G.player = new Player();
-    G.gfx.setQuality(G.quality);
+    G.gfx.setQuality(P.get('q') ?? 'auto');
     let last = performance.now(); const loop = t => { requestAnimationFrame(loop); if (G.manual) { last = t; return; } const dt = Math.min(.1, (t - last) / 1000); last = t; try { step(dt); if (G.scene) G.gfx.render(dt); } catch (e) { if (!loop.err) console.error(e); loop.err = 1; } }; requestAnimationFrame(loop);
     document.getElementById('boot').remove(); G.ready = true; G.bus.emit('ready');
     // ?dev=1&zone=undercroft&spawn=hall&battle=enc&party=all&flags=a,b jumps straight in

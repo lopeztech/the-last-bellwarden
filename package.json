@@ -4,7 +4,7 @@
   "type": "module",
   "description": "Developer checks only. The game itself has no build step and no runtime packages.",
   "scripts": {
-    "check:code": "eslint src tools && node tools/check/modules.mjs",
+    "check:code": "eslint src tools && node tools/check/modules.mjs && node tools/check/adapt.mjs",
     "check:assets": "node tools/check/assets.mjs",
     "check:play": "node tools/check/play.mjs",
     "check": "npm run check:code && npm run check:assets && npm run check:play"

@@ -14,6 +14,9 @@ export const VIEWS = {
   skystair: ['overworld', ['skystair_base', 'skystair_mid', 'skystair_top', 'undercroft_door']],
   undercroft: ['undercroft', ['entrance', 'hall', 'boss_door']],
 };
+/** The same places on the tier meant for graphics built into the processor, which has to stay much cheaper */
+export const LIGHT_VIEWS = ['overworld-village_start', 'overworld-meadow_cross', 'overworld-skystair_base', 'undercroft-hall'];
+export const LIGHT_BUDGET = { calls: 300, triangles: 0.75e6 };
 export const ARENAS = { meadow: 'field_mixed', sky: 'marshal', undercroft: 'crypt_mixed', boss: 'warden' };
 
 /** Draws one frame and returns what it cost, how it measures and the picture itself */
@@ -25,13 +28,13 @@ export const photograph = page => page.evaluate(() => {
   const mean = sum / n; return { calls, triangles, mean, contrast: Math.sqrt(sq / n - mean * mean), black: black / n, white: white / n, tones: tones.size, jpg };
 });
 
-export function judge(name, p, dir) {
+export function judge(name, p, dir, budget = BUDGET) {
   writeFileSync(`${dir}/look-${name}.jpg`, Buffer.from(p.jpg.split(',')[1], 'base64'));
   const line = `${name}: brightness ${p.mean.toFixed(0)}, contrast ${p.contrast.toFixed(0)}, ${p.tones} tones, ${(p.black * 100).toFixed(0)}% black, ${(p.white * 100).toFixed(0)}% white, ${p.calls} draw calls, ${(p.triangles / 1e6).toFixed(2)} M triangles`;
   if (process.env.VERBOSE) console.log('       ' + line);
   const wrong = [
     p.mean < PICTURE.darkest && 'too dark', p.mean > PICTURE.brightest && 'too bright', p.contrast < PICTURE.contrast && 'flat', p.tones < PICTURE.tones && 'too few colours',
-    p.black > PICTURE.black && 'large black areas', p.white > PICTURE.white && 'large white areas', p.calls > BUDGET.calls && `over the budget of ${BUDGET.calls} draw calls`, p.triangles > BUDGET.triangles && `over the budget of ${BUDGET.triangles / 1e6} M triangles`,
+    p.black > PICTURE.black && 'large black areas', p.white > PICTURE.white && 'large white areas', p.calls > budget.calls && `over the budget of ${budget.calls} draw calls`, p.triangles > budget.triangles && `over the budget of ${budget.triangles / 1e6} M triangles`,
   ].filter(Boolean);
   if (wrong.length) throw new Error(`the picture is wrong: ${wrong.join(', ')}. ${line}`);
 }
