@@ -159,9 +159,9 @@ for (const zone of ['overworld', 'undercroft']) check(`explore the ${zone} from 
   }
 });
 
-for (const zone of Object.keys(VIEWS)) check(`look at the ${zone}`, async page => {
+for (const [place, [zone, spawns]] of Object.entries(VIEWS)) check(`look at the ${place}`, async page => {
   await intoZone(page, zone, 'high');
-  for (const spawn of VIEWS[zone]) {
+  for (const spawn of spawns) {
     page.doing = spawn;
     await page.evaluate(([z, s]) => { G.flow.goto(z, s).catch(e => console.error(e)); }, [zone, spawn]);
     await simUntil(page, `G.mode !== 'transition' && !G.flow.busy`, { what: `${spawn} to load` }); await sim(page, 1.5);

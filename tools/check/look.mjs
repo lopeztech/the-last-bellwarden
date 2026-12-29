@@ -8,9 +8,11 @@ const PICTURE = { darkest: 35, brightest: 200, contrast: 20, tones: 120, black: 
  *  Raise a limit only when the extra is worth the frame rate. */
 const BUDGET = { calls: 600, triangles: 1.7e6 };
 
+/** name of the check: [zone, entry points]. Kept to four or so each, because drawing at high quality without a graphics card is slow. */
 export const VIEWS = {
-  overworld: ['village_start', 'village_gate', 'bell_tower', 'meadow_cross', 'skystair_base', 'skystair_mid', 'skystair_top', 'undercroft_door'],
-  undercroft: ['entrance', 'hall', 'boss_door'],
+  village: ['overworld', ['village_start', 'village_gate', 'bell_tower', 'meadow_cross']],
+  skystair: ['overworld', ['skystair_base', 'skystair_mid', 'skystair_top', 'undercroft_door']],
+  undercroft: ['undercroft', ['entrance', 'hall', 'boss_door']],
 };
 export const ARENAS = { meadow: 'field_mixed', sky: 'marshal', undercroft: 'crypt_mixed', boss: 'warden' };
 
