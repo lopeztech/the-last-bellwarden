@@ -16,12 +16,13 @@ export const VIEWS = {
 };
 /** The same places on the tier meant for graphics built into the processor, which has to stay much cheaper */
 export const LIGHT_VIEWS = ['overworld-village_start', 'overworld-meadow_cross', 'overworld-skystair_base', 'undercroft-hall'];
-export const LIGHT_BUDGET = { calls: 300, triangles: 0.75e6 };
+export const LIGHT_BUDGET = { calls: 400, triangles: 1.1e6 };
 export const ARENAS = { meadow: 'field_mixed', sky: 'marshal', undercroft: 'crypt_mixed', boss: 'warden' };
 
 /** Draws one frame and returns what it cost, how it measures and the picture itself */
 export const photograph = page => page.evaluate(() => {
-  G.draw(); G.draw(); const { calls, triangles } = G.gfx.stats, src = G.canvas, jpg = src.toDataURL('image/jpeg', .85);
+  // The first frame after a jump redraws everything, so it does not count. Light redraws shadows every second frame, so take the dearer of two.
+  G.draw(); let calls = 0, triangles = 0; for (let i = 0; i < 2; i++) { G.draw(); calls = Math.max(calls, G.gfx.stats.calls); triangles = Math.max(triangles, G.gfx.stats.triangles); } const src = G.canvas, jpg = src.toDataURL('image/jpeg', .85);
   const c = document.createElement('canvas'); c.width = 96; c.height = 54; const x = c.getContext('2d'); x.drawImage(src, 0, 0, 96, 54); const d = x.getImageData(0, 0, 96, 54).data, n = 96 * 54;
   let sum = 0, sq = 0, black = 0, white = 0; const tones = new Set();
   for (let i = 0; i < d.length; i += 4) { const l = d[i] * .2126 + d[i + 1] * .7152 + d[i + 2] * .0722; sum += l; sq += l * l; if (l < 6) black++; if (l > 249) white++; tones.add((d[i] >> 4) << 8 | (d[i + 1] >> 4) << 4 | d[i + 2] >> 4); }
