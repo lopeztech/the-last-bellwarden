@@ -1,0 +1,169 @@
+// Plays the real game in headless Chromium. Any page error, console error, failed request or missing prop fails the run.
+//   node tools/check/play.mjs            everything
+//   node tools/check/play.mjs battle     only the checks whose name contains "battle"
+// The game clock is stepped by hand (G.sim), so results do not depend on how fast the machine draws.
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
+import { chromium } from 'playwright';
+import { serve } from './serve.mjs';
+import { ENCOUNTERS } from '../../src/data/encounters.js';
+
+const only = process.argv[2] ?? '', OUT = 'check-results';
+const LIMIT = 240_000;                       // real milliseconds one check may take
+mkdirSync(OUT, { recursive: true });
+
+const server = await serve();
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'], executablePath: process.env.CHROMIUM_PATH || undefined });
+const checks = [], results = [];
+const check = (name, run) => { if (name.includes(only)) checks.push({ name, run }); };
+
+async function perform({ name, run }) {
+  const context = await browser.newContext({ viewport: { width: 960, height: 540 } });
+  const page = await context.newPage(), started = Date.now(), errors = [], note = m => errors.push(page.doing ? `${page.doing}: ${m}` : m);
+  // Fonts come from Google and the game has fallbacks, so an outage there must not fail a pull request.
+  await page.route(u => !u.href.startsWith(server.url) && /^https?:/.test(u.protocol), r => r.abort());
+  page.on('pageerror', e => note(`page error: ${e.message}\n${e.stack ?? ''}`));
+  page.on('console', m => {
+    if (m.location().url && !m.location().url.startsWith(server.url)) return;
+    if (m.type() === 'error' || /^no prop/.test(m.text())) note(`console: ${m.text()}`);
+  });
+  page.on('response', r => { if (r.status() >= 400) note(`${r.status()}: ${r.url()}`); });
+  page.crashed = new Promise((_, no) => page.once('pageerror', () => no(new Error('the page broke'))));
+  page.crashed.catch(() => {});
+  // Take the clock away from the page before the first frame.
+  await page.addInitScript(() => { let g; Object.defineProperty(window, 'G', { get: () => g, set: v => { g = v; g.manual = true; } }); });
+
+  let timer;
+  try {
+    await Promise.race([run(page), new Promise((_, no) => { timer = setTimeout(() => no(new Error(`took longer than ${LIMIT / 1000} s`)), LIMIT); })]);
+  } catch (e) { note(e.message); }
+  clearTimeout(timer);
+  const seconds = ((Date.now() - started) / 1000).toFixed(1), ok = !errors.length;
+  results.push({ name, ok, seconds });
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name} (${seconds} s)`);
+  if (!ok) {
+    const text = [...new Set(errors)].slice(0, 12).join('\n').slice(0, 6000);
+    console.error(text.replace(/^/gm, '     '));
+    const file = `${OUT}/${name.replace(/\W+/g, '-')}`;
+    writeFileSync(`${file}.txt`, text);
+    await page.screenshot({ path: `${file}.png`, timeout: 20_000 }).catch(() => {});
+  }
+  await context.close();
+}
+
+const assert = (ok, message) => { if (!ok) throw new Error(message); };
+const open = async (page, query = '') => {
+  await page.goto(`${server.url}?q=low${query}`);
+  // A module that will not parse never sets G, so stop at the first page error too.
+  await Promise.race([page.crashed, page.waitForFunction(() => window.G?.ready || window.G?.failed, null, { timeout: 120_000 })]);
+  const failed = await page.evaluate(() => G.failed?.message);
+  assert(!failed, `the game did not start: ${failed}`);
+};
+/** Steps the clock until the condition holds, pressing `press` twice a second if given */
+const simUntil = (page, condition, { press, limit = 60, what }) => page.evaluate(async ({ condition, press, limit, what }) => {
+  const done = new Function(`return ${condition}`);
+  for (let t = 0; t < limit; t += .5) {
+    if (done()) return;
+    if (press) { G.input.press(press, 'check'); G.input.release(press, 'check'); }
+    await G.sim(.5);
+  }
+  throw new Error(`waited ${limit} game seconds for ${what}; the game is in "${G.mode}" mode`);
+}, { condition: String(condition), press, limit, what });
+const sim = (page, seconds) => page.evaluate(s => G.sim(s), seconds);
+const draw = page => page.evaluate(() => {
+  G.draw(); const gl = G.gfx.renderer?.getContext?.() ?? G.renderer.getContext(); const e = gl.getError();
+  if (e) throw new Error(`WebGL error ${e} while drawing`);
+});
+const intoZone = async (page, zone) => { await open(page, `&dev=1&zone=${zone}`); await simUntil(page, `G.mode === 'field' && !G.flow.busy`, { what: `the ${zone} to load` }); };
+
+check('new game, walk, jump, save and continue', async page => {
+  await open(page);
+  await simUntil(page, `G.ui.layers.length && document.querySelector('.titem')`, { what: 'the title menu' });
+  await draw(page);
+  await simUntil(page, `document.querySelector('.intro')`, { press: 'confirm', what: 'the opening story' });
+  await simUntil(page, `G.zone && !document.querySelector('.intro:not(.leaving)')`, { press: 'cancel', what: 'the island to load' });
+  await simUntil(page, `G.mode === 'field' && !G.flow.busy && !G.ui.layers.length`, { press: 'confirm', limit: 240, what: 'the opening scene to finish' });
+  await sim(page, 1);
+  const move = await page.evaluate(async () => {
+    const p = () => G.player.body.position, start = p().clone();
+    // some directions face a wall, so any one of them may count
+    let walked = 0; for (const d of ['up', 'left', 'down', 'right']) { const a = p().clone(); G.input.press(d, 'check'); await G.sim(1); G.input.release(d, 'check'); await G.sim(.3); walked = Math.max(walked, a.distanceTo(p())); }
+    const y = p().y; let top = y; G.input.press('jump', 'check'); for (let i = 0; i < 12; i++) { await G.sim(1 / 15); top = Math.max(top, p().y); } G.input.release('jump', 'check'); await G.sim(1.5);
+    return { walked, jumped: top - y, start: start.toArray() };
+  });
+  assert(move.walked > 2, `one second of walking moved Bram ${move.walked.toFixed(2)} units`);
+  assert(move.jumped > 1, `a jump rose ${move.jumped.toFixed(2)} units`);
+  await draw(page);
+  await page.evaluate(async () => { const s = await import('./src/data/state.js'); s.addGlints(123); s.save(true); });
+  const before = await page.evaluate(() => G.state.glints);
+  await open(page);
+  await simUntil(page, `document.querySelector('.titem')`, { what: 'the title menu after a reload' });
+  await simUntil(page, `G.mode === 'field' && !G.flow.busy`, { press: 'confirm', what: 'Continue to load the save' });
+  const after = await page.evaluate(() => G.state.glints);
+  assert(after === before, `saved ${before} glints but loaded ${after}`);
+});
+
+check('a save from the first release still loads', async page => {
+  // The keys keep the game's first name on purpose. Renaming them would wipe every player's progress.
+  await page.addInitScript(() => localStorage.setItem('bellfall.save.v1', JSON.stringify({ v: 1, party: [], glints: 321, quest: 'undercroft', zone: 'overworld', spawn: 'village_start', flags: { marshal_defeated: true } })));
+  await open(page);
+  const s = await page.evaluate(async () => (await import('./src/data/state.js')).load());
+  assert(s?.glints === 321 && s.quest === 'undercroft', 'the old save was not read');
+  assert(s.items && s.settings, 'the old save was not filled in with newer fields');
+});
+
+for (const zone of ['overworld', 'undercroft']) check(`explore the ${zone} from every entry point`, async page => {
+  await intoZone(page, zone);
+  const spawns = await page.evaluate(() => Object.keys(G.zone.spawns));
+  assert(spawns.length > 1, `${zone} has ${spawns.length} entry points`);
+  for (const spawn of spawns) {
+    page.doing = spawn;
+    await page.evaluate(([z, s]) => { G.flow.goto(z, s).catch(e => console.error(e)); }, [zone, spawn]);
+    await simUntil(page, `G.mode !== 'transition' && !G.flow.busy`, { what: `${spawn} to load` });
+    await sim(page, 2);
+    const p = await page.evaluate(s => { const b = G.player.body.position, at = G.zone.spawns[s].pos; return { ok: [b.x, b.y, b.z].every(Number.isFinite), off: b.distanceTo(at), y: b.y, kill: G.zone.killY }; }, spawn);
+    assert(p.ok && p.y > p.kill && p.off < 6, `at ${zone}/${spawn} Bram ended ${p.off.toFixed(1)} units from the entry point`);
+    await draw(page);
+  }
+});
+
+// Fights run back to back in one visit, as they do in play, which also shows whether one leaves a mess for the next.
+const below = id => ['undercroft', 'boss'].includes(ENCOUNTERS[id].arena);
+for (const zone of ['overworld', 'undercroft']) check(`battle every encounter in the ${zone}`, async page => {
+  await intoZone(page, zone);
+  for (const id of Object.keys(ENCOUNTERS).filter(id => below(id) === (zone === 'undercroft'))) {
+    page.doing = `battle ${id}`;
+    await page.evaluate(id => { window.fight = null; G.flow.battle(id, {}).then(r => { window.fight = r; }, e => console.error(e)); }, id);
+    await simUntil(page, `G.battle.active && G.battle.ui.finish`, { limit: 90, what: 'the first turn' });
+    await draw(page);
+    // First the foes use every move they have while the party stands and takes it...
+    await page.evaluate(() => {
+      const c = G.battle.combat, think = c.think, done = window.movesSeen ??= new Set(); window.party = c.heroes.map(h => h.spd);
+      const unseen = f => [...f.def_.moves, ...(f.def_.hidden ?? [])].filter(m => !done.has(`${f.id}/${m.id}`));
+      for (const h of c.heroes) { h.hp = h.hpMax = 1e6; h.gauge = 0; h.spd = 0; } for (const f of c.foes) f.spd *= 5;
+      window.movesLeft = () => c.foes.filter(f => f.alive).reduce((n, f) => n + unseen(f).length, 0);
+      c.think = f => {
+        const m = unseen(f)[0]; if (!m) return think.call(c, f); done.add(`${f.id}/${m.id}`); const H = c.alive('hero');
+        return { move: m, targets: m.kind === 'summon' ? [] : m.kind === 'mend' ? [f] : ['wave', 'chains', 'breath', 'toll'].includes(m.kind) ? H : m.kind === 'halo' ? Array.from({ length: m.hits }, (_, i) => H[i % H.length]) : [H[0]] };
+      };
+    });
+    // the turn that was already offered to a hero has to be taken before the foes can move
+    await simUntil(page, `movesLeft() === 0`, { press: 'confirm', limit: 200, what: 'the foes to use every move' });
+    // ...then the party wins, opening with its limit breaks. This checks that the fight ends, not that it is fair.
+    await page.evaluate(() => { const c = G.battle.combat; delete c.think; for (const f of c.foes) { f.spd /= 5; f.hp = Math.min(f.hp, f.boss ? f.hpMax * .4 : 5); } c.heroes.forEach((h, i) => { h.spd = window.party[i]; h.str *= 6; h.res = 100; }); });
+    await simUntil(page, `window.fight`, { press: 'confirm', limit: 400, what: 'the battle to end' });
+    const r = await page.evaluate(() => ({ result: window.fight.result, xp: window.fight.xp }));
+    assert(r.result === 'win' && r.xp > 0, `the battle ended with ${JSON.stringify(r)}`);
+    await simUntil(page, `G.mode === 'field' && !G.flow.busy`, { what: 'the return to the field' });
+  }
+});
+
+// Each check has its own browser context, so they can share the machine.
+const queue = [...checks], lanes = Math.min(4, Math.max(1, availableParallelism() - 1));
+await Promise.all(Array.from({ length: lanes }, async () => { while (queue.length) await perform(queue.shift()); }));
+await browser.close(); server.close();
+const failed = results.filter(r => !r.ok);
+if (process.env.GITHUB_STEP_SUMMARY) writeFileSync(process.env.GITHUB_STEP_SUMMARY, `### Playthrough\n\n| Check | Result | Seconds |\n|---|---|---|\n${results.map(r => `| ${r.name} | ${r.ok ? 'passed' : '**failed**'} | ${r.seconds} |`).join('\n')}\n`, { flag: 'a' });
+if (!results.length) { console.error(`No check has "${only}" in its name.`); process.exit(1); }
+console.log(`\n${results.length - failed.length} of ${results.length} passed.`);
+process.exit(failed.length ? 1 : 0);
