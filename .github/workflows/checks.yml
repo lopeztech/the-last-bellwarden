@@ -53,7 +53,18 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
-      - run: npx playwright install --with-deps --only-shell chromium
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      # The runner already has the system libraries (it ships with Chrome). A stalled download is retried.
+      - name: Get the browser
+        run: |
+          for try in 1 2 3; do
+            timeout 60 npx playwright install --only-shell chromium && exit 0
+            echo "Attempt $try stalled or failed"
+          done
+          exit 1
       - name: Play the game
         run: npm run check:play -- ${{ matrix.part }}
       - name: Keep screenshots of what failed
