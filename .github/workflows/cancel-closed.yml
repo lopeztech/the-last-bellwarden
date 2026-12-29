@@ -1,0 +1,20 @@
+name: Stop runs of closed pull requests
+
+on:
+  pull_request:
+    types: [closed]
+
+# Joining the pull request's group cancels whatever is still running in it.
+concurrency:
+  group: checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  stop:
+    name: Stop leftover runs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 1
+    steps:
+      - run: echo "Leftover runs for this pull request are cancelled."

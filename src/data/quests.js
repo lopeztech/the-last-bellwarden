@@ -1,0 +1,37 @@
+// OWNER: UI/story team. The main line, its objectives and where the compass should point.
+import { G } from '../core/ctx.js';
+const f = k => !!G.state.flags[k];
+/** order matters: the log lists them top to bottom */
+export const QUEST_ORDER = ['wake', 'gate', 'skystair', 'undercroft', 'warden', 'ring', 'done'];
+export const QUESTS = {
+  wake: { title: 'Late', summary: 'You slept through the bell. The whole island noticed.', goals: [{ text: 'Speak with Elder Maren by the bell tower', at: { overworld: ['maren', 'bell_tower'] } }] },
+  gate: { title: 'Out of Bounds', summary: 'Two shards flew from the bell when it cracked. The first went up. Naturally.', goals: [{ text: 'Leave through the village gate', at: { overworld: ['village_gate'] } }] },
+  skystair: { title: 'The High Shard', summary: 'One shard came down at the top of the Skystair, where an old soldier has decided it is his.', goals: [
+    { text: 'Cross the meadow towards the Skystair', done: () => f('sable_joined'), at: { overworld: ['sable_rescue', 'skystair_base'] } },
+    { text: 'Climb the Skystair', done: () => f('marshal_defeated'), at: { overworld: ['skystair_top'] } },
+    { text: 'Take the Sky Shard', done: () => f('shard_sky'), at: { overworld: ['shard_sky', 'skystair_top'] } }] },
+  undercroft: { title: 'What the Meadow Keeps', summary: 'The second shard went down, through the ruins, into the crypt beneath the island.', goals: [{ text: 'Enter the Undercroft in the meadow ruins', at: { overworld: ['undercroft_door'] } }] },
+  warden: { title: 'The First Watch', summary: 'Somebody is still on duty down here. He has been for three hundred years.', goals: [
+    { text: 'Find a way across the deep halls', done: () => f('windbell') || G.state.abilities.glide, at: { overworld: ['undercroft_door'], undercroft: ['windbell', 'chest_windbell', 'windbell_chest', 'hall'] } },
+    { text: 'Find the key to the Warden\u2019s door', done: () => (G.state.items.boss_key ?? 0) > 0 || f('boss_door_open') || f('warden_spoke') || !!G.state.opened.boss_door, at: { overworld: ['undercroft_door'], undercroft: ['boss_key', 'chest_boss_key', 'boss_key_chest'] } },
+    { text: 'Face the Hollow Warden', done: () => f('warden_defeated'), at: { overworld: ['undercroft_door'], undercroft: ['warden_intro', 'boss_door'] } },
+    { text: 'Take the Deep Shard', done: () => f('shard_deep'), at: { overworld: ['undercroft_door'], undercroft: ['shard_deep', 'boss_door'] } }] },
+  ring: { title: 'Ring It', summary: 'Two shards, one bell, and something you ought to say out loud first.', goals: [{ text: 'Return to the bell tower and ring the Great Bell', at: { overworld: ['ring_bell', 'bell_tower'], undercroft: ['exit_portal', 'portal', 'exit', 'boss_door'] } }] },
+  done: { title: 'The Watch Is Kept', summary: 'The islands are up. The rota is on the door. Bram has Tuesdays off.', goals: [{ text: 'Look for echo feathers, or do nothing at all', at: {} }] },
+};
+/** The step the player is on right now: {id, title, text, index, total} */
+export function objective() {
+  const id = G.state.quest, q = QUESTS[id]; if (!q) return null; let i = q.goals.findIndex(g => g.done && !g.done()); if (i < 0) i = q.goals.length - 1; return { id, title: q.title, text: q.goals[i].text, index: i, total: q.goals.length, goal: q.goals[i] };
+}
+/** World position of the current goal, or null */
+export function goalPos() {
+  const o = objective(), z = G.zone; if (!o || !z) return null; for (const k of o.goal.at[z.id] ?? []) { const e = z.entities.get(k) ?? z.goals?.[k]; if (e?.pos) return e.pos; if (e?.isVector3) return e; if (z.spawns[k]) return z.spawns[k].pos; } return null;
+}
+/** Small favours, shown under the main line in the log. step() returns null while undiscovered */
+export const FAVOURS = [
+  { id: 'snail', title: 'General Lettuce', from: 'Pell', step: () => f('snail_done') ? { done: 1, text: 'The General is home, and has been told off.' } : f('snail_found') ? { text: 'Take the General back to Pell.' } : f('snail_asked') ? { text: 'Pell\u2019s snail was last seen making for the village gate. Ask Gruff.' } : null },
+  { id: 'soup', title: 'Soup for the Hermit', from: 'Isolde', step: () => f('soup_done') ? { done: 1, text: 'The bowl came back empty. Isolde nearly smiled.' } : f('soup_eaten') ? { text: 'Return the empty bowl to Isolde.' } : f('soup_asked') ? { text: 'Carry Isolde\u2019s soup to Wick, out in the meadow.' } : null },
+  { id: 'tab', title: 'An Old Tab', from: 'Ambrose', step: () => f('tab_done') ? { done: 1, text: 'Paid in full. Ambrose is lighter for it, if that is possible.' } : f('tab_paid') ? { text: 'Tell Ambrose, in the Undercroft, that he is square.' } : f('tab_asked') ? { text: 'Pay Ambrose\u2019s nine-glint tab at Isolde\u2019s inn.' } : null },
+  { id: 'feathers', title: 'Echo Feathers', from: 'Wick', step: () => { if (!f('feathers_asked') && !featherCount()) return null; const n = featherCount(); return n >= 12 && f('feathers_12') ? { done: 1, text: 'All twelve. Wick has stopped speaking entirely.' } : { text: `${n} of 12 found. Wick trades for them at 3, 6 and 12.` }; } },
+];
+export function featherCount() { const s = G.state; const n = Object.entries(s.opened).filter(([k, v]) => v && /^feather|_feather/.test(k)).length; return Math.min(12, Math.max(n, s.items.feather ?? 0, s.items.echo_feather ?? 0, s.stats.feathers ?? 0)); }

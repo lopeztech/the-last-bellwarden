@@ -1,0 +1,19 @@
+{
+  "name": "the-last-bellwarden",
+  "private": true,
+  "type": "module",
+  "description": "Developer checks only. The game itself has no build step and no runtime packages.",
+  "scripts": {
+    "check:code": "eslint src tools && node tools/check/modules.mjs",
+    "check:assets": "node tools/check/assets.mjs",
+    "check:play": "node tools/check/play.mjs",
+    "check": "npm run check:code && npm run check:assets && npm run check:play"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "esbuild": "0.28.2",
+    "eslint": "10.17.0",
+    "globals": "17.15.1",
+    "playwright": "1.63.0"
+  }
+}
