@@ -1,6 +1,7 @@
 // Actions, not keys. held(a), pressed(a) (true for one frame), move {x,y} in -1..1, look {x,y} radians this frame.
 import { G } from './ctx.js';
 const KEYS = { Space: 'jump', KeyJ: 'attack', KeyE: 'interact', KeyF: 'interact', ShiftLeft: 'dash', ShiftRight: 'dash', KeyC: 'pound', ControlLeft: 'pound', KeyQ: 'lock', Tab: 'menu', KeyM: 'menu', Escape: 'cancel', Backspace: 'cancel', KeyX: 'cancel', Enter: 'confirm',
+  Comma: 'turnLeft', Period: 'turnRight',
   ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right' };
 const PAD = { 0: ['jump', 'confirm'], 1: ['pound', 'cancel'], 2: ['attack'], 3: ['interact'], 4: ['prev'], 5: ['next', 'dash'], 7: ['dash'], 9: ['menu'], 10: ['dash'], 11: ['lock'], 12: ['up'], 13: ['down'], 14: ['left'], 15: ['right'] };
 export class Input {
@@ -39,6 +40,7 @@ export class Input {
       lx -= dz(gp.axes[2] ?? 0) * 2.8 * dt; ly -= dz(gp.axes[3] ?? 0) * 2 * dt;
     }
     if (this.touch.move) { x = this.touch.move.x; y = this.touch.move.y; }
+    lx += ((this.held('turnLeft') ? 1 : 0) - (this.held('turnRight') ? 1 : 0)) * 2.2 * dt;
     if (this.touch.look) { lx += this.touch.look.x; ly += this.touch.look.y; this.touch.look = null; }
     const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } this.move.x = x; this.move.y = y;
     this.look.x = lx * this.sens; this.look.y = ly * this.sens * (this.invertY ? -1 : 1);

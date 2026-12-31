@@ -14,6 +14,7 @@ import { Undercroft } from './world/dungeon.js';
 import { newState, load, save, hasSave, setFlag, addGlints, addItem } from './data/state.js';
 import { joinParty, healAll } from './data/party.js';
 import { beat } from './data/story.js';
+import { guard, note, notice, watch } from './core/trouble.js';
 
 window.G = G; window.THREE = THREE;
 const ZONES = { overworld: Overworld, undercroft: Undercroft }, P = G.params;
@@ -22,9 +23,16 @@ G.flow = {
   busy: false,
   /** Leave the current zone and enter another at a named spawn */
   async goto(zoneId, spawn = 'default', { cover = 'fade' } = {}) {
-    if (this.busy) return; this.busy = true; G.mode = 'transition'; await G.gfx.cover(cover); G.vfx.clear(); const old = G.zone; if (old) { G.player.root.removeFromParent(); old.dispose(); }
+    if (this.busy) return; this.busy = true; G.mode = 'transition';
+    try { await this.travel(zoneId, spawn, cover); }
+    catch (e) { console.error(e); note(e, `travel to ${zoneId}`); notice('The way is blocked', 'That place could not be loaded. Your last save is safe.'); throw e; }
+    finally { this.busy = false; }
+    G.bus.emit('zone', zoneId);
+  },
+  async travel(zoneId, spawn, cover) {
+    await G.gfx.cover(cover); G.vfx.clear(); const old = G.zone; if (old) { G.player.root.removeFromParent(); old.dispose(); }
     const z = new ZONES[zoneId](); G.zone = z; await z.init(); G.state.zone = zoneId; G.state.spawn = spawn; const s = z.spawns[spawn] ?? Object.values(z.spawns)[0];
-    G.player.enter(z, s); G.gfx.setView(z.scene, G.player.camera, z.preset); G.audio.music(z.music); z.update(0); G.player.update(0); save(true); await G.gfx.uncover(cover); this.busy = false; G.mode = 'field'; G.ui.setHudVisible(true); G.ui.zoneCard(z.title); G.bus.emit('zone', zoneId);
+    G.player.enter(z, s); G.gfx.setView(z.scene, G.player.camera, z.preset); G.audio.music(z.music); z.update(0); G.player.update(0); save(true); await G.gfx.uncover(cover); this.busy = false; G.mode = 'field'; G.ui.setHudVisible(true); G.ui.zoneCard(z.title);
   },
   /** Run a battle over the current field. source is the field enemy entity (removed on win). Returns the battle result. */
   async battle(encounter, { advantage = 'normal', arena, source, noFlee, music } = {}) {
@@ -53,11 +61,12 @@ G.draw = () => G.gfx.render(0.0001);
 async function boot() {
   const bar = document.getElementById('bootbar'), msg = document.getElementById('bootmsg');
   try {
-    G.canvas = document.getElementById('game'); G.quality = P.get('q') ?? 'light'; G.gfx = new Gfx(G.canvas); G.input = new Input(G.canvas); G.state = newState(); G.vfx = new Vfx(); G.audio = new Audio(); G.ui = new UI(document.getElementById('ui')); G.assets = new Assets();
+    G.canvas = document.getElementById('game'); G.quality = P.get('q') ?? 'light'; G.gfx = new Gfx(G.canvas); G.input = new Input(G.canvas); watch(G.canvas); G.state = newState(); G.vfx = new Vfx(); G.audio = new Audio(); G.ui = new UI(document.getElementById('ui')); G.assets = new Assets();
     for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => G.audio.unlock(), { once: true });
     await G.assets.loadAll(p => { bar.style.width = p * 100 + '%'; }); G.battle = new Battle(); G.player = new Player();
     G.gfx.setQuality(P.get('q') ?? 'auto');
-    let last = performance.now(); const loop = t => { requestAnimationFrame(loop); if (G.manual) { last = t; return; } const held = G.gfx.pacer.held && G.mode !== 'title'; if (held && t - last < 1000 / 30 - 4) return; let dt = Math.min(.1, (t - last) / 1000); last = t; if (held && Math.abs(dt - 1 / 30) < .006) dt = 1 / 30; try { step(dt); if (G.scene) G.gfx.render(dt); } catch (e) { if (!loop.err) console.error(e); loop.err = 1; } }; requestAnimationFrame(loop);
+    const frame = guard(dt => { step(dt); if (G.scene) G.gfx.render(dt); });
+    let last = performance.now(); const loop = t => { requestAnimationFrame(loop); if (G.manual) { last = t; return; } const held = G.gfx.pacer.held && G.mode !== 'title'; if (held && t - last < 1000 / 30 - 4) return; let dt = Math.min(.1, (t - last) / 1000); last = t; if (held && Math.abs(dt - 1 / 30) < .006) dt = 1 / 30; frame(dt); }; requestAnimationFrame(loop);
     document.getElementById('boot').remove(); G.ready = true; G.bus.emit('ready');
     // ?dev=1&zone=undercroft&spawn=hall&battle=enc&party=all&flags=a,b jumps straight in
     if (P.has('dev')) {
@@ -66,6 +75,6 @@ async function boot() {
     }
     G.mode = 'title'; G.audio.music('title'); const pick = await G.ui.title(); const s = pick === 'continue' ? load() : null; const settings = G.state.settings; G.state = s ?? { ...newState(), settings };
     if (!s) { joinParty('bram'); await G.ui.intro(); } await G.flow.goto(G.state.zone, G.state.spawn); if (!s) beat('opening');
-  } catch (e) { console.error(e); if (msg) msg.textContent = 'Something stopped the game from starting: ' + e.message; G.failed = e; }
+  } catch (e) { console.error(e); note(e, 'start'); if (msg) msg.textContent = 'Something stopped the game from starting: ' + e.message; G.failed = e; }
 }
 boot();

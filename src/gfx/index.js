@@ -10,6 +10,7 @@ import { Post } from './post.js';
 import { WATER } from './water.js';
 import { tickFoliage, releaseFoliage } from './foliage.js';
 import { Pacer, guessTier, holdFirst } from './adapt.js';
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
 export { createSky, createMurk, createDistantIslands, createClouds } from './sky.js';
 
 /** What each tier really buys. mp = megapixel cap for the 3D view. dofDiv = how much smaller the background blur is drawn. lite = cheaper rock and brush shading.
@@ -62,8 +63,10 @@ export class Gfx {
   }
   /** Tell the fog where the Murk sits in the live scene (createMurk meshes are found automatically) */
   setMurkLevel(y) { if (this.live) this.live.murkLevel = y; }
-  shake(amount = .3, dur = .3) { const s = this._shake; if (amount >= s.a * (1 - clamp((G.time.now - s.t) / s.d))) { s.a = amount; s.d = Math.max(.05, dur); s.t = G.time.now; s.s = this._n() * 100; } }
-  flash(color = 0xffffff, dur = .15, strength = .6) { const f = this._flash; f.c.set(color).convertLinearToSRGB(); f.k = strength; f.d = Math.max(.03, dur); f.t = G.time.now; }
+  /** 1 as designed; less when the player asked for less, in the game or in the system */
+  get motion() { return G.state?.settings?.motion === 'calm' || calm.matches ? 0 : 1; }
+  shake(amount = .3, dur = .3) { if (!this.motion) return; const s = this._shake; if (amount >= s.a * (1 - clamp((G.time.now - s.t) / s.d))) { s.a = amount; s.d = Math.max(.05, dur); s.t = G.time.now; s.s = this._n() * 100; } }
+  flash(color = 0xffffff, dur = .15, strength = .6) { const f = this._flash; f.c.set(color).convertLinearToSRGB(); f.k = this.motion ? strength : strength * .25; f.d = Math.max(.03, dur); f.t = G.time.now; }
   /** Freeze the action for sec of real time. Uses game timers scaled by the freeze itself, so it also resolves in G.sim */
   hitStop(sec = .06) { const T = G.time, S = .05; if (this._stop) { this._stop.until = Math.max(this._stop.until, T.now + sec * S); return; } if (!(T.scale > S)) return; const st = this._stop = { prev: T.scale, until: T.now + sec * S }; T.scale = S; (async () => { while (T.now < st.until - 1e-6) await wait(st.until - T.now); if (T.scale === S) T.scale = st.prev; this._stop = null; })(); }
   /** async full-screen wipes. kind 'shatter' (into battle), 'fade', 'iris' */
