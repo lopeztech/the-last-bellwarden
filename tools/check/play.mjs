@@ -331,6 +331,7 @@ check('explore, talk and fight on an iPhone with fingers alone', async page => {
 
   page.doing = 'the menu'; await F.tap('.hmenu'); await simUntil(page, `document.querySelector('.mtab')`, { limit: 5, what: 'the menu button to work' });
   for (const t of ['Gear', 'Chimes', 'Items', 'Strays', 'Quests', 'Map', 'Settings', 'Party']) { await F.tap('.mtab', t); await fits(`the ${t} page`); }
+  const wide = await page.addStyleTag({ content: '*{font-family:"DejaVu Sans",Verdana,sans-serif!important}' }); await fits('the menu, in the wide lettering shown when the typefaces cannot load'); await wide.evaluate(e => e.remove());
   await F.tap('.mclose'); await simUntil(page, `G.mode === 'field'`, { limit: 5, what: 'the menu to close' });
 
   page.doing = 'a fight'; await startFight(page, 'field_mixed'); await fits('the battle menu');
