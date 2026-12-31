@@ -49,3 +49,4 @@ body[data-device=touch] #ui .bt:has(.bt-cmd:is(.d2,.d3,.aiming):not(.sus) .bt-me
 #ui .dialogue.out{pointer-events:none}   /* a closing talk must not swallow the next touch */
 /* in a phone's browser, its own bars take a fifth of the height */
 @media (max-height:350px) and (orientation:landscape){html{font-size:11px}.tfoot,.mfoot{display:none}.titem{min-height:38px}}
+@media (max-height:500px) and (orientation:landscape){#ui .bt-i{min-height:38px}.bt-mt{margin-bottom:.2rem}.bt-menu{padding:.5rem .7rem .55rem}}

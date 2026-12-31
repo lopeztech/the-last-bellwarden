@@ -88,7 +88,8 @@ check('new game, walk, jump, save and continue', async page => {
   await draw(page);
   await simUntil(page, `document.querySelector('.intro')`, { press: 'confirm', what: 'the opening story' });
   await simUntil(page, `G.zone && !document.querySelector('.intro:not(.leaving)')`, { press: 'cancel', what: 'the island to load' });
-  await simUntil(page, `G.mode === 'field' && !G.flow.busy && !G.ui.layers.length`, { press: 'confirm', limit: 240, what: 'the opening scene to finish' });
+  // The scene starts a moment after the island is ready, so wait for it to have begun as well.
+  await simUntil(page, `G.state.flags.opened_eyes && G.mode === 'field' && !G.flow.busy && !G.ui.layers.length`, { press: 'confirm', limit: 240, what: 'the opening scene to finish' });
   await sim(page, 1);
   const move = await page.evaluate(async () => {
     const p = () => G.player.body.position, start = p().clone();
