@@ -1,6 +1,6 @@
 // Boot, game loop and top-level flow. OWNER: core.
 import * as THREE from 'three';
-import { G, tickTimers, wait } from './core/ctx.js';
+import { G, tickTimers } from './core/ctx.js';
 import { Input } from './core/input.js';
 import { Assets } from './core/assets.js';
 import { Gfx } from './gfx/index.js';
@@ -12,7 +12,7 @@ import { Battle } from './battle/index.js';
 import { Overworld } from './world/overworld.js';
 import { Undercroft } from './world/dungeon.js';
 import { TollingRoad } from './world/road.js';
-import { newState, load, save, hasSave, setFlag, addGlints, addItem } from './data/state.js';
+import { newState, load, save, hasSave, setFlag } from './data/state.js';
 import { joinParty, healAll } from './data/party.js';
 import { beat } from './data/story.js';
 import { mindTheBackground, takeResume } from './core/device.js';
@@ -20,9 +20,11 @@ import { guard, note, notice, watch } from './core/trouble.js';
 import { checkOwned, locked, FREE_SPOT } from './core/edition.js';
 import { RELEASE } from './version.js';
 
-window.G = G; window.THREE = THREE;
+window.G = G;
+window.THREE = THREE;
 if (RELEASE) G.params.delete('dev');
-const ZONES = { overworld: Overworld, undercroft: Undercroft, road: TollingRoad }, P = G.params;
+const ZONES = { overworld: Overworld, undercroft: Undercroft, road: TollingRoad },
+  P = G.params;
 
 G.flow = {
   busy: false,
@@ -31,18 +33,47 @@ G.flow = {
     if (this.busy) return;
     if (locked(zoneId)) {
       if (!G.zone) return this.goto(FREE_SPOT.zone, FREE_SPOT.spawn, { cover });
-      if (!await G.ui.offer()) return;
+      if (!(await G.ui.offer())) return;
     }
-    this.busy = true; G.mode = 'transition';
-    try { await this.travel(zoneId, spawn, cover); }
-    catch (e) { console.error(e); note(e, `travel to ${zoneId}`); notice('The way is blocked', 'That place could not be loaded. Your last save is safe.'); throw e; }
-    finally { this.busy = false; }
+    this.busy = true;
+    G.mode = 'transition';
+    try {
+      await this.travel(zoneId, spawn, cover);
+    } catch (e) {
+      console.error(e);
+      note(e, `travel to ${zoneId}`);
+      notice('The way is blocked', 'That place could not be loaded. Your last save is safe.');
+      throw e;
+    } finally {
+      this.busy = false;
+    }
     G.bus.emit('zone', zoneId);
   },
   async travel(zoneId, spawn, cover) {
-    await G.gfx.cover(cover); G.vfx.clear(); const old = G.zone; if (old) { G.player.root.removeFromParent(); old.dispose(); }
-    const z = new ZONES[zoneId](); G.zone = z; await z.init(); G.state.zone = zoneId; G.state.spawn = spawn; const s = z.spawns[spawn] ?? Object.values(z.spawns)[0];
-    G.player.enter(z, s); G.gfx.setView(z.scene, G.player.camera, z.preset); G.audio.music(z.music); z.update(0); G.player.update(0); save(true); await G.gfx.uncover(cover); this.busy = false; G.mode = 'field'; G.ui.setHudVisible(true); G.ui.zoneCard(z.title);
+    await G.gfx.cover(cover);
+    G.vfx.clear();
+    const old = G.zone;
+    if (old) {
+      G.player.root.removeFromParent();
+      old.dispose();
+    }
+    const z = new ZONES[zoneId]();
+    G.zone = z;
+    await z.init();
+    G.state.zone = zoneId;
+    G.state.spawn = spawn;
+    const s = z.spawns[spawn] ?? Object.values(z.spawns)[0];
+    G.player.enter(z, s);
+    G.gfx.setView(z.scene, G.player.camera, z.preset);
+    G.audio.music(z.music);
+    z.update(0);
+    G.player.update(0);
+    save(true);
+    await G.gfx.uncover(cover);
+    this.busy = false;
+    G.mode = 'field';
+    G.ui.setHudVisible(true);
+    G.ui.zoneCard(z.title);
   },
   /** Run a battle over the current field. source is the field enemy entity (removed on win). Returns the battle result. */
   async battle(encounter, { advantage = 'normal', arena, source, noFlee, music } = {}) {
@@ -52,86 +83,204 @@ G.flow = {
     let res;
     try {
       res = await this.fight(encounter, { advantage, arena, noFlee }, music);
-      if (res.result === 'win' || res.result === 'flee') { await this.afterFight(res, source, before); return res; }
+      if (res.result === 'win' || res.result === 'flee') {
+        await this.afterFight(res, source, before);
+        return res;
+      }
     } catch (e) {
-      console.warn('battle', e); note(e, `battle ${encounter}`); res = { result: 'broken' };
-    } finally { this.busy = false; }
+      console.warn('battle', e);
+      note(e, `battle ${encounter}`);
+      res = { result: 'broken' };
+    } finally {
+      this.busy = false;
+    }
     // Lost, or something broke: wake at the last safe place. A broken fight gives nothing and costs nothing.
     if (res.result === 'lose') {
-      const pick = await G.ui.gameOver(); healAll();
-      if (pick === 'title') { location.reload(); return res; }
+      const pick = await G.ui.gameOver();
+      healAll();
+      if (pick === 'title') {
+        location.reload();
+        return res;
+      }
     }
     await this.goto(G.state.zone, G.state.spawn);
-    if (res.result === 'broken') G.ui.toast('That fight broke off', { sub: 'Something went wrong. You lost nothing.', icon: 'bell' });
+    if (res.result === 'broken')
+      G.ui.toast('That fight broke off', { sub: 'Something went wrong. You lost nothing.', icon: 'bell' });
     return res;
   },
   async fight(encounter, opts, music) {
-    G.mode = 'transition'; G.input.freePointer(); G.ui.prompt(null); G.ui.setHudVisible(false); G.audio.music(music ?? 'battle', { fade: .15 });
-    await G.gfx.cover('shatter', .7);
-    G.vfx.clear(); G.mode = 'battle';
+    G.mode = 'transition';
+    G.input.freePointer();
+    G.ui.prompt(null);
+    G.ui.setHudVisible(false);
+    G.audio.music(music ?? 'battle', { fade: 0.15 });
+    await G.gfx.cover('shatter', 0.7);
+    G.vfx.clear();
+    G.mode = 'battle';
     const res = await G.battle.run(encounter, { ...opts, arena: opts.arena ?? G.zone?.arena ?? 'meadow' });
     G.state.stats.battles++;
     return res;
   },
   async afterFight(res, source, before) {
     const z = G.zone;
-    if (res.result === 'win' && source) z.entities.remove(source); else source?.onFled?.();
+    if (res.result === 'win' && source) z.entities.remove(source);
+    else source?.onFled?.();
     G.vfx.clear();
-    if (z) { G.gfx.setView(z.scene, G.player.camera, z.preset); G.audio.music(z.music); }
+    if (z) {
+      G.gfx.setView(z.scene, G.player.camera, z.preset);
+      G.audio.music(z.music);
+    }
     G.mode = before === 'cutscene' ? 'cutscene' : 'field';
-    await G.gfx.uncover('fade', .4);
-    G.ui.setHudVisible(true); G.player.invuln = 2;
+    await G.gfx.uncover('fade', 0.4);
+    G.ui.setHudVisible(true);
+    G.player.invuln = 2;
   },
   /** Wrap scripted scenes: control off, letterbox on */
-  async cutscene(f) { const m = G.mode; G.mode = 'cutscene'; G.player.setControl(false); G.ui.letterbox(true); try { return await f(); } finally { G.ui.letterbox(false); G.player.setControl(true); G.mode = m === 'cutscene' ? m : 'field'; } },
-  async ending() { G.mode = 'ending'; G.audio.music('ending'); setFlag('finished'); save(true); await G.ui.ending(); location.reload(); },
+  async cutscene(f) {
+    const m = G.mode;
+    G.mode = 'cutscene';
+    G.player.setControl(false);
+    G.ui.letterbox(true);
+    try {
+      return await f();
+    } finally {
+      G.ui.letterbox(false);
+      G.player.setControl(true);
+      G.mode = m === 'cutscene' ? m : 'field';
+    }
+  },
+  async ending() {
+    G.mode = 'ending';
+    G.audio.music('ending');
+    setFlag('finished');
+    save(true);
+    await G.ui.ending();
+    location.reload();
+  },
 };
 
-function step(rawDt) {                                 // one frame of simulation
-  const T = G.time; const dt = Math.min(rawDt, 1 / 20) * T.scale; T.dt = dt; T.now += dt; T.frame++; G.input.update(rawDt); tickTimers(dt);
-  if (G.zone && G.player.zone === G.zone && G.mode !== 'battle' && G.mode !== 'menu' && G.mode !== 'title') { G.zone.update(G.mode === 'dialogue' ? dt : dt); G.player.update(dt); }
-  if (G.mode === 'field') { G.state.playtime += rawDt; if (G.input.consume('menu')) { G.input.freePointer(); G.ui.openMenu(); } }
+function step(rawDt) {
+  // one frame of simulation
+  const T = G.time;
+  const dt = Math.min(rawDt, 1 / 20) * T.scale;
+  T.dt = dt;
+  T.now += dt;
+  T.frame++;
+  G.input.update(rawDt);
+  tickTimers(dt);
+  if (G.zone && G.player.zone === G.zone && G.mode !== 'battle' && G.mode !== 'menu' && G.mode !== 'title') {
+    G.zone.update(G.mode === 'dialogue' ? dt : dt);
+    G.player.update(dt);
+  }
+  if (G.mode === 'field') {
+    G.state.playtime += rawDt;
+    if (G.input.consume('menu')) {
+      G.input.freePointer();
+      G.ui.openMenu();
+    }
+  }
   if (G.mode === 'battle') G.battle.update(dt);
-  G.vfx.update(dt); G.ui.update(rawDt); G.audio.update(rawDt);
+  G.vfx.update(dt);
+  G.ui.update(rawDt);
+  G.audio.update(rawDt);
 }
 /** Headless/testing: advance the game without drawing. await G.sim(2) ; keys held via G.input.press/release */
-G.sim = async (sec, fps = 30) => { G.manual = true; for (let i = 0; i < sec * fps; i++) { step(1 / fps); if (i % 3 === 0) await new Promise(r => setTimeout(r)); else await null; } };
+G.sim = async (sec, fps = 30) => {
+  G.manual = true;
+  for (let i = 0; i < sec * fps; i++) {
+    step(1 / fps);
+    if (i % 3 === 0) await new Promise(r => setTimeout(r));
+    else await null;
+  }
+};
 G.draw = () => G.gfx.render(0.0001);
 
 /** Milliseconds. A 120 Hz screen draws every second refresh: nobody asked it to run twice as hot. */
 const FASTEST = 10;
 /** The world stands still behind a menu, so most of its frames need not be drawn again */
 let menuFrames = 0;
-function behindMenu() { menuFrames = G.mode === 'menu' ? menuFrames + 1 : 0; return menuFrames > 20 && menuFrames % 10 > 0; }
+function behindMenu() {
+  menuFrames = G.mode === 'menu' ? menuFrames + 1 : 0;
+  return menuFrames > 20 && menuFrames % 10 > 0;
+}
 
 async function boot() {
-  const bar = document.getElementById('bootbar'), msg = document.getElementById('bootmsg');
+  const bar = document.getElementById('bootbar'),
+    msg = document.getElementById('bootmsg');
   try {
-    G.canvas = document.getElementById('game'); G.quality = P.get('q') ?? 'light'; G.gfx = new Gfx(G.canvas); G.input = new Input(G.canvas); watch(G.canvas); mindTheBackground(); G.state = newState(); G.vfx = new Vfx(); G.audio = new Audio(); G.ui = new UI(document.getElementById('ui')); G.assets = new Assets();
+    G.canvas = document.getElementById('game');
+    G.quality = P.get('q') ?? 'light';
+    G.gfx = new Gfx(G.canvas);
+    G.input = new Input(G.canvas);
+    watch(G.canvas);
+    mindTheBackground();
+    G.state = newState();
+    G.vfx = new Vfx();
+    G.audio = new Audio();
+    G.ui = new UI(document.getElementById('ui'));
+    G.assets = new Assets();
     for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => G.audio.unlock(), { once: true });
-    await G.assets.loadAll(p => { bar.style.width = p * 100 + '%'; }); G.battle = new Battle(); G.player = new Player();
+    await G.assets.loadAll(p => {
+      bar.style.width = p * 100 + '%';
+    });
+    G.battle = new Battle();
+    G.player = new Player();
     G.gfx.setQuality(P.get('q') ?? 'auto');
-    const frame = guard(dt => { step(dt); if (G.scene && !behindMenu()) G.gfx.render(dt); });
+    const frame = guard(dt => {
+      step(dt);
+      if (G.scene && !behindMenu()) G.gfx.render(dt);
+    });
     let last = performance.now();
     const loop = t => {
       requestAnimationFrame(loop);
-      if (G.manual) { last = t; return; }
+      if (G.manual) {
+        last = t;
+        return;
+      }
       const held = G.gfx.pacer.held && G.mode !== 'title';
       if (t - last < (held ? 1000 / 30 - 4 : FASTEST)) return;
-      let dt = Math.min(.1, (t - last) / 1000); last = t;
-      if (held && Math.abs(dt - 1 / 30) < .006) dt = 1 / 30;
+      let dt = Math.min(0.1, (t - last) / 1000);
+      last = t;
+      if (held && Math.abs(dt - 1 / 30) < 0.006) dt = 1 / 30;
       frame(dt);
     };
     requestAnimationFrame(loop);
     await checkOwned();
-    document.getElementById('boot').remove(); G.ready = true; G.bus.emit('ready');
+    document.getElementById('boot').remove();
+    G.ready = true;
+    G.bus.emit('ready');
     // ?dev=1&zone=undercroft&spawn=hall&battle=enc&party=all&flags=a,b jumps straight in
     if (P.has('dev')) {
-      const party = (P.get('party') ?? 'bram,odile,sable').split(','); party.forEach(joinParty); (P.get('flags') ?? '').split(',').filter(Boolean).forEach(f => setFlag(f)); if (P.has('glide')) G.state.abilities.glide = true; if (P.has('quest')) G.state.quest = P.get('quest');
-      if (P.get('zone') !== 'none') await G.flow.goto(P.get('zone') ?? 'overworld', P.get('spawn') ?? undefined); G.bus.emit('dev'); if (P.has('battle')) G.flow.battle(P.get('battle'), { arena: P.get('arena') ?? undefined }); return;
+      const party = (P.get('party') ?? 'bram,odile,sable').split(',');
+      party.forEach(joinParty);
+      (P.get('flags') ?? '')
+        .split(',')
+        .filter(Boolean)
+        .forEach(f => setFlag(f));
+      if (P.has('glide')) G.state.abilities.glide = true;
+      if (P.has('quest')) G.state.quest = P.get('quest');
+      if (P.get('zone') !== 'none') await G.flow.goto(P.get('zone') ?? 'overworld', P.get('spawn') ?? undefined);
+      G.bus.emit('dev');
+      if (P.has('battle')) G.flow.battle(P.get('battle'), { arena: P.get('arena') ?? undefined });
+      return;
     }
-    G.mode = 'title'; G.audio.music('title'); const pick = takeResume() && hasSave() ? 'continue' : await G.ui.title(); const s = pick === 'continue' ? load() : null; const settings = G.state.settings; G.state = s ?? { ...newState(), settings };
-    if (!s) { joinParty('bram'); await G.ui.intro(); } await G.flow.goto(G.state.zone, G.state.spawn); if (!s) beat('opening');
-  } catch (e) { console.error(e); note(e, 'start'); if (msg) msg.textContent = 'Something stopped the game from starting: ' + e.message; G.failed = e; }
+    G.mode = 'title';
+    G.audio.music('title');
+    const pick = takeResume() && hasSave() ? 'continue' : await G.ui.title();
+    const s = pick === 'continue' ? load() : null;
+    const settings = G.state.settings;
+    G.state = s ?? { ...newState(), settings };
+    if (!s) {
+      joinParty('bram');
+      await G.ui.intro();
+    }
+    await G.flow.goto(G.state.zone, G.state.spawn);
+    if (!s) beat('opening');
+  } catch (e) {
+    console.error(e);
+    note(e, 'start');
+    if (msg) msg.textContent = 'Something stopped the game from starting: ' + e.message;
+    G.failed = e;
+  }
 }
 boot();

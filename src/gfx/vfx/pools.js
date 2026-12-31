@@ -1,15 +1,29 @@
 // OWNER: vfx. The GPU side: five pooled meshes, one draw call each. Everything is stateless in the shader: a spawn writes one
 // instance once, the vertex shader derives the whole flight from the clock. A birth in the future is a free delay.
 import * as THREE from 'three';
-import { SPR, SHAPE, paintAtlas, noiseTexture } from './atlas.js';
+import { SHAPE, paintAtlas, noiseTexture } from './atlas.js';
 const TAU = Math.PI * 2;
-export const SH = { uT: { value: 0 }, uAtlas: { value: null }, uNoise: { value: null }, uAmb: { value: new THREE.Color(1, 1, 1) }, uSun: { value: new THREE.Vector3(.5, .8, .3) }, uFogC: { value: new THREE.Color() }, uFogP: { value: new THREE.Vector3(0, 1e6, 2e6) }, uGain: { value: 1 }, uAddK: { value: 1 } };
-export function initTextures() { if (!SH.uAtlas.value) { SH.uAtlas.value = paintAtlas(); SH.uNoise.value = noiseTexture(); } }
+export const SH = {
+  uT: { value: 0 },
+  uAtlas: { value: null },
+  uNoise: { value: null },
+  uAmb: { value: new THREE.Color(1, 1, 1) },
+  uSun: { value: new THREE.Vector3(0.5, 0.8, 0.3) },
+  uFogC: { value: new THREE.Color() },
+  uFogP: { value: new THREE.Vector3(0, 1e6, 2e6) },
+  uGain: { value: 1 },
+  uAddK: { value: 1 },
+};
+export function initTextures() {
+  if (!SH.uAtlas.value) {
+    SH.uAtlas.value = paintAtlas();
+    SH.uNoise.value = noiseTexture();
+  }
+}
 /** pack an sRGB hex into one float attribute */
 export const pk = h => h;
-const _c = new THREE.Color();
 
-const VCOMMON = /* glsl */`
+const VCOMMON = /* glsl */ `
 precision highp float;
 uniform float uT; uniform vec3 uFogP;
 vec3 unp(float f){ vec3 c=vec3(floor(f/65536.),floor(mod(f,65536.)/256.),mod(f,256.))/255.; return c*c*(c*.305+.695); }
@@ -18,14 +32,14 @@ vec3 qrot(vec4 q, vec3 v){ return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v); }
 float fogAt(float d){ float a=uFogP.x>0.?1.-exp(-uFogP.x*uFogP.x*d*d):smoothstep(uFogP.y,uFogP.z,d); return a; }
 vec4 pulled(vec4 mv,float pull){ vec4 c=projectionMatrix*mv; float l=length(mv.xyz); vec4 p=projectionMatrix*vec4(mv.xyz*(1.-min(pull/l,.6)),1.); c.z=p.z/p.w*c.w; return c; }
 `;
-const FCOMMON = /* glsl */`
+const FCOMMON = /* glsl */ `
 precision highp float;
 uniform float uT,uGain,uAddK; uniform sampler2D uAtlas,uNoise; uniform vec3 uAmb,uFogC,uSun;
 float hot(float glow,float x){ return glow<=1.?glow:mix(1.+(glow-1.)*.12,glow,smoothstep(.5,.95,x)); }  // only the core over-exposes, the body keeps its colour
 vec3 ramp(float x,vec3 c0,vec3 c1,vec3 c2){ return x<.5?mix(c2,c1,smoothstep(0.,.5,x)):mix(c1,c0,smoothstep(.5,.92,x)); }
 `;
 // final colour is written straight, tone mapped for the direct-to-screen path, then premultiplied (additive = alpha not written)
-const OUT = /* glsl */`
+const OUT = /* glsl */ `
  add*=uAddK;                                                                   // in daylight pure additive washes out, so it keeps some body
  col=mix(col,uFogC*(1.-add),fog); if(a<.003) discard;
  gl_FragColor=vec4(col*uGain,1.);
@@ -33,40 +47,133 @@ const OUT = /* glsl */`
  #include <colorspace_fragment>
  gl_FragColor=vec4(gl_FragColor.rgb*a,a*(1.-add));
 `;
-const mat = (vertexShader, fragmentShader, extra = {}) => new THREE.ShaderMaterial({ uniforms: SH, vertexShader: VCOMMON + vertexShader, fragmentShader: FCOMMON + fragmentShader, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor, ...extra });
+const mat = (vertexShader, fragmentShader, extra = {}) =>
+  new THREE.ShaderMaterial({
+    uniforms: SH,
+    vertexShader: VCOMMON + vertexShader,
+    fragmentShader: FCOMMON + fragmentShader,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.CustomBlending,
+    blendEquation: THREE.AddEquation,
+    blendSrc: THREE.OneFactor,
+    blendDst: THREE.OneMinusSrcAlphaFactor,
+    blendSrcAlpha: THREE.OneFactor,
+    blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
+    ...extra,
+  });
 
 /** ring buffer of instances in one interleaved buffer */
 class Pool {
   constructor(name, base, vecs, cap, material, order, lifeAt) {
-    this.name = name; this.cap = cap; this.stride = vecs * 4; this.lifeAt = lifeAt; this.a = new Float32Array(cap * this.stride); this.head = 0; this.dirty = 0; this.high = 1; this.o = 0;
-    const geo = this.geo = new THREE.InstancedBufferGeometry(); geo.index = base.index; geo.setAttribute('position', base.attributes.position); for (const k of ['normal', 'shape']) if (base.attributes[k]) geo.setAttribute(k, base.attributes[k]);
-    const ib = this.ib = new THREE.InstancedInterleavedBuffer(this.a, this.stride, 1); ib.setUsage(THREE.DynamicDrawUsage); ib.onUpload(() => { this.dirty = 0; this.heldDirty = this.full = false; }); for (let i = 0; i < vecs; i++) geo.setAttribute('i' + i, new THREE.InterleavedBufferAttribute(ib, 4, i * 4)); geo.instanceCount = 1;
-    this.mesh = new THREE.Mesh(geo, material); this.mesh.name = 'vfx_' + name; this.mesh.frustumCulled = false; this.mesh.renderOrder = order; this.mesh.castShadow = this.mesh.receiveShadow = false; this.mesh.userData.noCollide = true; this.mesh.raycast = () => { };
-    this.r0 = { start: 0, count: 0 }; this.r1 = { start: 0, count: 0 }; this.r2 = { start: 0, count: 0 }; this.last = -1; this.res = 0; this.force = -1; this.held = [];
+    this.name = name;
+    this.cap = cap;
+    this.stride = vecs * 4;
+    this.lifeAt = lifeAt;
+    this.a = new Float32Array(cap * this.stride);
+    this.head = 0;
+    this.dirty = 0;
+    this.high = 1;
+    this.o = 0;
+    const geo = (this.geo = new THREE.InstancedBufferGeometry());
+    geo.index = base.index;
+    geo.setAttribute('position', base.attributes.position);
+    for (const k of ['normal', 'shape']) if (base.attributes[k]) geo.setAttribute(k, base.attributes[k]);
+    const ib = (this.ib = new THREE.InstancedInterleavedBuffer(this.a, this.stride, 1));
+    ib.setUsage(THREE.DynamicDrawUsage);
+    ib.onUpload(() => {
+      this.dirty = 0;
+      this.heldDirty = this.full = false;
+    });
+    for (let i = 0; i < vecs; i++) geo.setAttribute('i' + i, new THREE.InterleavedBufferAttribute(ib, 4, i * 4));
+    geo.instanceCount = 1;
+    this.mesh = new THREE.Mesh(geo, material);
+    this.mesh.name = 'vfx_' + name;
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = order;
+    this.mesh.castShadow = this.mesh.receiveShadow = false;
+    this.mesh.userData.noCollide = true;
+    this.mesh.raycast = () => {};
+    this.r0 = { start: 0, count: 0 };
+    this.r1 = { start: 0, count: 0 };
+    this.r2 = { start: 0, count: 0 };
+    this.last = -1;
+    this.res = 0;
+    this.force = -1;
+    this.held = [];
   }
   /** keep the first n slots for long-lived instances that their owner moves every frame */
-  reserve(n) { this.res = n; this.held = new Array(n).fill(null); this.head = n; this.high = Math.max(1, n); return this; }
+  reserve(n) {
+    this.res = n;
+    this.held = new Array(n).fill(null);
+    this.head = n;
+    this.high = Math.max(1, n);
+    return this;
+  }
   /** claim the next slot; returns its float offset */
   next() {
-    if (this.force >= 0) { this.o = this.force * this.stride; this.force = -1; this.heldDirty = true; return this.o; }
-    const i = this.head; this.head = i + 1 >= this.cap ? this.res : i + 1; if (this.dirty < this.cap - this.res) this.dirty++; if (i + 1 > this.high) this.high = i + 1; this.o = i * this.stride; return this.o;
-  }
-  alive(until) { if (until > this.last && this.o >= this.res * this.stride) this.last = until; }
-  #range(r, from, to) { r.start = from * this.stride; r.count = (to - from) * this.stride; this.ib.updateRanges.push(r); this.ib.needsUpdate = true; }
-  flush(t) {
-    const { ib, res, cap } = this; if (this.dirty || this.heldDirty || this.full) {
-      ib.updateRanges.length = 0; if (this.full) this.#range(this.r0, 0, this.high);
-      else { if (this.heldDirty) this.#range(this.r2, 0, res); if (this.dirty) { const end = this.head === res ? cap : this.head, from = end - this.dirty; if (from >= res) this.#range(this.r0, from, end); else { this.#range(this.r0, res, end); this.#range(this.r1, cap - (res - from), cap); } } }
+    if (this.force >= 0) {
+      this.o = this.force * this.stride;
+      this.force = -1;
+      this.heldDirty = true;
+      return this.o;
     }
-    if (t > this.last && !this.dirty) { this.head = res; this.high = Math.max(1, res); }                 // all dead: restart at the front so the drawn range stays short
-    let n = this.high; if (n <= res) { const { a, stride, lifeAt, held } = this; while (n > 1 && !held[n - 1] && !(t - a[(n - 1) * stride + 3] < a[(n - 1) * stride + lifeAt])) n--; }     // idle reserved slots are not worth drawing
+    const i = this.head;
+    this.head = i + 1 >= this.cap ? this.res : i + 1;
+    if (this.dirty < this.cap - this.res) this.dirty++;
+    if (i + 1 > this.high) this.high = i + 1;
+    this.o = i * this.stride;
+    return this.o;
+  }
+  alive(until) {
+    if (until > this.last && this.o >= this.res * this.stride) this.last = until;
+  }
+  #range(r, from, to) {
+    r.start = from * this.stride;
+    r.count = (to - from) * this.stride;
+    this.ib.updateRanges.push(r);
+    this.ib.needsUpdate = true;
+  }
+  flush(t) {
+    const { ib, res, cap } = this;
+    if (this.dirty || this.heldDirty || this.full) {
+      ib.updateRanges.length = 0;
+      if (this.full) this.#range(this.r0, 0, this.high);
+      else {
+        if (this.heldDirty) this.#range(this.r2, 0, res);
+        if (this.dirty) {
+          const end = this.head === res ? cap : this.head,
+            from = end - this.dirty;
+          if (from >= res) this.#range(this.r0, from, end);
+          else {
+            this.#range(this.r0, res, end);
+            this.#range(this.r1, cap - (res - from), cap);
+          }
+        }
+      }
+    }
+    if (t > this.last && !this.dirty) {
+      this.head = res;
+      this.high = Math.max(1, res);
+    } // all dead: restart at the front so the drawn range stays short
+    let n = this.high;
+    if (n <= res) {
+      const { a, stride, lifeAt, held } = this;
+      while (n > 1 && !held[n - 1] && !(t - a[(n - 1) * stride + 3] < a[(n - 1) * stride + lifeAt])) n--;
+    } // idle reserved slots are not worth drawing
     this.geo.instanceCount = n;
   }
-  reset() { for (let i = 0; i < this.high; i++) this.a[i * this.stride + this.lifeAt] = 0; this.full = true; this.last = -1; this.head = this.res; }
+  reset() {
+    for (let i = 0; i < this.high; i++) this.a[i * this.stride + this.lifeAt] = 0;
+    this.full = true;
+    this.last = -1;
+    this.head = this.res;
+  }
 }
 
 // ================================================================ sprites
-const SPRITE_V = /* glsl */`
+const SPRITE_V = /* glsl */ `
 uniform float uPullK;
 attribute vec4 i0,i1,i2,i3,i4,i5,i6,i7,i8;
 varying vec2 vUv; varying vec2 vQ; varying float vFog,vH,vK; flat varying vec3 vC0,vC1,vC2; flat varying vec4 vA,vB;
@@ -95,7 +202,7 @@ void main(){
   vC0=unp(i4.x); vC1=unp(i4.y); vC2=unp(i4.z);
   float a=i5.y>0.&&fract(i8.y)<.5?smoothstep(0.,1.,t/i5.y):1.; vA=vec4(i4.w,i5.x,i5.z,i8.x); vB=vec4(a,floor(i8.y),i7.w,s);
 }`;
-const SPRITE_F = /* glsl */`
+const SPRITE_F = /* glsl */ `
 varying vec2 vUv; varying vec2 vQ; varying float vFog,vH,vK; flat varying vec3 vC0,vC1,vC2; flat varying vec4 vA,vB;
 void main(){
   vec4 tx=texture2D(uAtlas,vUv); float m=tx.g,add=vA.y,fog=vFog,flags=vB.y;                 // flags: 1 lit, 2 fade instead of erode, 4 soft edge
@@ -111,37 +218,193 @@ void main(){
   ${OUT}
 }`;
 export class Sprites extends Pool {
-  constructor(name, cap, order, pull = 0) { const m = mat(SPRITE_V, SPRITE_F); m.uniforms = { ...SH, uPullK: { value: pull } }; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); super(name, g, 9, cap, m, order, 7); this.now = 0; this.delay = 0; }
+  constructor(name, cap, order, pull = 0) {
+    const m = mat(SPRITE_V, SPRITE_F);
+    m.uniforms = { ...SH, uPullK: { value: pull } };
+    const g = new THREE.BufferGeometry();
+    g.setAttribute(
+      'position',
+      new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3),
+    );
+    g.setIndex([0, 1, 2, 0, 2, 3]);
+    super(name, g, 9, cap, m, order, 7);
+    this.now = 0;
+    this.delay = 0;
+  }
   // fluent writer: all setters poke the current slot, so spawning allocates nothing
-  s(spr) { const o = this.next(), a = this.a; a.fill(0, o, o + 36); a[o + 3] = this.now + this.delay; a[o + 7] = .5; a[o + 10] = a[o + 11] = .3; a[o + 14] = 1; a[o + 15] = spr; a[o + 16] = a[o + 17] = a[o + 18] = 0xffffff; a[o + 19] = 1; a[o + 22] = .5; a[o + 27] = -999; a[o + 31] = Math.random(); a[o + 32] = .35; a[o + 34] = 1; return this; }
-  p(x, y, z) { const a = this.a, o = this.o; a[o] = x; a[o + 1] = y; a[o + 2] = z; return this; }
-  v(x, y, z) { const a = this.a, o = this.o; a[o + 4] = x; a[o + 5] = y; a[o + 6] = z; return this; }
-  life(t, delay = 0) { const a = this.a, o = this.o; a[o + 3] += delay; a[o + 7] = t; this.alive(a[o + 3] + t); return this; }
-  g(gravity, drag = 0) { const a = this.a, o = this.o; a[o + 8] = gravity; a[o + 9] = drag; return this; }
-  size(s0, s1 = s0, grow = 1, shrink = 0) { const a = this.a, o = this.o; a[o + 10] = s0; a[o + 11] = s1; a[o + 34] = grow; a[o + 35] = shrink; return this; }
-  rot(r, spin = 0) { const a = this.a, o = this.o; a[o + 12] = r; a[o + 13] = spin; return this; }
-  asp(k) { this.a[this.o + 14] = k; return this; }                                           // height multiplier; negative also mirrors
-  pal(p, glow = 1) { const a = this.a, o = this.o; a[o + 16] = p[0]; a[o + 17] = p[1]; a[o + 18] = p[2]; a[o + 19] = glow; return this; }
-  add(k) { this.a[this.o + 20] = k; return this; }
-  fade(fin, erodeFrom = .5) { const a = this.a, o = this.o; a[o + 21] = fin; a[o + 22] = erodeFrom; return this; }
-  popIn(t, erodeFrom = .5) { const a = this.a, o = this.o; a[o + 21] = t; a[o + 22] = erodeFrom; a[o + 33] = Math.floor(a[o + 33]) + .5; return this; }
-  #m(v) { const a = this.a, i = this.o + 23; a[i] = Math.floor(a[i] / 8) * 8 + v; return this; }
-  vel(stretch = 3) { this.a[this.o + 14] = stretch; return this.#m(1); }
-  flat(nx = 0, ny = 1, nz = 0) { const a = this.a, o = this.o; a[o + 24] = nx; a[o + 25] = ny; a[o + 26] = nz; return this.#m(2); }
-  tumble() { return this.#m(3); }
-  up() { return this.#m(4); }
-  to(x, y, z) { const a = this.a, o = this.o; a[o + 24] = x; a[o + 25] = y; a[o + 26] = z; a[o + 23] = a[o + 23] % 8 + 8; return this; }                        // drawn into a point
-  orbit(x, y, z, w) { const a = this.a, o = this.o; a[o + 24] = x; a[o + 25] = y; a[o + 26] = z; a[o + 30] = w; a[o + 23] = a[o + 23] % 8 + 16; return this; }
-  floor(y) { this.a[this.o + 27] = y; return this; }
-  wob(amp, freq) { const a = this.a, o = this.o; a[o + 28] = amp; a[o + 29] = freq; return this; }
-  halo(h) { this.a[this.o + 32] = h; return this; }
-  #f(b) { this.a[this.o + 33] += b; return this; }
-  lit() { return this.#f(1); } dim() { return this.#f(2); } soft() { return this.#f(4); }
+  s(spr) {
+    const o = this.next(),
+      a = this.a;
+    a.fill(0, o, o + 36);
+    a[o + 3] = this.now + this.delay;
+    a[o + 7] = 0.5;
+    a[o + 10] = a[o + 11] = 0.3;
+    a[o + 14] = 1;
+    a[o + 15] = spr;
+    a[o + 16] = a[o + 17] = a[o + 18] = 0xffffff;
+    a[o + 19] = 1;
+    a[o + 22] = 0.5;
+    a[o + 27] = -999;
+    a[o + 31] = Math.random();
+    a[o + 32] = 0.35;
+    a[o + 34] = 1;
+    return this;
+  }
+  p(x, y, z) {
+    const a = this.a,
+      o = this.o;
+    a[o] = x;
+    a[o + 1] = y;
+    a[o + 2] = z;
+    return this;
+  }
+  v(x, y, z) {
+    const a = this.a,
+      o = this.o;
+    a[o + 4] = x;
+    a[o + 5] = y;
+    a[o + 6] = z;
+    return this;
+  }
+  life(t, delay = 0) {
+    const a = this.a,
+      o = this.o;
+    a[o + 3] += delay;
+    a[o + 7] = t;
+    this.alive(a[o + 3] + t);
+    return this;
+  }
+  g(gravity, drag = 0) {
+    const a = this.a,
+      o = this.o;
+    a[o + 8] = gravity;
+    a[o + 9] = drag;
+    return this;
+  }
+  size(s0, s1 = s0, grow = 1, shrink = 0) {
+    const a = this.a,
+      o = this.o;
+    a[o + 10] = s0;
+    a[o + 11] = s1;
+    a[o + 34] = grow;
+    a[o + 35] = shrink;
+    return this;
+  }
+  rot(r, spin = 0) {
+    const a = this.a,
+      o = this.o;
+    a[o + 12] = r;
+    a[o + 13] = spin;
+    return this;
+  }
+  asp(k) {
+    this.a[this.o + 14] = k;
+    return this;
+  } // height multiplier; negative also mirrors
+  pal(p, glow = 1) {
+    const a = this.a,
+      o = this.o;
+    a[o + 16] = p[0];
+    a[o + 17] = p[1];
+    a[o + 18] = p[2];
+    a[o + 19] = glow;
+    return this;
+  }
+  add(k) {
+    this.a[this.o + 20] = k;
+    return this;
+  }
+  fade(fin, erodeFrom = 0.5) {
+    const a = this.a,
+      o = this.o;
+    a[o + 21] = fin;
+    a[o + 22] = erodeFrom;
+    return this;
+  }
+  popIn(t, erodeFrom = 0.5) {
+    const a = this.a,
+      o = this.o;
+    a[o + 21] = t;
+    a[o + 22] = erodeFrom;
+    a[o + 33] = Math.floor(a[o + 33]) + 0.5;
+    return this;
+  }
+  #m(v) {
+    const a = this.a,
+      i = this.o + 23;
+    a[i] = Math.floor(a[i] / 8) * 8 + v;
+    return this;
+  }
+  vel(stretch = 3) {
+    this.a[this.o + 14] = stretch;
+    return this.#m(1);
+  }
+  flat(nx = 0, ny = 1, nz = 0) {
+    const a = this.a,
+      o = this.o;
+    a[o + 24] = nx;
+    a[o + 25] = ny;
+    a[o + 26] = nz;
+    return this.#m(2);
+  }
+  tumble() {
+    return this.#m(3);
+  }
+  up() {
+    return this.#m(4);
+  }
+  to(x, y, z) {
+    const a = this.a,
+      o = this.o;
+    a[o + 24] = x;
+    a[o + 25] = y;
+    a[o + 26] = z;
+    a[o + 23] = (a[o + 23] % 8) + 8;
+    return this;
+  } // drawn into a point
+  orbit(x, y, z, w) {
+    const a = this.a,
+      o = this.o;
+    a[o + 24] = x;
+    a[o + 25] = y;
+    a[o + 26] = z;
+    a[o + 30] = w;
+    a[o + 23] = (a[o + 23] % 8) + 16;
+    return this;
+  }
+  floor(y) {
+    this.a[this.o + 27] = y;
+    return this;
+  }
+  wob(amp, freq) {
+    const a = this.a,
+      o = this.o;
+    a[o + 28] = amp;
+    a[o + 29] = freq;
+    return this;
+  }
+  halo(h) {
+    this.a[this.o + 32] = h;
+    return this;
+  }
+  #f(b) {
+    this.a[this.o + 33] += b;
+    return this;
+  }
+  lit() {
+    return this.#f(1);
+  }
+  dim() {
+    return this.#f(2);
+  }
+  soft() {
+    return this.#f(4);
+  }
 }
 
 // ================================================================ arcs: slashes, shock rings, light walls, domes, vortices, portals
 export const ARC = { slash: 0, shock: 1, wall: 2, dome: 3, bell: 4, wind: 5, portal: 6, beam: 7 };
-const ARC_V = /* glsl */`
+const ARC_V = /* glsl */ `
 attribute vec4 i0,i1,i2,i3,i4,i5,i6,i7;
 varying vec2 vUv; varying float vFog,vK,vT,vRim; flat varying vec3 vC0,vC1,vC2; flat varying vec4 vA,vB;
 void main(){
@@ -155,7 +418,7 @@ void main(){
   gl_Position=pulled(mv,i7.z); vFog=fogAt(length(mv.xyz)); vUv=vec2(u,v); vK=q; vT=t; vC0=unp(i4.x); vC1=unp(i4.y); vC2=unp(i4.z);
   float a=i6.z>0.?smoothstep(0.,1.,t/i6.z):1.; vA=vec4(i4.w*a,i5.w,i6.y,i6.w); vB=vec4(st,i7.x,i7.y,st==5.?i7.w:i3.y);
 }`;
-const ARC_F = /* glsl */`
+const ARC_F = /* glsl */ `
 varying vec2 vUv; varying float vFog,vK,vT,vRim; flat varying vec3 vC0,vC1,vC2; flat varying vec4 vA,vB;
 void main(){
   float add=vA.y,fog=vFog,st=vB.x,u=vUv.x,v=vUv.y,sd=vA.w,e=clamp((vK-vA.z)/max(.001,1.-vA.z),0.,1.),a=0.; vec3 col=vC1; float glow=1.;
@@ -182,24 +445,133 @@ void main(){
   float lum=dot(col,vec3(.3,.5,.2)); col*=hot(vA.x,lum*1.1); a=clamp(a,0.,1.)*min(1.,vA.x*2.); ${OUT}
 }`;
 export class Arcs extends Pool {
-  constructor(cap, order) { const U = 56, V = 10, p = [], ix = []; for (let j = 0; j <= V; j++) for (let i = 0; i <= U; i++) p.push(i / U, j / V, 0); for (let j = 0; j < V; j++) for (let i = 0; i < U; i++) { const a = j * (U + 1) + i; ix.push(a, a + 1, a + U + 2, a, a + U + 2, a + U + 1); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3)); g.setIndex(ix); super('arcs', g, 8, cap, mat(ARC_V, ARC_F), order, 8); this.now = 0; }
-  s(style) { const o = this.next(), a = this.a; a.fill(0, o, o + 32); a[o + 3] = this.now; a[o + 7] = 1; a[o + 8] = .5; a[o + 9] = style; a[o + 10] = .5; a[o + 11] = 1; a[o + 13] = TAU; a[o + 16] = a[o + 17] = a[o + 18] = 0xffffff; a[o + 19] = 1; a[o + 20] = a[o + 21] = a[o + 22] = 1; a[o + 23] = .7; a[o + 25] = .4; a[o + 27] = Math.random(); a[o + 28] = .12; a[o + 29] = .7; a[o + 30] = .35; a[o + 31] = 1; return this; }
-  p(x, y, z) { const a = this.a, o = this.o; a[o] = x; a[o + 1] = y; a[o + 2] = z; return this; }
-  q(q) { const a = this.a, o = this.o; a[o + 4] = q.x; a[o + 5] = q.y; a[o + 6] = q.z; a[o + 7] = q.w; return this; }
-  life(t, delay = 0) { const a = this.a, o = this.o; a[o + 3] += delay; a[o + 8] = t; this.alive(a[o + 3] + t); return this; }
-  r(r0, r1, h0 = 0, h1 = 0) { const a = this.a, o = this.o; a[o + 10] = r0; a[o + 11] = r1; a[o + 14] = h0; a[o + 15] = h1; return this; }
-  arc(from, span) { const a = this.a, o = this.o; a[o + 12] = from; a[o + 13] = span; return this; }
-  pal(p, glow = 1) { const a = this.a, o = this.o; a[o + 16] = p[0]; a[o + 17] = p[1]; a[o + 18] = p[2]; a[o + 19] = glow; return this; }
-  scale(s0, s1, grow = 1) { const a = this.a, o = this.o; a[o + 20] = s0; a[o + 21] = s1; a[o + 22] = grow; return this; }
-  add(k) { this.a[this.o + 23] = k; return this; }
-  spin(w) { this.a[this.o + 24] = w; return this; }
-  fade(fin, erodeFrom = .4) { const a = this.a, o = this.o; a[o + 26] = fin; a[o + 25] = erodeFrom; return this; }
-  k(a1, b1, pull = .35, wave = 1) { const a = this.a, o = this.o; a[o + 28] = a1; a[o + 29] = b1; a[o + 30] = pull; a[o + 31] = wave; return this; }          // slash: sweep seconds, tail length. wind: turns, twist
+  constructor(cap, order) {
+    const U = 56,
+      V = 10,
+      p = [],
+      ix = [];
+    for (let j = 0; j <= V; j++) for (let i = 0; i <= U; i++) p.push(i / U, j / V, 0);
+    for (let j = 0; j < V; j++)
+      for (let i = 0; i < U; i++) {
+        const a = j * (U + 1) + i;
+        ix.push(a, a + 1, a + U + 2, a, a + U + 2, a + U + 1);
+      }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3));
+    g.setIndex(ix);
+    super('arcs', g, 8, cap, mat(ARC_V, ARC_F), order, 8);
+    this.now = 0;
+  }
+  s(style) {
+    const o = this.next(),
+      a = this.a;
+    a.fill(0, o, o + 32);
+    a[o + 3] = this.now;
+    a[o + 7] = 1;
+    a[o + 8] = 0.5;
+    a[o + 9] = style;
+    a[o + 10] = 0.5;
+    a[o + 11] = 1;
+    a[o + 13] = TAU;
+    a[o + 16] = a[o + 17] = a[o + 18] = 0xffffff;
+    a[o + 19] = 1;
+    a[o + 20] = a[o + 21] = a[o + 22] = 1;
+    a[o + 23] = 0.7;
+    a[o + 25] = 0.4;
+    a[o + 27] = Math.random();
+    a[o + 28] = 0.12;
+    a[o + 29] = 0.7;
+    a[o + 30] = 0.35;
+    a[o + 31] = 1;
+    return this;
+  }
+  p(x, y, z) {
+    const a = this.a,
+      o = this.o;
+    a[o] = x;
+    a[o + 1] = y;
+    a[o + 2] = z;
+    return this;
+  }
+  q(q) {
+    const a = this.a,
+      o = this.o;
+    a[o + 4] = q.x;
+    a[o + 5] = q.y;
+    a[o + 6] = q.z;
+    a[o + 7] = q.w;
+    return this;
+  }
+  life(t, delay = 0) {
+    const a = this.a,
+      o = this.o;
+    a[o + 3] += delay;
+    a[o + 8] = t;
+    this.alive(a[o + 3] + t);
+    return this;
+  }
+  r(r0, r1, h0 = 0, h1 = 0) {
+    const a = this.a,
+      o = this.o;
+    a[o + 10] = r0;
+    a[o + 11] = r1;
+    a[o + 14] = h0;
+    a[o + 15] = h1;
+    return this;
+  }
+  arc(from, span) {
+    const a = this.a,
+      o = this.o;
+    a[o + 12] = from;
+    a[o + 13] = span;
+    return this;
+  }
+  pal(p, glow = 1) {
+    const a = this.a,
+      o = this.o;
+    a[o + 16] = p[0];
+    a[o + 17] = p[1];
+    a[o + 18] = p[2];
+    a[o + 19] = glow;
+    return this;
+  }
+  scale(s0, s1, grow = 1) {
+    const a = this.a,
+      o = this.o;
+    a[o + 20] = s0;
+    a[o + 21] = s1;
+    a[o + 22] = grow;
+    return this;
+  }
+  add(k) {
+    this.a[this.o + 23] = k;
+    return this;
+  }
+  spin(w) {
+    this.a[this.o + 24] = w;
+    return this;
+  }
+  fade(fin, erodeFrom = 0.4) {
+    const a = this.a,
+      o = this.o;
+    a[o + 26] = fin;
+    a[o + 25] = erodeFrom;
+    return this;
+  }
+  k(a1, b1, pull = 0.35, wave = 1) {
+    const a = this.a,
+      o = this.o;
+    a[o + 28] = a1;
+    a[o + 29] = b1;
+    a[o + 30] = pull;
+    a[o + 31] = wave;
+    return this;
+  } // slash: sweep seconds, tail length. wind: turns, twist
 }
 
 // ================================================================ solids: crystals, rock, shards, planks (lit, opaque, tumbling and bouncing)
 export const SOLID = { crystal: 0, rock: 1, shard: 2, plank: 3 };
-const SOLID_V = /* glsl */`
+const SOLID_V = /* glsl */ `
 attribute float shape; attribute vec4 i0,i1,i2,i3,i4,i5;
 varying vec3 vN,vW; varying float vY,vFog,vK; flat varying vec3 vC0,vC1,vC2; flat varying vec3 vA;
 void main(){
@@ -213,7 +585,7 @@ void main(){
     if(rest<.5){ x+=tt*hs; p.y=h+vy*tt-.5*g*tt*tt; } else p.y=fl; p.xz+=i1.xz*x; float ang=i5.z*(x)+i5.w; vec3 ax=normalize(i3.xyz); float c=cos(ang),s=sin(ang); l=l*c+cross(ax,l)*s+ax*dot(ax,l)*(1.-c); n=n*c+cross(ax,n)*s+ax*dot(ax,n)*(1.-c); l*=1.-smoothstep(0.,1.,(q-.8)/.2); p+=l; p.y=max(p.y,fl+.01); }
   vec4 mv=viewMatrix*vec4(p,1.); gl_Position=projectionMatrix*mv; vFog=fogAt(length(mv.xyz)); vN=n; vW=normalize(cameraPosition-p); vY=position.y; vK=q; vC0=unp(i4.x); vC1=unp(i4.y); vC2=unp(i4.z); vA=vec3(i3.w<-1.5?0.:1.,abs(shape)<.5?1.:0.,t);
 }`;
-const SOLID_F = /* glsl */`
+const SOLID_F = /* glsl */ `
 varying vec3 vN,vW; varying float vY,vFog,vK; flat varying vec3 vC0,vC1,vC2; flat varying vec3 vA;
 void main(){
   vec3 n=normalize(vN); float d=dot(n,normalize(uSun))*.5+.5; d=mix(d,smoothstep(.3,.7,d),.6); float add=0.,a=1.,fog=vFog; vec3 col=mix(vC1,vC0,d);
@@ -222,33 +594,171 @@ void main(){
   ${OUT}
 }`;
 function solidGeometry() {
-  const P = [], N = [], S = [], tri = (a, b, c, id, ctr) => { const u = new THREE.Vector3().subVectors(b, a), v = new THREE.Vector3().subVectors(c, a), n = u.cross(v).normalize(), m = new THREE.Vector3().add(a).add(b).add(c).divideScalar(3).sub(ctr); if (n.dot(m) < 0) { [b, c] = [c, b]; n.negate(); } for (const p of [a, b, c]) { P.push(p.x, p.y, p.z); N.push(n.x, n.y, n.z); S.push(id); } };
-  const V = (x, y, z) => new THREE.Vector3(x, y, z); const loft = (rings, id, ctr) => { for (let k = 0; k < rings.length - 1; k++) { const A = rings[k], B = rings[k + 1], n = Math.max(A.length, B.length); for (let i = 0; i < n; i++) { const a = A[i % A.length], b = A[(i + 1) % A.length], c = B[i % B.length], d = B[(i + 1) % B.length]; if (A.length > 1) tri(a, b, d, id, ctr); if (B.length > 1) tri(a, d, c, id, ctr); } } };
-  const ring = (n, r, y, rot = 0, j = 0) => Array.from({ length: n }, (_, i) => { const a = i / n * TAU + rot, k = r * (1 + (j ? Math.sin(i * 7.3 + y * 9) * j : 0)); return V(Math.cos(a) * k, y, Math.sin(a) * k); });
-  loft([ring(6, .2, -.1), ring(6, .27, .62, .12, .12), [V(.03, 1, .02)]], 0, V(0, .4, 0));                                                              // crystal: base at the ground, 1 unit tall
-  loft([[V(0, -.5, .05)], ring(5, .42, -.24, .2, .18), ring(6, .5, .12, 0, .2), [V(.08, .46, 0)]], 1, V(0, 0, 0));                                                      // rock
-  const sh = [V(-.5, -.3, .08), V(.1, -.46, -.04), V(.52, -.05, .1), V(.2, .5, .03), V(-.36, .3, -.06)], bk = sh.map(v => v.clone().add(V(0, 0, .16))); for (let i = 1; i < 4; i++) { tri(sh[0], sh[i], sh[i + 1], 2, V(0, 0, .1)); tri(bk[0], bk[i], bk[i + 1], 2, V(0, 0, .1)); } for (let i = 0; i < 5; i++) { const j = (i + 1) % 5; tri(sh[i], sh[j], bk[j], 2, V(0, 0, .1)); tri(sh[i], bk[j], bk[i], 2, V(0, 0, .1)); }  // pottery shard
-  const b = (x, y, z) => V(x * .16, y * .5 + (x > 0 && y > 0 ? .1 : 0), z * .05), q = (a, c, d, e) => { tri(a, c, d, 3, V(0, 0, 0)); tri(a, d, e, 3, V(0, 0, 0)); }; for (const k of [-1, 1]) { q(b(-1, -1, k), b(1, -1, k), b(1, 1, k), b(-1, 1, k)); q(b(k, -1, -1), b(k, 1, -1), b(k, 1, 1), b(k, -1, 1)); q(b(-1, k, -1), b(1, k, -1), b(1, k, 1), b(-1, k, 1)); }   // splintered plank
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N), 3)); g.setAttribute('shape', new THREE.BufferAttribute(new Float32Array(S), 1)); return g;
+  const P = [],
+    N = [],
+    S = [],
+    tri = (a, b, c, id, ctr) => {
+      const u = new THREE.Vector3().subVectors(b, a),
+        v = new THREE.Vector3().subVectors(c, a),
+        n = u.cross(v).normalize(),
+        m = new THREE.Vector3().add(a).add(b).add(c).divideScalar(3).sub(ctr);
+      if (n.dot(m) < 0) {
+        [b, c] = [c, b];
+        n.negate();
+      }
+      for (const p of [a, b, c]) {
+        P.push(p.x, p.y, p.z);
+        N.push(n.x, n.y, n.z);
+        S.push(id);
+      }
+    };
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  const loft = (rings, id, ctr) => {
+    for (let k = 0; k < rings.length - 1; k++) {
+      const A = rings[k],
+        B = rings[k + 1],
+        n = Math.max(A.length, B.length);
+      for (let i = 0; i < n; i++) {
+        const a = A[i % A.length],
+          b = A[(i + 1) % A.length],
+          c = B[i % B.length],
+          d = B[(i + 1) % B.length];
+        if (A.length > 1) tri(a, b, d, id, ctr);
+        if (B.length > 1) tri(a, d, c, id, ctr);
+      }
+    }
+  };
+  const ring = (n, r, y, rot = 0, j = 0) =>
+    Array.from({ length: n }, (_, i) => {
+      const a = (i / n) * TAU + rot,
+        k = r * (1 + (j ? Math.sin(i * 7.3 + y * 9) * j : 0));
+      return V(Math.cos(a) * k, y, Math.sin(a) * k);
+    });
+  loft([ring(6, 0.2, -0.1), ring(6, 0.27, 0.62, 0.12, 0.12), [V(0.03, 1, 0.02)]], 0, V(0, 0.4, 0)); // crystal: base at the ground, 1 unit tall
+  loft(
+    [[V(0, -0.5, 0.05)], ring(5, 0.42, -0.24, 0.2, 0.18), ring(6, 0.5, 0.12, 0, 0.2), [V(0.08, 0.46, 0)]],
+    1,
+    V(0, 0, 0),
+  ); // rock
+  const sh = [V(-0.5, -0.3, 0.08), V(0.1, -0.46, -0.04), V(0.52, -0.05, 0.1), V(0.2, 0.5, 0.03), V(-0.36, 0.3, -0.06)],
+    bk = sh.map(v => v.clone().add(V(0, 0, 0.16)));
+  for (let i = 1; i < 4; i++) {
+    tri(sh[0], sh[i], sh[i + 1], 2, V(0, 0, 0.1));
+    tri(bk[0], bk[i], bk[i + 1], 2, V(0, 0, 0.1));
+  }
+  for (let i = 0; i < 5; i++) {
+    const j = (i + 1) % 5;
+    tri(sh[i], sh[j], bk[j], 2, V(0, 0, 0.1));
+    tri(sh[i], bk[j], bk[i], 2, V(0, 0, 0.1));
+  } // pottery shard
+  const b = (x, y, z) => V(x * 0.16, y * 0.5 + (x > 0 && y > 0 ? 0.1 : 0), z * 0.05),
+    q = (a, c, d, e) => {
+      tri(a, c, d, 3, V(0, 0, 0));
+      tri(a, d, e, 3, V(0, 0, 0));
+    };
+  for (const k of [-1, 1]) {
+    q(b(-1, -1, k), b(1, -1, k), b(1, 1, k), b(-1, 1, k));
+    q(b(k, -1, -1), b(k, 1, -1), b(k, 1, 1), b(k, -1, 1));
+    q(b(-1, k, -1), b(1, k, -1), b(1, k, 1), b(-1, k, 1));
+  } // splintered plank
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N), 3));
+  g.setAttribute('shape', new THREE.BufferAttribute(new Float32Array(S), 1));
+  return g;
 }
 export class Solids extends Pool {
-  constructor(cap, order) { super('solids', solidGeometry(), 6, cap, mat(SOLID_V, SOLID_F, { transparent: false, depthWrite: true, blending: THREE.NoBlending }), order, 7); this.now = 0; }
-  s(shape) { const o = this.next(), a = this.a; a.fill(0, o, o + 24); a[o + 3] = this.now; a[o + 7] = 1; a[o + 8] = a[o + 9] = a[o + 10] = .3; a[o + 11] = shape; a[o + 12] = Math.random() - .5; a[o + 13] = Math.random() - .5; a[o + 14] = Math.random() - .5; a[o + 15] = 1; a[o + 21] = 22; a[o + 22] = (Math.random() - .5) * 26; a[o + 23] = Math.random() * 6; return this; }
-  p(x, y, z) { const a = this.a, o = this.o; a[o] = x; a[o + 1] = y; a[o + 2] = z; return this; }
-  v(x, y, z) { const a = this.a, o = this.o; a[o + 4] = x; a[o + 5] = y; a[o + 6] = z; return this; }
-  life(t, delay = 0) { const a = this.a, o = this.o; a[o + 3] += delay; a[o + 7] = t; this.alive(a[o + 3] + t); return this; }
-  size(x, y = x, z = x) { const a = this.a, o = this.o; a[o + 8] = x; a[o + 9] = y; a[o + 10] = z; return this; }
-  pal(p) { const a = this.a, o = this.o; a[o + 16] = p[0]; a[o + 17] = p[1]; a[o + 18] = p[2]; return this; }
-  floor(y) { this.a[this.o + 19] = y; return this; }
-  grow(t, q) { const a = this.a, o = this.o; a[o + 20] = t; a[o + 12] = q.x; a[o + 13] = q.y; a[o + 14] = q.z; a[o + 15] = q.w; return this; }
+  constructor(cap, order) {
+    super(
+      'solids',
+      solidGeometry(),
+      6,
+      cap,
+      mat(SOLID_V, SOLID_F, { transparent: false, depthWrite: true, blending: THREE.NoBlending }),
+      order,
+      7,
+    );
+    this.now = 0;
+  }
+  s(shape) {
+    const o = this.next(),
+      a = this.a;
+    a.fill(0, o, o + 24);
+    a[o + 3] = this.now;
+    a[o + 7] = 1;
+    a[o + 8] = a[o + 9] = a[o + 10] = 0.3;
+    a[o + 11] = shape;
+    a[o + 12] = Math.random() - 0.5;
+    a[o + 13] = Math.random() - 0.5;
+    a[o + 14] = Math.random() - 0.5;
+    a[o + 15] = 1;
+    a[o + 21] = 22;
+    a[o + 22] = (Math.random() - 0.5) * 26;
+    a[o + 23] = Math.random() * 6;
+    return this;
+  }
+  p(x, y, z) {
+    const a = this.a,
+      o = this.o;
+    a[o] = x;
+    a[o + 1] = y;
+    a[o + 2] = z;
+    return this;
+  }
+  v(x, y, z) {
+    const a = this.a,
+      o = this.o;
+    a[o + 4] = x;
+    a[o + 5] = y;
+    a[o + 6] = z;
+    return this;
+  }
+  life(t, delay = 0) {
+    const a = this.a,
+      o = this.o;
+    a[o + 3] += delay;
+    a[o + 7] = t;
+    this.alive(a[o + 3] + t);
+    return this;
+  }
+  size(x, y = x, z = x) {
+    const a = this.a,
+      o = this.o;
+    a[o + 8] = x;
+    a[o + 9] = y;
+    a[o + 10] = z;
+    return this;
+  }
+  pal(p) {
+    const a = this.a,
+      o = this.o;
+    a[o + 16] = p[0];
+    a[o + 17] = p[1];
+    a[o + 18] = p[2];
+    return this;
+  }
+  floor(y) {
+    this.a[this.o + 19] = y;
+    return this;
+  }
+  grow(t, q) {
+    const a = this.a,
+      o = this.o;
+    a[o + 20] = t;
+    a[o + 12] = q.x;
+    a[o + 13] = q.y;
+    a[o + 14] = q.z;
+    a[o + 15] = q.w;
+    return this;
+  }
 }
 
 // ================================================================ flames: every torch, candle and brazier in the scene is one instance here
-const FLAME_V = /* glsl */`
+const FLAME_V = /* glsl */ `
 attribute vec4 i0,i1,i2; varying vec2 vUv; varying float vFog; flat varying vec3 vC0,vC1,vC2; flat varying vec3 vA;
 void main(){ vUv=position.xy; vFog=0.; vC0=unp(i1.x); vC1=unp(i1.y); vC2=unp(i1.z); vA=vec3(i1.w,i2.x,i2.y); float s=i0.w; if(s<=0.||i1.w<=0.){ gl_Position=vec4(2.,2.,2.,1.); return; }
   vec4 mv=viewMatrix*vec4(i0.xyz,1.); vec3 up=(viewMatrix*vec4(0.,1.,0.,0.)).xyz; vec3 toC=normalize(-mv.xyz); up=normalize(mix(up,vec3(0.,1.,0.),.35)); vec3 rt=normalize(cross(up,toC)); mv.xyz+=rt*position.x*s*i2.z+up*(position.y*1.35+.72)*s; gl_Position=pulled(mv,s*.5); vFog=fogAt(length(mv.xyz)); }`;
-const FLAME_F = /* glsl */`
+const FLAME_F = /* glsl */ `
 varying vec2 vUv; varying float vFog; flat varying vec3 vC0,vC1,vC2; flat varying vec3 vA;
 float sdDrop(vec2 p,float w,float h){ float y=clamp(p.y/h,0.,1.); float r=w*sqrt(max(0.,1.-pow(1.-min(y*3.2,1.),2.)))*pow(1.-y,.62); return p.y<0.?length(p*vec2(1.,1.4))-.0:abs(p.x)-r; }
 void main(){
@@ -266,18 +776,58 @@ void main(){
   ${OUT}
 }`;
 export class Flames extends Pool {
-  constructor(cap, order) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); super('flames', g, 3, cap, mat(FLAME_V, FLAME_F), order, 3); }
-  begin() { this.n = 0; }
-  put(x, y, z, size, pal, glow, seed, speed, width) { if (this.n >= this.cap) return; const a = this.a, o = this.n++ * 12; a[o] = x; a[o + 1] = y; a[o + 2] = z; a[o + 3] = size; a[o + 4] = pal[0]; a[o + 5] = pal[1]; a[o + 6] = pal[2]; a[o + 7] = glow; a[o + 8] = seed; a[o + 9] = speed; a[o + 10] = width; }
-  commit() { const n = this.n; if (!n && !this.had) { this.geo.instanceCount = 1; return; } if (!n) this.a[3] = 0; this.had = n; const ib = this.ib; ib.updateRanges.length = 0; this.r0.start = 0; this.r0.count = Math.max(1, n) * 12; ib.updateRanges.push(this.r0); ib.needsUpdate = true; this.geo.instanceCount = Math.max(1, n); }
+  constructor(cap, order) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute(
+      'position',
+      new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3),
+    );
+    g.setIndex([0, 1, 2, 0, 2, 3]);
+    super('flames', g, 3, cap, mat(FLAME_V, FLAME_F), order, 3);
+  }
+  begin() {
+    this.n = 0;
+  }
+  put(x, y, z, size, pal, glow, seed, speed, width) {
+    if (this.n >= this.cap) return;
+    const a = this.a,
+      o = this.n++ * 12;
+    a[o] = x;
+    a[o + 1] = y;
+    a[o + 2] = z;
+    a[o + 3] = size;
+    a[o + 4] = pal[0];
+    a[o + 5] = pal[1];
+    a[o + 6] = pal[2];
+    a[o + 7] = glow;
+    a[o + 8] = seed;
+    a[o + 9] = speed;
+    a[o + 10] = width;
+  }
+  commit() {
+    const n = this.n;
+    if (!n && !this.had) {
+      this.geo.instanceCount = 1;
+      return;
+    }
+    if (!n) this.a[3] = 0;
+    this.had = n;
+    const ib = this.ib;
+    ib.updateRanges.length = 0;
+    this.r0.start = 0;
+    this.r0.count = Math.max(1, n) * 12;
+    ib.updateRanges.push(this.r0);
+    ib.needsUpdate = true;
+    this.geo.instanceCount = Math.max(1, n);
+  }
 }
 
 // ================================================================ ribbons: sword trails, lightning, energy streams, projectile tails. Rebuilt each frame while any is alive.
 export const RIB = { trail: 0, bolt: 1, stream: 2, comet: 3 };
-const RIB_V = /* glsl */`
+const RIB_V = /* glsl */ `
 attribute vec4 a0,a1; varying vec2 vUv; varying float vFog; varying vec4 vA; varying vec3 vC0,vC1,vC2;
 void main(){ vec4 mv=viewMatrix*vec4(position,1.); gl_Position=pulled(mv,.3); vFog=fogAt(length(mv.xyz)); vUv=a0.xy; vA=vec4(a0.zw,a1.w,0.); vC0=unp(a1.x); vC1=unp(a1.y); vC2=unp(a1.z); }`;
-const RIB_F = /* glsl */`
+const RIB_F = /* glsl */ `
 varying vec2 vUv; varying float vFog; varying vec4 vA; varying vec3 vC0,vC1,vC2;
 void main(){ float fog=vFog,add=.7,u=vUv.x,v=vUv.y,al=vA.x,st=floor(vA.y+.5),glow=vA.z,a; vec3 col;                      // u 0 at the tail, 1 at the head
   if(st<.5){ float n=texture2D(uNoise,vec2(u*.6-uT*.9,v*.7)).g,n2=texture2D(uNoise,vec2(u*.25-uT*.4,v*2.1)).b; float cut=(1.-u)*1.02; a=smoothstep(cut-.05,cut+.05,v*.62+n*.42+u*.12); float heat=clamp(v*.9+u*.45-.45+(n2-.5)*.6,0.,1.); col=ramp(heat,vC0,vC1,vC2); float ed=smoothstep(.88,.95,v)*smoothstep(.15,.6,u); col=mix(col,vC0*1.6,ed); a=max(a*mix(.45,1.,heat),ed); }
@@ -288,16 +838,107 @@ void main(){ float fog=vFog,add=.7,u=vUv.x,v=vUv.y,al=vA.x,st=floor(vA.y+.5),glo
 }`;
 export class Ribbons {
   constructor(maxV, order) {
-    this.maxV = maxV; this.pos = new Float32Array(maxV * 3); this.a0 = new Float32Array(maxV * 4); this.a1 = new Float32Array(maxV * 4); const g = this.geo = new THREE.BufferGeometry(); const mk = (a, n) => { const b = new THREE.BufferAttribute(a, n); b.setUsage(THREE.DynamicDrawUsage); return b; };
-    g.setAttribute('position', mk(this.pos, 3)); g.setAttribute('a0', mk(this.a0, 4)); g.setAttribute('a1', mk(this.a1, 4)); const ix = new Uint16Array((maxV / 2 - 1) * 6); for (let i = 0; i < maxV / 2 - 1; i++) { const k = i * 2; ix[i * 6] = k; ix[i * 6 + 1] = k + 1; ix[i * 6 + 2] = k + 3; ix[i * 6 + 3] = k; ix[i * 6 + 4] = k + 3; ix[i * 6 + 5] = k + 2; } g.setIndex(new THREE.BufferAttribute(ix, 1));
-    this.mesh = new THREE.Mesh(g, mat(RIB_V, RIB_F)); this.mesh.name = 'vfx_ribbons'; this.mesh.frustumCulled = false; this.mesh.renderOrder = order; this.mesh.userData.noCollide = true; this.mesh.raycast = () => { }; this.n = 0; this.had = 0; this.ranges = [g.attributes.position, g.attributes.a0, g.attributes.a1].map(at => ({ at, r: { start: 0, count: 0 } })); g.setDrawRange(0, 6);
+    this.maxV = maxV;
+    this.pos = new Float32Array(maxV * 3);
+    this.a0 = new Float32Array(maxV * 4);
+    this.a1 = new Float32Array(maxV * 4);
+    const g = (this.geo = new THREE.BufferGeometry());
+    const mk = (a, n) => {
+      const b = new THREE.BufferAttribute(a, n);
+      b.setUsage(THREE.DynamicDrawUsage);
+      return b;
+    };
+    g.setAttribute('position', mk(this.pos, 3));
+    g.setAttribute('a0', mk(this.a0, 4));
+    g.setAttribute('a1', mk(this.a1, 4));
+    const ix = new Uint16Array((maxV / 2 - 1) * 6);
+    for (let i = 0; i < maxV / 2 - 1; i++) {
+      const k = i * 2;
+      ix[i * 6] = k;
+      ix[i * 6 + 1] = k + 1;
+      ix[i * 6 + 2] = k + 3;
+      ix[i * 6 + 3] = k;
+      ix[i * 6 + 4] = k + 3;
+      ix[i * 6 + 5] = k + 2;
+    }
+    g.setIndex(new THREE.BufferAttribute(ix, 1));
+    this.mesh = new THREE.Mesh(g, mat(RIB_V, RIB_F));
+    this.mesh.name = 'vfx_ribbons';
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = order;
+    this.mesh.userData.noCollide = true;
+    this.mesh.raycast = () => {};
+    this.n = 0;
+    this.had = 0;
+    this.ranges = [g.attributes.position, g.attributes.a0, g.attributes.a1].map(at => ({
+      at,
+      r: { start: 0, count: 0 },
+    }));
+    g.setDrawRange(0, 6);
   }
-  begin() { this.n = 0; }
+  begin() {
+    this.n = 0;
+  }
   /** a break between strips: collapses the quad that would join them */
-  cut() { if (this.n && this.n + 4 < this.maxV) { const { pos, a0, n } = this; for (let k = 0; k < 2; k++) { const i = n + k, j = n - 1; pos[i * 3] = pos[j * 3]; pos[i * 3 + 1] = pos[j * 3 + 1]; pos[i * 3 + 2] = pos[j * 3 + 2]; a0[i * 4 + 2] = 0; } this.n += 2; this.brk = true; } }
-  pair(ax, ay, az, bx, by, bz, u, alpha, style, pal, glow) {
-    if (this.brk) { this.brk = false; this.pair(ax, ay, az, ax, ay, az, u, 0, style, pal, glow); } if (this.n + 2 > this.maxV) return; const { pos, a0, a1 } = this; let i = this.n; this.n += 2;
-    pos[i * 3] = ax; pos[i * 3 + 1] = ay; pos[i * 3 + 2] = az; pos[i * 3 + 3] = bx; pos[i * 3 + 4] = by; pos[i * 3 + 5] = bz; for (let k = 0; k < 2; k++, i++) { const o = i * 4; a0[o] = u; a0[o + 1] = k; a0[o + 2] = alpha; a0[o + 3] = style; a1[o] = pal[0]; a1[o + 1] = pal[1]; a1[o + 2] = pal[2]; a1[o + 3] = glow; }
+  cut() {
+    if (this.n && this.n + 4 < this.maxV) {
+      const { pos, a0, n } = this;
+      for (let k = 0; k < 2; k++) {
+        const i = n + k,
+          j = n - 1;
+        pos[i * 3] = pos[j * 3];
+        pos[i * 3 + 1] = pos[j * 3 + 1];
+        pos[i * 3 + 2] = pos[j * 3 + 2];
+        a0[i * 4 + 2] = 0;
+      }
+      this.n += 2;
+      this.brk = true;
+    }
   }
-  commit() { this.brk = false; const n = this.n; if (n < 4 && !this.had) return; this.had = n >= 4; if (n < 4) { this.pos.fill(0, 0, 12); this.a0.fill(0, 0, 16); } const c = Math.max(4, n); for (const { at, r } of this.ranges) { r.start = 0; r.count = c * at.itemSize; at.updateRanges.length = 0; at.updateRanges.push(r); at.needsUpdate = true; } this.geo.setDrawRange(0, (c / 2 - 1) * 6); }
+  pair(ax, ay, az, bx, by, bz, u, alpha, style, pal, glow) {
+    if (this.brk) {
+      this.brk = false;
+      this.pair(ax, ay, az, ax, ay, az, u, 0, style, pal, glow);
+    }
+    if (this.n + 2 > this.maxV) return;
+    const { pos, a0, a1 } = this;
+    let i = this.n;
+    this.n += 2;
+    pos[i * 3] = ax;
+    pos[i * 3 + 1] = ay;
+    pos[i * 3 + 2] = az;
+    pos[i * 3 + 3] = bx;
+    pos[i * 3 + 4] = by;
+    pos[i * 3 + 5] = bz;
+    for (let k = 0; k < 2; k++, i++) {
+      const o = i * 4;
+      a0[o] = u;
+      a0[o + 1] = k;
+      a0[o + 2] = alpha;
+      a0[o + 3] = style;
+      a1[o] = pal[0];
+      a1[o + 1] = pal[1];
+      a1[o + 2] = pal[2];
+      a1[o + 3] = glow;
+    }
+  }
+  commit() {
+    this.brk = false;
+    const n = this.n;
+    if (n < 4 && !this.had) return;
+    this.had = n >= 4;
+    if (n < 4) {
+      this.pos.fill(0, 0, 12);
+      this.a0.fill(0, 0, 16);
+    }
+    const c = Math.max(4, n);
+    for (const { at, r } of this.ranges) {
+      r.start = 0;
+      r.count = c * at.itemSize;
+      at.updateRanges.length = 0;
+      at.updateRanges.push(r);
+      at.needsUpdate = true;
+    }
+    this.geo.setDrawRange(0, (c / 2 - 1) * 6);
+  }
 }

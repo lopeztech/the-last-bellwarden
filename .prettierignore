@@ -1,0 +1,7 @@
+vendor/
+assets/
+dist/
+check-results/
+package-lock.json
+*.md
+index.html

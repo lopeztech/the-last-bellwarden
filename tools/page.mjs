@@ -14,7 +14,9 @@ export const importMap = {
     b.onResolve({ filter: /^[^./]/ }, a => {
       if (a.kind === 'entry-point') return;
       const exact = imports[a.path];
-      const prefix = Object.keys(imports).filter(k => k.endsWith('/') && a.path.startsWith(k)).sort((x, y) => y.length - x.length)[0];
+      const prefix = Object.keys(imports)
+        .filter(k => k.endsWith('/') && a.path.startsWith(k))
+        .sort((x, y) => y.length - x.length)[0];
       const target = exact ?? (prefix && imports[prefix] + a.path.slice(prefix.length));
       if (!target) return { errors: [{ text: `"${a.path}" is not in the import map in index.html` }] };
       return { path: resolve(ROOT, target) };
