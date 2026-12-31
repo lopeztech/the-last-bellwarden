@@ -13,32 +13,68 @@ const SAID = {
 /** Resolves true once the rest of the game is the player's, false if they would rather not */
 export function runOffer(ui) {
   return new Promise(done => {
-    const mode = G.mode; G.mode = 'menu';
-    const said = h('p.cn', { role: 'status' }), buyB = h('button.btn.main', { nav: true, onclick: () => ask(buy) }, 'Asking the store\u2026');
-    const buttons = [buyB, h('button.btn', { nav: true, onclick: () => ask(restore) }, 'I have paid before'), h('button.btn', { nav: true, onclick: () => end(false) }, 'Not now')];
-    const el = h('div.confirm', h('div.cbox.metal.offer',
-      h('h2', 'The way down'),
-      h('p', 'This is where the free part ends. Below are the Undercroft, the Hollow Warden and the end of the story.'),
-      h('p', 'One payment opens all of it, for good. There are no adverts and nothing else to buy. Your game carries on from here.'),
-      said, h('div.cbs', ...buttons)));
-    let busy = true, over = false;
-    const free = yes => { busy = !yes; for (const b of buttons.slice(0, 2)) b.toggleAttribute('data-off', !yes); };
+    const mode = G.mode;
+    G.mode = 'menu';
+    const said = h('p.cn', { role: 'status' }),
+      buyB = h('button.btn.main', { nav: true, onclick: () => ask(buy) }, 'Asking the store\u2026');
+    const buttons = [
+      buyB,
+      h('button.btn', { nav: true, onclick: () => ask(restore) }, 'I have paid before'),
+      h('button.btn', { nav: true, onclick: () => end(false) }, 'Not now'),
+    ];
+    const el = h(
+      'div.confirm',
+      h(
+        'div.cbox.metal.offer',
+        h('h2', 'The way down'),
+        h(
+          'p',
+          'This is where the free part ends. Below are the Undercroft, the Hollow Warden and the end of the story.',
+        ),
+        h(
+          'p',
+          'One payment opens all of it, for good. There are no adverts and nothing else to buy. Your game carries on from here.',
+        ),
+        said,
+        h('div.cbs', ...buttons),
+      ),
+    );
+    let busy = true,
+      over = false;
+    const free = yes => {
+      busy = !yes;
+      for (const b of buttons.slice(0, 2)) b.toggleAttribute('data-off', !yes);
+    };
     const label = async () => {
-      const p = await price(); if (over) return;
-      buyB.textContent = p ? `Open it for ${p}` : 'Try again'; buyB._price = p; said.textContent = p ? '' : SAID.failed; free(true);
+      const p = await price();
+      if (over) return;
+      buyB.textContent = p ? `Open it for ${p}` : 'Try again';
+      buyB._price = p;
+      said.textContent = p ? '' : SAID.failed;
+      free(true);
     };
     const ask = async what => {
       if (busy || over) return;
-      free(false); said.textContent = '';
+      free(false);
+      said.textContent = '';
       if (what === buy && !buyB._price) return label();
-      const r = await what(); if (over) return;
+      const r = await what();
+      if (over) return;
       if (r === 'bought') return end(true);
-      said.textContent = SAID[r]; free(true);
+      said.textContent = SAID[r];
+      free(true);
     };
     const end = yes => {
-      if (over) return; over = true;
-      G.audio.play(yes ? 'ui_confirm' : 'ui_cancel'); ui.pop(L); G.mode = mode; done(yes);
+      if (over) return;
+      over = true;
+      G.audio.play(yes ? 'ui_confirm' : 'ui_cancel');
+      ui.pop(L);
+      G.mode = mode;
+      done(yes);
     };
-    const L = ui.push(el, { onCancel: () => end(false) }); L.nav.first(); free(false); label();
+    const L = ui.push(el, { onCancel: () => end(false) });
+    L.nav.first();
+    free(false);
+    label();
   });
 }

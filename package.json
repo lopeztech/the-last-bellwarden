@@ -4,7 +4,8 @@
   "type": "module",
   "description": "Developer checks only. The game itself has no build step and no runtime packages.",
   "scripts": {
-    "check:code": "eslint src tools && node tools/check/modules.mjs && node tools/check/adapt.mjs && node --test tools/test/*.test.mjs",
+    "format": "prettier --write src tools eslint.config.js",
+    "check:code": "prettier --check src tools eslint.config.js && eslint src tools && node tools/check/modules.mjs && node tools/check/adapt.mjs && node --test tools/test/*.test.mjs",
     "check:assets": "node tools/check/assets.mjs",
     "check:play": "node tools/check/play.mjs",
     "build": "node tools/build.mjs",
@@ -16,6 +17,7 @@
     "esbuild": "0.28.2",
     "eslint": "10.17.0",
     "globals": "17.15.1",
-    "playwright": "1.63.0"
+    "playwright": "1.63.0",
+    "prettier": "3.10.3"
   }
 }

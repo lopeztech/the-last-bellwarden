@@ -11,7 +11,8 @@ const all = new Set(Object.keys(SONGS).flatMap(names));
 test('what is playing and the next fight are always held', () => {
   for (const id of Object.keys(SONGS)) {
     const held = notesFor(id, ['field', 'village']);
-    for (const n of [...names(id), ...names('battle'), ...names('victory')]) assert.ok(held.has(n), `${id} lets go of ${n}`);
+    for (const n of [...names(id), ...names('battle'), ...names('victory')])
+      assert.ok(held.has(n), `${id} lets go of ${n}`);
   }
 });
 test('the boss score is ready before anyone reaches the boss', () => {
@@ -19,5 +20,5 @@ test('the boss score is ready before anyone reaches the boss', () => {
   for (const n of names('boss')) assert.ok(held.has(n), n);
 });
 test('scores left behind are let go', () => {
-  assert.ok(notesFor('field', ['field', 'village']).size < all.size * .75);
+  assert.ok(notesFor('field', ['field', 'village']).size < all.size * 0.75);
 });

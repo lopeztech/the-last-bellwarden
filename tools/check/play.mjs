@@ -11,40 +11,80 @@ import { STORY } from './story.mjs';
 import { PHONE, fingers, awkward } from './phone.mjs';
 import { ENCOUNTERS } from '../../src/data/encounters.js';
 
-const only = process.argv[2] ?? '', OUT = 'check-results';
-const LIMIT = 240_000;                       // real milliseconds one check may take
+const only = process.argv[2] ?? '',
+  OUT = 'check-results';
+const LIMIT = 240_000; // real milliseconds one check may take
 mkdirSync(OUT, { recursive: true });
 
 const server = await serve();
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'], executablePath: process.env.CHROMIUM_PATH || undefined });
-const checks = [], results = [];
-const check = (name, run, device = { viewport: { width: 960, height: 540 } }) => { if (name.includes(only)) checks.push({ name, run, device }); };
+const browser = await chromium.launch({
+  args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+  executablePath: process.env.CHROMIUM_PATH || undefined,
+});
+const checks = [],
+  results = [];
+const check = (name, run, device = { viewport: { width: 960, height: 540 } }) => {
+  if (name.includes(only)) checks.push({ name, run, device });
+};
 
 async function perform({ name, run, device }) {
   const context = await browser.newContext(device);
-  const page = await context.newPage(), started = Date.now(), errors = [], note = m => errors.push(page.doing ? `${page.doing}: ${m}` : m);
+  const page = await context.newPage(),
+    started = Date.now(),
+    errors = [],
+    note = m => errors.push(page.doing ? `${page.doing}: ${m}` : m);
   // The game must need nothing from anywhere else.
-  await page.route(u => !u.href.startsWith(server.url) && /^https?:/.test(u.protocol), r => r.abort());
+  await page.route(
+    u => !u.href.startsWith(server.url) && /^https?:/.test(u.protocol),
+    r => r.abort(),
+  );
   page.on('pageerror', e => note(`page error: ${e.message}\n${e.stack ?? ''}`));
   page.on('console', m => {
     if (m.location().url && !m.location().url.startsWith(server.url)) return;
     if (m.type() === 'error' || /^no prop/.test(m.text())) note(`console: ${m.text()}`);
   });
-  page.on('response', r => { if (r.status() >= 400) note(`${r.status()}: ${r.url()}`); });
+  page.on('response', r => {
+    if (r.status() >= 400) note(`${r.status()}: ${r.url()}`);
+  });
   page.crashed = new Promise((_, no) => page.once('pageerror', () => no(new Error('the page broke'))));
   page.crashed.catch(() => {});
   await page.addInitScript({ path: new URL('./driver.mjs', import.meta.url).pathname });
   // The same dice every time, so a failure can be repeated.
-  await page.addInitScript(() => { let s = 20261229; Math.random = () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; });
+  await page.addInitScript(() => {
+    let s = 20261229;
+    Math.random = () => {
+      s = (s + 0x6d2b79f5) | 0;
+      let t = Math.imul(s ^ (s >>> 15), 1 | s);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  });
   // Take the clock away from the page before the first frame.
-  await page.addInitScript(() => { let g; Object.defineProperty(window, 'G', { get: () => g, set: v => { g = v; g.manual = true; } }); });
+  await page.addInitScript(() => {
+    let g;
+    Object.defineProperty(window, 'G', {
+      get: () => g,
+      set: v => {
+        g = v;
+        g.manual = true;
+      },
+    });
+  });
 
   let timer;
   try {
-    await Promise.race([run(page), new Promise((_, no) => { timer = setTimeout(() => no(new Error(`took longer than ${LIMIT / 1000} s`)), LIMIT); })]);
-  } catch (e) { note(e.message); }
+    await Promise.race([
+      run(page),
+      new Promise((_, no) => {
+        timer = setTimeout(() => no(new Error(`took longer than ${LIMIT / 1000} s`)), LIMIT);
+      }),
+    ]);
+  } catch (e) {
+    note(e.message);
+  }
   clearTimeout(timer);
-  const seconds = ((Date.now() - started) / 1000).toFixed(1), ok = !errors.length;
+  const seconds = ((Date.now() - started) / 1000).toFixed(1),
+    ok = !errors.length;
   results.push({ name, ok, seconds });
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${name} (${seconds} s)`);
   if (!ok) {
@@ -57,51 +97,97 @@ async function perform({ name, run, device }) {
   await context.close();
 }
 
-const assert = (ok, message) => { if (!ok) throw new Error(message); };
+const assert = (ok, message) => {
+  if (!ok) throw new Error(message);
+};
 const open = async (page, query = '', quality = 'low') => {
   await page.goto(`${server.url}?q=${quality}${query}`);
   // A module that will not parse never sets G, so stop at the first page error too.
-  await Promise.race([page.crashed, page.waitForFunction(() => window.G?.ready || window.G?.failed, null, { timeout: 120_000 })]);
+  await Promise.race([
+    page.crashed,
+    page.waitForFunction(() => window.G?.ready || window.G?.failed, null, { timeout: 120_000 }),
+  ]);
   const failed = await page.evaluate(() => G.failed?.message);
   assert(!failed, `the game did not start: ${failed}`);
 };
 /** Steps the clock until the condition holds, pressing `press` twice a second if given */
-const simUntil = (page, condition, { press, limit = 60, what }) => page.evaluate(async ({ condition, press, limit, what }) => {
-  const done = new Function(`return ${condition}`);
-  for (let t = 0; t < limit; t += .5) {
-    if (done()) return;
-    if (press) { G.input.press(press, 'check'); G.input.release(press, 'check'); }
-    await G.sim(.5);
-  }
-  throw new Error(`waited ${limit} game seconds for ${what}; the game is in "${G.mode}" mode`);
-}, { condition: String(condition), press, limit, what });
+const simUntil = (page, condition, { press, limit = 60, what }) =>
+  page.evaluate(
+    async ({ condition, press, limit, what }) => {
+      const done = new Function(`return ${condition}`);
+      for (let t = 0; t < limit; t += 0.5) {
+        if (done()) return;
+        if (press) {
+          G.input.press(press, 'check');
+          G.input.release(press, 'check');
+        }
+        await G.sim(0.5);
+      }
+      throw new Error(`waited ${limit} game seconds for ${what}; the game is in "${G.mode}" mode`);
+    },
+    { condition: String(condition), press, limit, what },
+  );
 const sim = (page, seconds) => page.evaluate(s => G.sim(s), seconds);
-const draw = page => page.evaluate(() => {
-  G.draw(); const gl = G.gfx.renderer?.getContext?.() ?? G.renderer.getContext(); const e = gl.getError();
-  if (e) throw new Error(`WebGL error ${e} while drawing`);
-});
-const intoZone = async (page, zone, quality) => { await open(page, `&dev=1&zone=${zone}`, quality); await simUntil(page, `G.mode === 'field' && !G.flow.busy`, { what: `the ${zone} to load` }); };
+const draw = page =>
+  page.evaluate(() => {
+    G.draw();
+    const gl = G.gfx.renderer?.getContext?.() ?? G.renderer.getContext();
+    const e = gl.getError();
+    if (e) throw new Error(`WebGL error ${e} while drawing`);
+  });
+const intoZone = async (page, zone, quality) => {
+  await open(page, `&dev=1&zone=${zone}`, quality);
+  await simUntil(page, `G.mode === 'field' && !G.flow.busy`, { what: `the ${zone} to load` });
+};
 
 check('new game, walk, jump, save and continue', async page => {
   await open(page);
   await simUntil(page, `G.ui.layers.length && document.querySelector('.titem')`, { what: 'the title menu' });
   await draw(page);
   await simUntil(page, `document.querySelector('.intro')`, { press: 'confirm', what: 'the opening story' });
-  await simUntil(page, `G.zone && !document.querySelector('.intro:not(.leaving)')`, { press: 'cancel', what: 'the island to load' });
+  await simUntil(page, `G.zone && !document.querySelector('.intro:not(.leaving)')`, {
+    press: 'cancel',
+    what: 'the island to load',
+  });
   // The scene starts a moment after the island is ready, so wait for it to have begun as well.
-  await simUntil(page, `G.state.flags.opened_eyes && G.mode === 'field' && !G.flow.busy && !G.ui.layers.length`, { press: 'confirm', limit: 240, what: 'the opening scene to finish' });
+  await simUntil(page, `G.state.flags.opened_eyes && G.mode === 'field' && !G.flow.busy && !G.ui.layers.length`, {
+    press: 'confirm',
+    limit: 240,
+    what: 'the opening scene to finish',
+  });
   await sim(page, 1);
   const move = await page.evaluate(async () => {
-    const p = () => G.player.body.position, start = p().clone();
+    const p = () => G.player.body.position,
+      start = p().clone();
     // some directions face a wall, so any one of them may count
-    let walked = 0; for (const d of ['up', 'left', 'down', 'right']) { const a = p().clone(); G.input.press(d, 'check'); await G.sim(1); G.input.release(d, 'check'); await G.sim(.3); walked = Math.max(walked, a.distanceTo(p())); }
-    const y = p().y; let top = y; G.input.press('jump', 'check'); for (let i = 0; i < 12; i++) { await G.sim(1 / 15); top = Math.max(top, p().y); } G.input.release('jump', 'check'); await G.sim(1.5);
+    let walked = 0;
+    for (const d of ['up', 'left', 'down', 'right']) {
+      const a = p().clone();
+      G.input.press(d, 'check');
+      await G.sim(1);
+      G.input.release(d, 'check');
+      await G.sim(0.3);
+      walked = Math.max(walked, a.distanceTo(p()));
+    }
+    const y = p().y;
+    let top = y;
+    G.input.press('jump', 'check');
+    for (let i = 0; i < 12; i++) {
+      await G.sim(1 / 15);
+      top = Math.max(top, p().y);
+    }
+    G.input.release('jump', 'check');
+    await G.sim(1.5);
     return { walked, jumped: top - y, start: start.toArray() };
   });
   assert(move.walked > 2, `one second of walking moved Bram ${move.walked.toFixed(2)} units`);
   assert(move.jumped > 1, `a jump rose ${move.jumped.toFixed(2)} units`);
   await draw(page);
-  await page.evaluate(async () => { const s = await import('./src/data/state.js'); s.addGlints(123); s.save(true); });
+  await page.evaluate(async () => {
+    const s = await import('./src/data/state.js');
+    s.addGlints(123);
+    s.save(true);
+  });
   const before = await page.evaluate(() => G.state.glints);
   await open(page);
   await simUntil(page, `document.querySelector('.titem')`, { what: 'the title menu after a reload' });
@@ -115,13 +201,32 @@ check('story from the first morning to the ending', async page => {
   await simUntil(page, `document.querySelector('.titem')`, { what: 'the title menu' });
   await simUntil(page, `document.querySelector('.intro')`, { press: 'confirm', what: 'the opening story' });
   await simUntil(page, `G.zone`, { press: 'cancel', what: 'the island' });
-  await page.evaluate(async () => { G.state.settings.textSpeed = 9; G.state.settings.battleSpeed = 2; await D.settle('the opening scene to finish'); });
-  for (const [name, step] of STORY) { page.doing = name; const t = Date.now(); await page.evaluate(step); if (process.env.VERBOSE) console.log(`       ${name} (${((Date.now() - t) / 1000).toFixed(1)} s)`); }
+  await page.evaluate(async () => {
+    G.state.settings.textSpeed = 9;
+    G.state.settings.battleSpeed = 2;
+    await D.settle('the opening scene to finish');
+  });
+  for (const [name, step] of STORY) {
+    page.doing = name;
+    const t = Date.now();
+    await page.evaluate(step);
+    if (process.env.VERBOSE) console.log(`       ${name} (${((Date.now() - t) / 1000).toFixed(1)} s)`);
+  }
   page.doing = 'ringing the Great Bell';
-  await page.evaluate(async () => { const e = D.entity('ring_bell'); await D.put(e.pos.x, e.pos.y + .2, e.pos.z + 1); D.tap('interact'); await G.sim(.3); await D.until(() => G.mode === 'ending', 'the ending to begin', 240); });
+  await page.evaluate(async () => {
+    const e = D.entity('ring_bell');
+    await D.put(e.pos.x, e.pos.y + 0.2, e.pos.z + 1);
+    D.tap('interact');
+    await G.sim(0.3);
+    await D.until(() => G.mode === 'ending', 'the ending to begin', 240);
+  });
   // the game goes back to its title when the credits end
   const home = page.waitForEvent('load', { timeout: 120_000 }).then(() => true);
-  const credits = page.evaluate(() => D.until(() => false, 'the credits to end', 240)).catch(e => { if (!/navigat|destroyed|closed/i.test(e.message)) throw e; });
+  const credits = page
+    .evaluate(() => D.until(() => false, 'the credits to end', 240))
+    .catch(e => {
+      if (!/navigat|destroyed|closed/i.test(e.message)) throw e;
+    });
   await Promise.race([home, credits.then(() => home)]);
   await page.waitForFunction(() => window.G?.ready, null, { timeout: 60_000 });
   const s = await page.evaluate(async () => (await import('/src/data/state.js')).load());
@@ -130,16 +235,48 @@ check('story from the first morning to the ending', async page => {
 
 check('story travel does not pile up memory', async page => {
   await intoZone(page, 'overworld');
-  const visit = zone => page.evaluate(async z => { G.flow.goto(z).catch(e => console.error(e)); await G.sim(.5); await D.settle(z); await G.sim(1); G.draw(); const m = G.gfx.renderer.info.memory; return { geometries: m.geometries, textures: m.textures }; }, zone);
-  const round = async () => { await visit('undercroft'); return visit('overworld'); };
-  await round(); const first = await round(); await round(); const last = await round();
+  const visit = zone =>
+    page.evaluate(async z => {
+      G.flow.goto(z).catch(e => console.error(e));
+      await G.sim(0.5);
+      await D.settle(z);
+      await G.sim(1);
+      G.draw();
+      const m = G.gfx.renderer.info.memory;
+      return { geometries: m.geometries, textures: m.textures };
+    }, zone);
+  const round = async () => {
+    await visit('undercroft');
+    return visit('overworld');
+  };
+  await round();
+  const first = await round();
+  await round();
+  const last = await round();
   if (process.env.VERBOSE) console.log('       ', first, last);
-  for (const k of ['geometries', 'textures']) assert(last[k] <= first[k] * 1.1 + 5, `${k} grew from ${first[k]} to ${last[k]} over two trips to the Undercroft and back`);
+  for (const k of ['geometries', 'textures'])
+    assert(
+      last[k] <= first[k] * 1.1 + 5,
+      `${k} grew from ${first[k]} to ${last[k]} over two trips to the Undercroft and back`,
+    );
 });
 
 check('a save from the first release still loads', async page => {
   // The keys keep the game's first name on purpose. Renaming them would wipe every player's progress.
-  await page.addInitScript(() => localStorage.setItem('bellfall.save.v1', JSON.stringify({ v: 1, party: [], glints: 321, quest: 'undercroft', zone: 'overworld', spawn: 'village_start', flags: { marshal_defeated: true } })));
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      'bellfall.save.v1',
+      JSON.stringify({
+        v: 1,
+        party: [],
+        glints: 321,
+        quest: 'undercroft',
+        zone: 'overworld',
+        spawn: 'village_start',
+        flags: { marshal_defeated: true },
+      }),
+    ),
+  );
   await open(page);
   const s = await page.evaluate(async () => (await import('./src/data/state.js')).load());
   assert(s?.glints === 321 && s.quest === 'undercroft', 'the old save was not read');
@@ -148,49 +285,117 @@ check('a save from the first release still loads', async page => {
 
 check('a save keeps its Graphics choice, and Auto suits the machine', async page => {
   // Pretend to be Chrome on a 2018 MacBook Air
-  await page.addInitScript(() => { const P = WebGL2RenderingContext.prototype, real = P.getParameter; P.getParameter = function (k) { return k === 0x9246 ? 'ANGLE (Intel Inc., ANGLE Metal Renderer: Intel(R) UHD Graphics 617, Unspecified Version)' : real.call(this, k); }; });
+  await page.addInitScript(() => {
+    const P = WebGL2RenderingContext.prototype,
+      real = P.getParameter;
+    P.getParameter = function (k) {
+      return k === 0x9246
+        ? 'ANGLE (Intel Inc., ANGLE Metal Renderer: Intel(R) UHD Graphics 617, Unspecified Version)'
+        : real.call(this, k);
+    };
+  });
   const start = async settings => {
-    await page.goto('about:blank'); await page.goto(server.url); await page.evaluate(s => { localStorage.clear(); if (s) localStorage.setItem('bellfall.settings.v1', JSON.stringify(s)); }, settings);
-    await page.goto(server.url); await page.waitForFunction(() => window.G?.ready || window.G?.failed, null, { timeout: 120_000 });
+    await page.goto('about:blank');
+    await page.goto(server.url);
+    await page.evaluate(s => {
+      localStorage.clear();
+      if (s) localStorage.setItem('bellfall.settings.v1', JSON.stringify(s));
+    }, settings);
+    await page.goto(server.url);
+    await page.waitForFunction(() => window.G?.ready || window.G?.failed, null, { timeout: 120_000 });
     return page.evaluate(() => `${G.gfx.picked}/${G.quality}`);
   };
-  for (const [what, settings, want] of [['a new player', null, 'auto/light'], ['an older save on the old default', { quality: 'high' }, 'auto/light'], ['an older save set to low', { quality: 'low' }, 'low/low'], ['a player who picked high', { quality: 'high', graphics: 'high' }, 'high/high']]) {
-    const got = await start(settings); assert(got === want, `${what} got ${got}, expected ${want}`);
+  for (const [what, settings, want] of [
+    ['a new player', null, 'auto/light'],
+    ['an older save on the old default', { quality: 'high' }, 'auto/light'],
+    ['an older save set to low', { quality: 'low' }, 'low/low'],
+    ['a player who picked high', { quality: 'high', graphics: 'high' }, 'high/high'],
+  ]) {
+    const got = await start(settings);
+    assert(got === want, `${what} got ${got}, expected ${want}`);
   }
-  await start(null); assert(await page.evaluate(() => G.gfx.pacer.held), 'a 2018 MacBook Air should start at a steady 30 frames a second');
-  await page.keyboard.press('0'); assert(await page.evaluate(() => !!document.querySelector('.meter')), 'the 0 key should show the frame rate'); await page.keyboard.press('0');
+  await start(null);
+  assert(await page.evaluate(() => G.gfx.pacer.held), 'a 2018 MacBook Air should start at a steady 30 frames a second');
+  await page.keyboard.press('0');
+  assert(await page.evaluate(() => !!document.querySelector('.meter')), 'the 0 key should show the frame rate');
+  await page.keyboard.press('0');
   // what Auto learnt has to outlive walking into another zone
-  const kept = await page.evaluate(() => { G.ui.setSetting('graphics', 'auto'); G.gfx.pacer.step = 2; G.gfx.resize(); G.bus.emit('zone', 'overworld'); return `${G.quality} at ${G.gfx.renderScale}`; });
+  const kept = await page.evaluate(() => {
+    G.ui.setSetting('graphics', 'auto');
+    G.gfx.pacer.step = 2;
+    G.gfx.resize();
+    G.bus.emit('zone', 'overworld');
+    return `${G.quality} at ${G.gfx.renderScale}`;
+  });
   assert(kept === 'light at 0.76', `after a zone change Auto was ${kept}`);
 });
 
 check('a damaged save is replaced by the one before it, and New game keeps the old game', async page => {
-  await page.addInitScript(() => { if (sessionStorage.seeded) return; sessionStorage.seeded = 1; const s = g => JSON.stringify({ v: 1, party: [], glints: g, quest: 'undercroft', zone: 'overworld', spawn: 'village_start' }); localStorage.setItem('bellfall.save.v1', '{"v":1,'); localStorage.setItem('bellfall.save.v1.back', s(55)); });
+  await page.addInitScript(() => {
+    if (sessionStorage.seeded) return;
+    sessionStorage.seeded = 1;
+    const s = g =>
+      JSON.stringify({ v: 1, party: [], glints: g, quest: 'undercroft', zone: 'overworld', spawn: 'village_start' });
+    localStorage.setItem('bellfall.save.v1', '{"v":1,');
+    localStorage.setItem('bellfall.save.v1.back', s(55));
+  });
   await open(page);
   await simUntil(page, `document.querySelector('.titem')`, { what: 'the title menu' });
   const items = () => page.evaluate(() => [...document.querySelectorAll('.titem')].map(e => e.innerText));
   assert((await items())[0].startsWith('Continue'), 'the backup was not offered');
-  await page.evaluate(async () => { const s = await import('/src/data/state.js'); G.state = s.load(); s.keepEarlier(); G.state = s.newState(); s.save(true); });
+  await page.evaluate(async () => {
+    const s = await import('/src/data/state.js');
+    G.state = s.load();
+    s.keepEarlier();
+    G.state = s.newState();
+    s.save(true);
+  });
   await open(page);
   await simUntil(page, `document.querySelector('.titem')`, { what: 'the title menu' });
-  assert((await items()).some(t => t.startsWith('Earlier game')), 'the earlier game was not offered');
+  assert(
+    (await items()).some(t => t.startsWith('Earlier game')),
+    'the earlier game was not offered',
+  );
 });
 
 check('explore for all twelve echo feathers', async page => {
   for (const zone of ['overworld', 'undercroft']) {
-    if (zone === 'overworld') await intoZone(page, zone); else { await page.evaluate(z => { G.flow.goto(z).catch(e => console.error(e)); }, zone); await simUntil(page, `G.zone.id === 'undercroft' && G.mode === 'field' && !G.flow.busy`, { what: 'the Undercroft' }); }
+    if (zone === 'overworld') await intoZone(page, zone);
+    else {
+      await page.evaluate(z => {
+        G.flow.goto(z).catch(e => console.error(e));
+      }, zone);
+      await simUntil(page, `G.zone.id === 'undercroft' && G.mode === 'field' && !G.flow.busy`, {
+        what: 'the Undercroft',
+      });
+    }
     await page.evaluate(async () => {
       const bad = [];
-      for (const { id, pos } of G.zone.entities.list.filter(e => e.kind === 'feather').map(e => ({ id: e.id, pos: e.pos.clone() }))) {
-        await D.settle(); G.player.teleport(new THREE.Vector3(pos.x, pos.y - 1, pos.z), 0); await G.sim(.2); await D.settle(); if (!D.opened(id)) bad.push(id);
+      for (const { id, pos } of G.zone.entities.list
+        .filter(e => e.kind === 'feather')
+        .map(e => ({ id: e.id, pos: e.pos.clone() }))) {
+        await D.settle();
+        G.player.teleport(new THREE.Vector3(pos.x, pos.y - 1, pos.z), 0);
+        await G.sim(0.2);
+        await D.settle();
+        if (!D.opened(id)) bad.push(id);
       }
       if (bad.length) throw new Error(`could not pick up ${bad}`);
     });
   }
   const got = await page.evaluate(async () => {
-    const { featherCount } = await import('/src/data/quests.js'), { talkTo } = await import('/src/data/story.js'), n = featherCount(), had = G.state.equipment.length;
-    G.flow.goto('overworld').catch(e => console.error(e)); await G.sim(.5); await D.settle('the island');
-    for (let i = 0; i < 4 && !G.state.flags.feathers_12; i++) { talkTo('wick').catch(e => console.error(e)); await G.sim(.2); await D.settle('Wick to finish'); }
+    const { featherCount } = await import('/src/data/quests.js'),
+      { talkTo } = await import('/src/data/story.js'),
+      n = featherCount(),
+      had = G.state.equipment.length;
+    G.flow.goto('overworld').catch(e => console.error(e));
+    await G.sim(0.5);
+    await D.settle('the island');
+    for (let i = 0; i < 4 && !G.state.flags.feathers_12; i++) {
+      talkTo('wick').catch(e => console.error(e));
+      await G.sim(0.2);
+      await D.settle('Wick to finish');
+    }
     return { n, paid: G.state.flags.feathers_12, gear: G.state.equipment.length - had };
   });
   assert(got.n === 12, `${got.n} of 12 feathers can be found`);
@@ -200,25 +405,92 @@ check('explore for all twelve echo feathers', async page => {
 check('explore the night watch and the prizes for strays', async page => {
   await intoZone(page, 'overworld');
   await page.evaluate(async () => {
-    const [{ setFlag, setQuest }, { WATCHES }, { STRAY_IDS, keepStray }, story, quests] = await Promise.all(['data/state', 'data/watches', 'data/strays', 'data/story', 'data/quests'].map(f => import(`/src/${f}.js`)));
-    setFlag('finished'); setFlag('t_gruff_done'); setQuest('done');
-    window.watch = { WATCHES, goal: () => quests.objective().text, favour: id => quests.FAVOURS.find(f => f.id === id).step(), strays: n => { for (const id of STRAY_IDS.slice(0, n)) if (!G.state.strays.some(s => s.id === id)) keepStray(id, 3); }, talk: who => { story.talkTo(who).catch(e => console.error(e)); return G.sim(.2); } };
+    const [{ setFlag, setQuest }, { WATCHES }, { STRAY_IDS, keepStray }, story, quests] = await Promise.all(
+      ['data/state', 'data/watches', 'data/strays', 'data/story', 'data/quests'].map(f => import(`/src/${f}.js`)),
+    );
+    setFlag('finished');
+    setFlag('t_gruff_done');
+    setQuest('done');
+    window.watch = {
+      WATCHES,
+      goal: () => quests.objective().text,
+      favour: id => quests.FAVOURS.find(f => f.id === id).step(),
+      strays: n => {
+        for (const id of STRAY_IDS.slice(0, n)) if (!G.state.strays.some(s => s.id === id)) keepStray(id, 3);
+      },
+      talk: who => {
+        story.talkTo(who).catch(e => console.error(e));
+        return G.sim(0.2);
+      },
+    };
   });
   page.doing = 'losing an hour';
-  await page.evaluate(() => watch.talk('gruff')); await simUntil(page, `G.battle.active && G.battle.ui.top`, { press: 'confirm', limit: 120, what: 'the first hour to begin' });
-  await page.evaluate(() => { const c = G.battle.combat; for (const h of c.heroes) h.hp = 1; for (const f of c.foes) f.str *= 50; }); await simUntil(page, `!G.battle.active && G.mode === 'field' && !G.flow.busy`, { press: 'confirm', limit: 200, what: 'the party to lose and wake up' });
-  assert(await page.evaluate(() => !G.state.flags.watch_1 && G.player.control && G.state.party.every(m => m.hp > 1)), 'a lost hour should count for nothing and cost nothing');
+  await page.evaluate(() => watch.talk('gruff'));
+  await simUntil(page, `G.battle.active && G.battle.ui.top`, {
+    press: 'confirm',
+    limit: 120,
+    what: 'the first hour to begin',
+  });
+  await page.evaluate(() => {
+    const c = G.battle.combat;
+    for (const h of c.heroes) h.hp = 1;
+    for (const f of c.foes) f.str *= 50;
+  });
+  await simUntil(page, `!G.battle.active && G.mode === 'field' && !G.flow.busy`, {
+    press: 'confirm',
+    limit: 200,
+    what: 'the party to lose and wake up',
+  });
+  assert(
+    await page.evaluate(() => !G.state.flags.watch_1 && G.player.control && G.state.party.every(m => m.hp > 1)),
+    'a lost hour should count for nothing and cost nothing',
+  );
   for (const id of await page.evaluate(() => watch.WATCHES.map(w => w.id))) {
     page.doing = `standing ${id}`;
-    const r = await page.evaluate(async id => { const w = watch.WATCHES.find(w => w.id === id), had = G.state.equipment.length, goal = watch.goal(); await D.settle(); await watch.talk('gruff'); await D.until(() => G.state.flags[id] && D.calm(), 'the hour to be stood', 400); return { gear: G.state.equipment.length - had, want: w.prize.gear ? 1 : 0, goal }; }, id);
-    assert(r.gear === r.want, `${id} gave ${r.gear} pieces of gear instead of ${r.want}`); assert(/Gruff/.test(r.goal), 'the log should send the player to Gruff');
+    const r = await page.evaluate(async id => {
+      const w = watch.WATCHES.find(w => w.id === id),
+        had = G.state.equipment.length,
+        goal = watch.goal();
+      await D.settle();
+      await watch.talk('gruff');
+      await D.until(() => G.state.flags[id] && D.calm(), 'the hour to be stood', 400);
+      return { gear: G.state.equipment.length - had, want: w.prize.gear ? 1 : 0, goal };
+    }, id);
+    assert(r.gear === r.want, `${id} gave ${r.gear} pieces of gear instead of ${r.want}`);
+    assert(/Gruff/.test(r.goal), 'the log should send the player to Gruff');
   }
-  assert(await page.evaluate(() => watch.favour('watch').done && !/Gruff/.test(watch.goal())), 'six hours stood should close the night watch in the log');
-  page.doing = 'standing an hour again'; const again = await page.evaluate(async () => { const had = G.state.equipment.length, fights = G.state.stats.battles; await D.settle(); await watch.talk('gruff'); await D.until(() => G.state.stats.battles > fights && D.calm(), 'the hour to be stood again', 400); return G.state.equipment.length - had; });
+  assert(
+    await page.evaluate(() => watch.favour('watch').done && !/Gruff/.test(watch.goal())),
+    'six hours stood should close the night watch in the log',
+  );
+  page.doing = 'standing an hour again';
+  const again = await page.evaluate(async () => {
+    const had = G.state.equipment.length,
+      fights = G.state.stats.battles;
+    await D.settle();
+    await watch.talk('gruff');
+    await D.until(() => G.state.stats.battles > fights && D.calm(), 'the hour to be stood again', 400);
+    return G.state.equipment.length - had;
+  });
   assert(again === 0, 'a prize should be given only once');
   page.doing = 'showing Pell the strays';
-  for (const [n, gear, chimes] of [[3, 0, 0], [4, 0, 1], [8, 1, 0], [12, 1, 0]]) {
-    const r = await page.evaluate(async n => { watch.strays(n); const g = G.state.equipment.length, c = G.state.chimes.length; for (let i = 0; i < 2; i++) { await D.settle(); await watch.talk('pell'); await D.settle('Pell to finish'); } return [G.state.equipment.length - g, G.state.chimes.length - c]; }, n);
+  for (const [n, gear, chimes] of [
+    [3, 0, 0],
+    [4, 0, 1],
+    [8, 1, 0],
+    [12, 1, 0],
+  ]) {
+    const r = await page.evaluate(async n => {
+      watch.strays(n);
+      const g = G.state.equipment.length,
+        c = G.state.chimes.length;
+      for (let i = 0; i < 2; i++) {
+        await D.settle();
+        await watch.talk('pell');
+        await D.settle('Pell to finish');
+      }
+      return [G.state.equipment.length - g, G.state.chimes.length - c];
+    }, n);
     assert(r[0] === gear && r[1] === chimes, `${n} strays earned ${r[0]} pieces of gear and ${r[1]} Chimes`);
   }
   assert(await page.evaluate(() => watch.favour('strays').done), 'all twelve strays should close the book in the log');
@@ -226,18 +498,36 @@ check('explore the night watch and the prizes for strays', async page => {
 
 check('explore every talk with the speaker in view', async page => {
   await intoZone(page, 'overworld');
-  await page.evaluate(async () => { const { setFlag, setQuest } = await import('/src/data/state.js'); setFlag('met_maren'); setQuest('skystair'); });
+  await page.evaluate(async () => {
+    const { setFlag, setQuest } = await import('/src/data/state.js');
+    setFlag('met_maren');
+    setQuest('skystair');
+  });
   for (const id of ['maren', 'pell', 'isolde', 'gruff', 'wick']) {
     page.doing = `talking to ${id}`;
     const hidden = await page.evaluate(async id => {
-      const e = D.entity(id), r = e.radius + .8, bad = [], tried = [];
+      const e = D.entity(id),
+        r = e.radius + 0.8,
+        bad = [],
+        tried = [];
       for (let i = 0; i < 8; i++) {
-        const a = i * Math.PI / 4; await D.put(e.pos.x + Math.sin(a) * r, e.pos.y + .3, e.pos.z + Math.cos(a) * r); if (G.player.focusE !== e) continue;
-        tried.push(i); D.tap('interact'); await G.sim(1.2); const cam = G.player.camera.position, face = e.pos.clone().setY(e.pos.y + 1.6 * (e.height / 2.2)), way = face.clone().sub(cam), hit = G.zone.physics.raycast(cam, way.clone().normalize(), way.length() - .3); if (hit) bad.push(i); await D.settle();
+        const a = (i * Math.PI) / 4;
+        await D.put(e.pos.x + Math.sin(a) * r, e.pos.y + 0.3, e.pos.z + Math.cos(a) * r);
+        if (G.player.focusE !== e) continue;
+        tried.push(i);
+        D.tap('interact');
+        await G.sim(1.2);
+        const cam = G.player.camera.position,
+          face = e.pos.clone().setY(e.pos.y + 1.6 * (e.height / 2.2)),
+          way = face.clone().sub(cam),
+          hit = G.zone.physics.raycast(cam, way.clone().normalize(), way.length() - 0.3);
+        if (hit) bad.push(i);
+        await D.settle();
       }
       return { bad, tried: tried.length };
     }, id);
-    assert(hidden.tried >= 2, `${id} can hardly be talked to`); assert(!hidden.bad.length, `a wall hides ${id} when Bram stands at side ${hidden.bad} of 8`);
+    assert(hidden.tried >= 2, `${id} can hardly be talked to`);
+    assert(!hidden.bad.length, `a wall hides ${id} when Bram stands at side ${hidden.bad} of 8`);
   }
 });
 
@@ -249,23 +539,39 @@ check('explore the Tolling Road from the meadow to the finish', async page => {
   assert(r.falls <= 1, `a steady runner fell ${r.falls} times`);
   await simUntil(page, `document.querySelector('.runcard')`, { press: 'confirm', what: 'the result card' });
   const kept = await page.evaluate(() => ({ ...G.state.runs.road, haste: G.state.chimes.some(c => c.id === 'haste') }));
-  assert(kept.runs === 1 && Math.abs(kept.time - r.time) < .2 && kept.haste, `the run was recorded as ${JSON.stringify(kept)}`);
-  await page.evaluate(async () => { document.querySelector('.runcard .btn:not(.main)').click(); await D.until(() => G.zone.id === 'overworld' && D.calm(), 'the way back to the meadow'); });
+  assert(
+    kept.runs === 1 && Math.abs(kept.time - r.time) < 0.2 && kept.haste,
+    `the run was recorded as ${JSON.stringify(kept)}`,
+  );
+  await page.evaluate(async () => {
+    document.querySelector('.runcard .btn:not(.main)').click();
+    await D.until(() => G.zone.id === 'overworld' && D.calm(), 'the way back to the meadow');
+  });
 });
 
 check('explore what happens when the runaway bell catches Bram', async page => {
   await intoZone(page, 'road');
   const r = await page.evaluate(async () => {
-    await D.runRoad({ until: () => G.zone.run.awake }); await D.until(() => G.zone.run.falls === 1 && D.calm(), 'the bell to catch Bram', 20);
-    const back = G.zone.place.d, first = G.zone.bell.d; await G.sim(2.5); return { back, first, moved: G.zone.bell.d - first, chasing: G.zone.facing };
+    await D.runRoad({ until: () => G.zone.run.awake });
+    await D.until(() => G.zone.run.falls === 1 && D.calm(), 'the bell to catch Bram', 20);
+    const back = G.zone.place.d,
+      first = G.zone.bell.d;
+    await G.sim(2.5);
+    return { back, first, moved: G.zone.bell.d - first, chasing: G.zone.facing };
   });
   assert(Math.abs(r.back - 156) < 3, `Bram came back ${r.back.toFixed(0)} units along the road`);
   assert(r.first < r.back - 8 && r.moved > 3 && r.chasing, 'the bell does not start again behind him');
   page.doing = 'holding the stick through a fall';
   const sure = await page.evaluate(async () => {
-    G.input.touch.move = { x: 0, y: 1 }; await G.sim(.2); G.player.rig.stick = { yaw: 1, x: 0, y: 1 };      // as it is just after the view has swung round
-    G.zone.bell.d = G.zone.place.d - 6; await D.until(() => G.zone.run.falls === 2 && D.calm(), 'a second fall', 20); const kept = !!G.player.rig.stick;
-    G.input.touch.move = null; await G.sim(.3); return { kept, gone: !G.player.rig.stick };
+    G.input.touch.move = { x: 0, y: 1 };
+    await G.sim(0.2);
+    G.player.rig.stick = { yaw: 1, x: 0, y: 1 }; // as it is just after the view has swung round
+    G.zone.bell.d = G.zone.place.d - 6;
+    await D.until(() => G.zone.run.falls === 2 && D.calm(), 'a second fall', 20);
+    const kept = !!G.player.rig.stick;
+    G.input.touch.move = null;
+    await G.sim(0.3);
+    return { kept, gone: !G.player.rig.stick };
   });
   assert(sure.kept && sure.gone, 'a thumb held through a fall should keep its direction, and lose it when lifted');
 });
@@ -273,44 +579,90 @@ check('explore what happens when the runaway bell catches Bram', async page => {
 check('explore springs and the Chimes page', async page => {
   await intoZone(page, 'overworld');
   const r = await page.evaluate(async () => {
-    const s = G.zone.entities.list.find(e => e.kind === 'spring' && Math.abs(G.zone.physics.raycast(new THREE.Vector3(e.pos.x + 3, e.pos.y + 3, e.pos.z), new THREE.Vector3(0, -1, 0), 6)?.point.y - e.pos.y) < .5);
-    await D.put(s.pos.x + 3, s.pos.y + .1, s.pos.z); D.aim(-1, 0); let top = 0; G.input.press('up', 'check'); for (let i = 0; i < 20; i++) { await G.sim(.1); top = Math.max(top, G.player.position.y - s.pos.y); } G.input.release('up', 'check'); await D.settle();
-    G.ui.openMenu('chimes'); await G.sim(1); const text = document.querySelector('.mbody').innerText; return { top, text };
+    const s = G.zone.entities.list.find(
+      e =>
+        e.kind === 'spring' &&
+        Math.abs(
+          G.zone.physics.raycast(new THREE.Vector3(e.pos.x + 3, e.pos.y + 3, e.pos.z), new THREE.Vector3(0, -1, 0), 6)
+            ?.point.y - e.pos.y,
+        ) < 0.5,
+    );
+    await D.put(s.pos.x + 3, s.pos.y + 0.1, s.pos.z);
+    D.aim(-1, 0);
+    let top = 0;
+    G.input.press('up', 'check');
+    for (let i = 0; i < 20; i++) {
+      await G.sim(0.1);
+      top = Math.max(top, G.player.position.y - s.pos.y);
+    }
+    G.input.release('up', 'check');
+    await D.settle();
+    G.ui.openMenu('chimes');
+    await G.sim(1);
+    const text = document.querySelector('.mbody').innerText;
+    return { top, text };
   });
   assert(r.top > 4, `walking into a spring lifted Bram ${r.top.toFixed(1)} units`);
   assert(!/null|undefined/.test(r.text), 'the Chimes page prints a missing value');
 });
 
-for (const zone of ['overworld', 'undercroft', 'road']) check(`explore the ${zone} from every entry point`, async page => {
-  await intoZone(page, zone);
-  const spawns = await page.evaluate(() => Object.keys(G.zone.spawns));
-  assert(spawns.length > 1, `${zone} has ${spawns.length} entry points`);
-  for (const spawn of spawns) {
-    page.doing = spawn;
-    await page.evaluate(([z, s]) => { G.flow.goto(z, s).catch(e => console.error(e)); }, [zone, spawn]);
-    await simUntil(page, `G.mode !== 'transition' && !G.flow.busy`, { what: `${spawn} to load` });
-    await sim(page, 2);
-    const p = await page.evaluate(s => { const b = G.player.body.position, at = G.zone.spawns[s].pos; return { ok: [b.x, b.y, b.z].every(Number.isFinite), off: b.distanceTo(at), y: b.y, kill: G.zone.killY }; }, spawn);
-    assert(p.ok && p.y > p.kill && p.off < 6, `at ${zone}/${spawn} Bram ended ${p.off.toFixed(1)} units from the entry point`);
-    await draw(page);
-  }
-});
+for (const zone of ['overworld', 'undercroft', 'road'])
+  check(`explore the ${zone} from every entry point`, async page => {
+    await intoZone(page, zone);
+    const spawns = await page.evaluate(() => Object.keys(G.zone.spawns));
+    assert(spawns.length > 1, `${zone} has ${spawns.length} entry points`);
+    for (const spawn of spawns) {
+      page.doing = spawn;
+      await page.evaluate(
+        ([z, s]) => {
+          G.flow.goto(z, s).catch(e => console.error(e));
+        },
+        [zone, spawn],
+      );
+      await simUntil(page, `G.mode !== 'transition' && !G.flow.busy`, { what: `${spawn} to load` });
+      await sim(page, 2);
+      const p = await page.evaluate(s => {
+        const b = G.player.body.position,
+          at = G.zone.spawns[s].pos;
+        return { ok: [b.x, b.y, b.z].every(Number.isFinite), off: b.distanceTo(at), y: b.y, kill: G.zone.killY };
+      }, spawn);
+      assert(
+        p.ok && p.y > p.kill && p.off < 6,
+        `at ${zone}/${spawn} Bram ended ${p.off.toFixed(1)} units from the entry point`,
+      );
+      await draw(page);
+    }
+  });
 
-for (const [place, [zone, spawns]] of Object.entries(VIEWS)) check(`look at the ${place}`, async page => {
-  await intoZone(page, zone, 'high');
-  for (const spawn of spawns) {
-    page.doing = spawn;
-    await page.evaluate(([z, s]) => { G.flow.goto(z, s).catch(e => console.error(e)); }, [zone, spawn]);
-    await simUntil(page, `G.mode !== 'transition' && !G.flow.busy`, { what: `${spawn} to load` }); await sim(page, 1.5);
-    judge(`${zone}-${spawn}`, await photograph(page), OUT);
-  }
-});
+for (const [place, [zone, spawns]] of Object.entries(VIEWS))
+  check(`look at the ${place}`, async page => {
+    await intoZone(page, zone, 'high');
+    for (const spawn of spawns) {
+      page.doing = spawn;
+      await page.evaluate(
+        ([z, s]) => {
+          G.flow.goto(z, s).catch(e => console.error(e));
+        },
+        [zone, spawn],
+      );
+      await simUntil(page, `G.mode !== 'transition' && !G.flow.busy`, { what: `${spawn} to load` });
+      await sim(page, 1.5);
+      judge(`${zone}-${spawn}`, await photograph(page), OUT);
+    }
+  });
 check('look at the light tier', async page => {
   await intoZone(page, 'overworld', 'light');
   for (const spot of LIGHT_VIEWS) {
-    page.doing = spot; const [zone, spawn] = spot.split('-');
-    await page.evaluate(([z, s]) => { G.flow.goto(z, s).catch(e => console.error(e)); }, [zone, spawn]);
-    await simUntil(page, `G.mode !== 'transition' && !G.flow.busy`, { what: `${spawn} to load` }); await sim(page, 1.5);
+    page.doing = spot;
+    const [zone, spawn] = spot.split('-');
+    await page.evaluate(
+      ([z, s]) => {
+        G.flow.goto(z, s).catch(e => console.error(e));
+      },
+      [zone, spawn],
+    );
+    await simUntil(page, `G.mode !== 'transition' && !G.flow.busy`, { what: `${spawn} to load` });
+    await sim(page, 1.5);
     judge(`light-${spot}`, await photograph(page), OUT, LIGHT_BUDGET);
   }
 });
@@ -318,172 +670,645 @@ check('look at every arena', async page => {
   await open(page, '&dev=1&zone=none', 'high');
   for (const [arena, id] of Object.entries(ARENAS)) {
     page.doing = arena;
-    await page.evaluate(([id, arena]) => { window.fight = null; G.flow.battle(id, { arena }).then(r => { window.fight = r; }, e => console.error(e)); }, [id, arena]);
+    await page.evaluate(
+      ([id, arena]) => {
+        window.fight = null;
+        G.flow.battle(id, { arena }).then(
+          r => {
+            window.fight = r;
+          },
+          e => console.error(e),
+        );
+      },
+      [id, arena],
+    );
     await simUntil(page, `G.battle.active && G.battle.ui.finish`, { limit: 90, what: 'the first turn' });
     judge(`battle-${arena}`, await photograph(page), OUT);
-    await page.evaluate(() => { for (const f of G.battle.combat.foes) f.hp = 1; for (const h of G.battle.combat.heroes) { h.hp = h.hpMax = 9999; } });
+    await page.evaluate(() => {
+      for (const f of G.battle.combat.foes) f.hp = 1;
+      for (const h of G.battle.combat.heroes) {
+        h.hp = h.hpMax = 9999;
+      }
+    });
     await simUntil(page, `window.fight`, { press: 'confirm', limit: 200, what: 'the battle to end' });
   }
 });
 
 // Fights run back to back in one visit, as they do in play, which also shows whether one leaves a mess for the next.
 const below = id => ['undercroft', 'boss'].includes(ENCOUNTERS[id].arena);
-for (const zone of ['overworld', 'undercroft']) check(`battle every encounter in the ${zone}`, async page => {
-  await intoZone(page, zone);
-  for (const id of Object.keys(ENCOUNTERS).filter(id => below(id) === (zone === 'undercroft'))) {
-    page.doing = `battle ${id}`;
-    await page.evaluate(id => { window.fight = null; G.flow.battle(id, {}).then(r => { window.fight = r; }, e => console.error(e)); }, id);
-    await simUntil(page, `G.battle.active && G.battle.ui.finish`, { limit: 90, what: 'the first turn' });
-    await draw(page);
-    // First the foes use every move they have while the party stands and takes it...
-    await page.evaluate(() => {
-      const c = G.battle.combat, think = c.think, done = window.movesSeen ??= new Set(); window.party = c.heroes.map(h => h.spd);
-      const unseen = f => [...f.def_.moves, ...(f.def_.hidden ?? [])].filter(m => !done.has(`${f.id}/${m.id}`));
-      for (const h of c.heroes) { h.hp = h.hpMax = 1e6; h.gauge = 0; h.spd = 0; } for (const f of c.foes) f.spd *= 5;
-      window.movesLeft = () => c.foes.filter(f => f.alive).reduce((n, f) => n + unseen(f).length, 0);
-      c.think = f => {
-        const m = unseen(f)[0]; if (!m) return think.call(c, f); done.add(`${f.id}/${m.id}`); const H = c.alive('hero');
-        return { move: m, targets: m.kind === 'summon' ? [] : m.kind === 'mend' ? [f] : ['wave', 'chains', 'breath', 'toll'].includes(m.kind) ? H : m.kind === 'halo' ? Array.from({ length: m.hits }, (_, i) => H[i % H.length]) : [H[0]] };
-      };
-    });
-    // the turn that was already offered to a hero has to be taken before the foes can move
-    await simUntil(page, `movesLeft() === 0`, { press: 'confirm', limit: 200, what: 'the foes to use every move' });
-    // ...then the party wins, opening with its limit breaks. This checks that the fight ends, not that it is fair.
-    await page.evaluate(() => { const c = G.battle.combat; delete c.think; for (const f of c.foes) { f.spd /= 5; f.hp = Math.min(f.hp, f.boss ? f.hpMax * .4 : 5); } c.heroes.forEach((h, i) => { h.spd = window.party[i]; h.str *= 6; h.res = 100; }); });
-    await simUntil(page, `window.fight`, { press: 'confirm', limit: 400, what: 'the battle to end' });
-    const r = await page.evaluate(() => ({ result: window.fight.result, xp: window.fight.xp }));
-    assert(r.result === 'win' && r.xp > 0, `the battle ended with ${JSON.stringify(r)}`);
-    await simUntil(page, `G.mode === 'field' && !G.flow.busy`, { what: 'the return to the field' });
-  }
-});
+for (const zone of ['overworld', 'undercroft'])
+  check(`battle every encounter in the ${zone}`, async page => {
+    await intoZone(page, zone);
+    for (const id of Object.keys(ENCOUNTERS).filter(id => below(id) === (zone === 'undercroft'))) {
+      page.doing = `battle ${id}`;
+      await page.evaluate(id => {
+        window.fight = null;
+        G.flow.battle(id, {}).then(
+          r => {
+            window.fight = r;
+          },
+          e => console.error(e),
+        );
+      }, id);
+      await simUntil(page, `G.battle.active && G.battle.ui.finish`, { limit: 90, what: 'the first turn' });
+      await draw(page);
+      // First the foes use every move they have while the party stands and takes it...
+      await page.evaluate(() => {
+        const c = G.battle.combat,
+          think = c.think,
+          done = (window.movesSeen ??= new Set());
+        window.party = c.heroes.map(h => h.spd);
+        const unseen = f => [...f.def_.moves, ...(f.def_.hidden ?? [])].filter(m => !done.has(`${f.id}/${m.id}`));
+        for (const h of c.heroes) {
+          h.hp = h.hpMax = 1e6;
+          h.gauge = 0;
+          h.spd = 0;
+        }
+        for (const f of c.foes) f.spd *= 5;
+        window.movesLeft = () => c.foes.filter(f => f.alive).reduce((n, f) => n + unseen(f).length, 0);
+        c.think = f => {
+          const m = unseen(f)[0];
+          if (!m) return think.call(c, f);
+          done.add(`${f.id}/${m.id}`);
+          const H = c.alive('hero');
+          return {
+            move: m,
+            targets:
+              m.kind === 'summon'
+                ? []
+                : m.kind === 'mend'
+                  ? [f]
+                  : ['wave', 'chains', 'breath', 'toll'].includes(m.kind)
+                    ? H
+                    : m.kind === 'halo'
+                      ? Array.from({ length: m.hits }, (_, i) => H[i % H.length])
+                      : [H[0]],
+          };
+        };
+      });
+      // the turn that was already offered to a hero has to be taken before the foes can move
+      await simUntil(page, `movesLeft() === 0`, { press: 'confirm', limit: 200, what: 'the foes to use every move' });
+      // ...then the party wins, opening with its limit breaks. This checks that the fight ends, not that it is fair.
+      await page.evaluate(() => {
+        const c = G.battle.combat;
+        delete c.think;
+        for (const f of c.foes) {
+          f.spd /= 5;
+          f.hp = Math.min(f.hp, f.boss ? f.hpMax * 0.4 : 5);
+        }
+        c.heroes.forEach((h, i) => {
+          h.spd = window.party[i];
+          h.str *= 6;
+          h.res = 100;
+        });
+      });
+      await simUntil(page, `window.fight`, { press: 'confirm', limit: 400, what: 'the battle to end' });
+      const r = await page.evaluate(() => ({ result: window.fight.result, xp: window.fight.xp }));
+      assert(r.result === 'win' && r.xp > 0, `the battle ended with ${JSON.stringify(r)}`);
+      await simUntil(page, `G.mode === 'field' && !G.flow.busy`, { what: 'the return to the field' });
+    }
+  });
 
 const startFight = async (page, id) => {
-  await page.evaluate(id => { window.fight = null; G.flow.battle(id, {}).then(r => { window.fight = r; }, e => console.error(e)); }, id);
-  await simUntil(page, `G.battle.active && G.battle.ui.top`, { limit: 90, what: 'a hero to be asked for orders' }); await sim(page, .5);
+  await page.evaluate(id => {
+    window.fight = null;
+    G.flow.battle(id, {}).then(
+      r => {
+        window.fight = r;
+      },
+      e => console.error(e),
+    );
+  }, id);
+  await simUntil(page, `G.battle.active && G.battle.ui.top`, { limit: 90, what: 'a hero to be asked for orders' });
+  await sim(page, 0.5);
 };
-check('explore, talk and fight on an iPhone with fingers alone', async page => {
-  const F = await fingers(page), at = () => page.evaluate(() => G.player.position.toArray()), fits = async what => { const bad = await awkward(page); assert(!bad.length, `on ${what}: ${bad.join('; ')}`); };
-  await page.addInitScript(() => { if (!sessionStorage.seen) { sessionStorage.seen = 1; localStorage.setItem('bellfall.save.v1', JSON.stringify({ v: 1, party: [], glints: 5, quest: 'undercroft', zone: 'overworld', spawn: 'village_start', flags: { met_maren: true, marshal_defeated: true } })); } });
-  await open(page); await simUntil(page, `document.querySelector('.titem')`, { what: 'the title menu' }); await sim(page, 1); await fits('the title');
-  page.doing = 'the title pages'; await F.tap('.titem', 'Controls'); await fits('the controls'); assert(await page.evaluate(() => document.querySelectorAll('.ctl .tbtn').length >= 6), 'the controls should show the buttons on the screen'); await F.tap('.btn', 'Got it');
-  await F.tap('.titem', 'About'); await F.tap('.btn', 'problem report'); await fits('About'); assert(await page.evaluate(() => /Graphics: .+/.test(document.querySelector('.atext').textContent)), 'the problem report is empty'); await F.tap('.btn', 'Done');
-  await F.tap('.titem', 'Continue'); await simUntil(page, `G.mode === 'field' && !G.flow.busy`, { what: 'Continue to load the save' }); await sim(page, 1); await fits('the island');
-  await page.evaluate(async () => { const P = await import('./src/data/party.js'); for (const id of ['bram', 'odile', 'sable']) P.joinParty(id); });
+check(
+  'explore, talk and fight on an iPhone with fingers alone',
+  async page => {
+    const F = await fingers(page),
+      at = () => page.evaluate(() => G.player.position.toArray()),
+      fits = async what => {
+        const bad = await awkward(page);
+        assert(!bad.length, `on ${what}: ${bad.join('; ')}`);
+      };
+    await page.addInitScript(() => {
+      if (!sessionStorage.seen) {
+        sessionStorage.seen = 1;
+        localStorage.setItem(
+          'bellfall.save.v1',
+          JSON.stringify({
+            v: 1,
+            party: [],
+            glints: 5,
+            quest: 'undercroft',
+            zone: 'overworld',
+            spawn: 'village_start',
+            flags: { met_maren: true, marshal_defeated: true },
+          }),
+        );
+      }
+    });
+    await open(page);
+    await simUntil(page, `document.querySelector('.titem')`, { what: 'the title menu' });
+    await sim(page, 1);
+    await fits('the title');
+    page.doing = 'the title pages';
+    await F.tap('.titem', 'Controls');
+    await fits('the controls');
+    assert(
+      await page.evaluate(() => document.querySelectorAll('.ctl .tbtn').length >= 6),
+      'the controls should show the buttons on the screen',
+    );
+    await F.tap('.btn', 'Got it');
+    await F.tap('.titem', 'About');
+    await F.tap('.btn', 'problem report');
+    await fits('About');
+    assert(
+      await page.evaluate(() => /Graphics: .+/.test(document.querySelector('.atext').textContent)),
+      'the problem report is empty',
+    );
+    await F.tap('.btn', 'Done');
+    await F.tap('.titem', 'Continue');
+    await simUntil(page, `G.mode === 'field' && !G.flow.busy`, { what: 'Continue to load the save' });
+    await sim(page, 1);
+    await fits('the island');
+    await page.evaluate(async () => {
+      const P = await import('./src/data/party.js');
+      for (const id of ['bram', 'odile', 'sable']) P.joinParty(id);
+    });
 
-  page.doing = 'walking'; const from = await at(); await F.press(1, 130, 300); await F.move(1, 130, 262); await sim(page, 1); const walk = await at();
-  page.doing = 'jumping while walking'; const [jx, jy] = await F.find('.tb.b2'); await F.press(2, jx, jy); const top = await page.evaluate(async () => { const y = G.player.position.y; let t = y; for (let i = 0; i < 12; i++) { await G.sim(1 / 15); t = Math.max(t, G.player.position.y); } return t - y; }); await F.lift(2);
-  page.doing = 'running'; await F.move(1, 130, 200); await sim(page, .2); assert(await page.evaluate(() => G.input.held('dash')), 'pushing the stick past its edge should run'); await F.lift(1); await sim(page, .5);
-  assert(Math.hypot(walk[0] - from[0], walk[2] - from[2]) > 1, 'the stick did not move Bram'); assert(top > .8, `the Jump button raised Bram ${top.toFixed(2)} units`);
-  assert(await page.evaluate(() => !G.input.held('dash') && !G.input.touch.move), 'lifting the finger should stop Bram');
-  page.doing = 'turning the view'; const yaw = () => page.evaluate(() => Math.atan2(G.player.camera.matrixWorld.elements[8], G.player.camera.matrixWorld.elements[10])); const y0 = await yaw(); await F.press(1, 500, 150); await F.move(1, 620, 150); await sim(page, .5); await F.lift(1); assert(Math.abs(await yaw() - y0) > .1, 'dragging did not turn the view');
+    page.doing = 'walking';
+    const from = await at();
+    await F.press(1, 130, 300);
+    await F.move(1, 130, 262);
+    await sim(page, 1);
+    const walk = await at();
+    page.doing = 'jumping while walking';
+    const [jx, jy] = await F.find('.tb.b2');
+    await F.press(2, jx, jy);
+    const top = await page.evaluate(async () => {
+      const y = G.player.position.y;
+      let t = y;
+      for (let i = 0; i < 12; i++) {
+        await G.sim(1 / 15);
+        t = Math.max(t, G.player.position.y);
+      }
+      return t - y;
+    });
+    await F.lift(2);
+    page.doing = 'running';
+    await F.move(1, 130, 200);
+    await sim(page, 0.2);
+    assert(await page.evaluate(() => G.input.held('dash')), 'pushing the stick past its edge should run');
+    await F.lift(1);
+    await sim(page, 0.5);
+    assert(Math.hypot(walk[0] - from[0], walk[2] - from[2]) > 1, 'the stick did not move Bram');
+    assert(top > 0.8, `the Jump button raised Bram ${top.toFixed(2)} units`);
+    assert(
+      await page.evaluate(() => !G.input.held('dash') && !G.input.touch.move),
+      'lifting the finger should stop Bram',
+    );
+    page.doing = 'turning the view';
+    const yaw = () =>
+      page.evaluate(() =>
+        Math.atan2(G.player.camera.matrixWorld.elements[8], G.player.camera.matrixWorld.elements[10]),
+      );
+    const y0 = await yaw();
+    await F.press(1, 500, 150);
+    await F.move(1, 620, 150);
+    await sim(page, 0.5);
+    await F.lift(1);
+    assert(Math.abs((await yaw()) - y0) > 0.1, 'dragging did not turn the view');
 
-  page.doing = 'turning the view while holding Jump'; const y1 = await yaw(); await F.press(2, jx, jy); await F.move(2, jx - 40, jy); await sim(page, .1); await F.move(2, jx - 120, jy); await sim(page, .3); await F.lift(2); assert(Math.abs(await yaw() - y1) > .1, 'dragging from the Jump button did not turn the view');
-  page.doing = 'the first lessons'; const lesson = () => page.evaluate(() => document.querySelector('.coach.on')?.textContent); await simUntil(page, `document.querySelector('.coach.on')`, { limit: 10, what: 'a line on how to play' }); const line = await lesson(); await simUntil(page, `G.state.flags.taught`, { limit: 90, what: 'the lessons to end' }); assert(line && !await lesson(), 'the lessons should go away');
+    page.doing = 'turning the view while holding Jump';
+    const y1 = await yaw();
+    await F.press(2, jx, jy);
+    await F.move(2, jx - 40, jy);
+    await sim(page, 0.1);
+    await F.move(2, jx - 120, jy);
+    await sim(page, 0.3);
+    await F.lift(2);
+    assert(Math.abs((await yaw()) - y1) > 0.1, 'dragging from the Jump button did not turn the view');
+    page.doing = 'the first lessons';
+    const lesson = () => page.evaluate(() => document.querySelector('.coach.on')?.textContent);
+    await simUntil(page, `document.querySelector('.coach.on')`, { limit: 10, what: 'a line on how to play' });
+    const line = await lesson();
+    await simUntil(page, `G.state.flags.taught`, { limit: 90, what: 'the lessons to end' });
+    assert(line && !(await lesson()), 'the lessons should go away');
 
-  page.doing = 'talking'; await page.evaluate(async () => { const m = G.zone.entities.list.find(e => /maren/.test(e.id)).pos; await D.put(m.x + 1.3, m.y, m.z); });
-  await F.tap('.tb.b5'); await simUntil(page, `G.mode === 'dialogue'`, { limit: 5, what: 'the Use button to start a talk' });
-  for (let i = 0; i < 40 && await page.evaluate(() => G.mode !== 'field'); i++) await F.tapAt(437, 340);
-  assert(await page.evaluate(() => G.mode === 'field'), 'taps did not finish the talk');
+    page.doing = 'talking';
+    await page.evaluate(async () => {
+      const m = G.zone.entities.list.find(e => /maren/.test(e.id)).pos;
+      await D.put(m.x + 1.3, m.y, m.z);
+    });
+    await F.tap('.tb.b5');
+    await simUntil(page, `G.mode === 'dialogue'`, { limit: 5, what: 'the Use button to start a talk' });
+    for (let i = 0; i < 40 && (await page.evaluate(() => G.mode !== 'field')); i++) await F.tapAt(437, 340);
+    assert(await page.evaluate(() => G.mode === 'field'), 'taps did not finish the talk');
 
-  page.doing = 'the menu'; await F.tap('.hmenu'); await simUntil(page, `document.querySelector('.mtab')`, { limit: 5, what: 'the menu button to work' });
-  for (const t of ['Gear', 'Chimes', 'Items', 'Strays', 'Quests', 'Map', 'Settings', 'Party']) { await F.tap('.mtab', t); await fits(`the ${t} page`); }
-  const wide = await page.addStyleTag({ content: '*{font-family:"DejaVu Sans",Verdana,sans-serif!important}' }); await fits('the menu, in the wide lettering shown when the typefaces cannot load'); await wide.evaluate(e => e.remove());
-  page.doing = 'larger text'; await page.evaluate(() => G.ui.setSetting('text', 'large')); for (const t of ['Party', 'Gear', 'Strays', 'Settings']) { await F.tap('.mtab', t); await fits(`the ${t} page in large text`); }
-  await F.tap('.mclose'); await simUntil(page, `G.mode === 'field'`, { limit: 5, what: 'the menu to close' });
+    page.doing = 'the menu';
+    await F.tap('.hmenu');
+    await simUntil(page, `document.querySelector('.mtab')`, { limit: 5, what: 'the menu button to work' });
+    for (const t of ['Gear', 'Chimes', 'Items', 'Strays', 'Quests', 'Map', 'Settings', 'Party']) {
+      await F.tap('.mtab', t);
+      await fits(`the ${t} page`);
+    }
+    const wide = await page.addStyleTag({ content: '*{font-family:"DejaVu Sans",Verdana,sans-serif!important}' });
+    await fits('the menu, in the wide lettering shown when the typefaces cannot load');
+    await wide.evaluate(e => e.remove());
+    page.doing = 'larger text';
+    await page.evaluate(() => G.ui.setSetting('text', 'large'));
+    for (const t of ['Party', 'Gear', 'Strays', 'Settings']) {
+      await F.tap('.mtab', t);
+      await fits(`the ${t} page in large text`);
+    }
+    await F.tap('.mclose');
+    await simUntil(page, `G.mode === 'field'`, { limit: 5, what: 'the menu to close' });
 
-  page.doing = 'a fight'; await startFight(page, 'field_mixed'); await fits('the battle menu in large text'); await page.evaluate(() => G.ui.setSetting('text', 'usual')); await sim(page, .2); await fits('the battle menu');
-  await F.tap('.bt-i', 'Items'); await F.tap('.bt-back'); assert(await page.evaluate(() => G.battle.ui.stack.length === 1), 'Back should return to the first battle menu');
-  await F.tap('.bt-i', 'Attack'); assert(await page.evaluate(() => !!G.battle.ui.top?.target), 'Attack should ask for a target');
-  const foe = n => page.evaluate(n => { const B = G.battle, u = B.foes[n], p = u.root.position.clone(); p.y += u.height / 2; const q = B.ui.project(p, {}); return [q.x, q.y]; }, n);
-  await F.tapAt(...await foe(0)); if (await page.evaluate(() => !!G.battle.ui.top?.target)) await F.tapAt(...await foe(0));
-  assert(await page.evaluate(() => !G.battle.ui.top?.target), 'touching a foe should attack it');
-  await page.evaluate(() => { for (const f of G.battle.combat.foes) f.hp = 1; for (const h of G.battle.combat.heroes) h.hp = h.hpMax = 9999; }); await simUntil(page, `window.fight`, { press: 'confirm', limit: 200, what: 'the battle to end' }); await simUntil(page, `G.mode === 'field' && !G.flow.busy`, { what: 'the return to the field' });
+    page.doing = 'a fight';
+    await startFight(page, 'field_mixed');
+    await fits('the battle menu in large text');
+    await page.evaluate(() => G.ui.setSetting('text', 'usual'));
+    await sim(page, 0.2);
+    await fits('the battle menu');
+    await F.tap('.bt-i', 'Items');
+    await F.tap('.bt-back');
+    assert(await page.evaluate(() => G.battle.ui.stack.length === 1), 'Back should return to the first battle menu');
+    await F.tap('.bt-i', 'Attack');
+    assert(await page.evaluate(() => !!G.battle.ui.top?.target), 'Attack should ask for a target');
+    const foe = n =>
+      page.evaluate(n => {
+        const B = G.battle,
+          u = B.foes[n],
+          p = u.root.position.clone();
+        p.y += u.height / 2;
+        const q = B.ui.project(p, {});
+        return [q.x, q.y];
+      }, n);
+    await F.tapAt(...(await foe(0)));
+    if (await page.evaluate(() => !!G.battle.ui.top?.target)) await F.tapAt(...(await foe(0)));
+    assert(await page.evaluate(() => !G.battle.ui.top?.target), 'touching a foe should attack it');
+    await page.evaluate(() => {
+      for (const f of G.battle.combat.foes) f.hp = 1;
+      for (const h of G.battle.combat.heroes) h.hp = h.hpMax = 9999;
+    });
+    await simUntil(page, `window.fight`, { press: 'confirm', limit: 200, what: 'the battle to end' });
+    await simUntil(page, `G.mode === 'field' && !G.flow.busy`, { what: 'the return to the field' });
 
-  page.doing = 'leaving the game'; await page.evaluate(() => { G.state.glints = 777; Object.defineProperty(document, 'hidden', { get: () => true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
-  assert(await page.evaluate(() => JSON.parse(localStorage.getItem('bellfall.save.v1')).glints === 777), 'the game should be kept when the player leaves it');
-  assert(await page.evaluate(() => G.input.device === 'touch'), 'a tap was mistaken for a mouse');
-  await page.setViewportSize({ width: 402, height: 874 }); assert(await page.evaluate(() => getComputedStyle(document.querySelector('.turnme')).display !== 'none'), 'held upright, the game should ask to be turned');
-}, PHONE);
+    page.doing = 'leaving the game';
+    await page.evaluate(() => {
+      G.state.glints = 777;
+      Object.defineProperty(document, 'hidden', { get: () => true, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    assert(
+      await page.evaluate(() => JSON.parse(localStorage.getItem('bellfall.save.v1')).glints === 777),
+      'the game should be kept when the player leaves it',
+    );
+    assert(await page.evaluate(() => G.input.device === 'touch'), 'a tap was mistaken for a mouse');
+    await page.setViewportSize({ width: 402, height: 874 });
+    assert(
+      await page.evaluate(() => getComputedStyle(document.querySelector('.turnme')).display !== 'none'),
+      'held upright, the game should ask to be turned',
+    );
+  },
+  PHONE,
+);
 
-check('look at the phone screens', async page => {
-  await fingers(page); await intoZone(page, 'overworld', 'light');
-  const keep = async name => { page.doing = `keeping ${name}`; await page.evaluate(() => { G.draw(); const c = document.createElement('canvas'); c.id = 'still'; c.width = G.canvas.width; c.height = G.canvas.height; c.getContext('2d').drawImage(G.canvas, 0, 0); c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%'; G.canvas.after(c); }); await page.screenshot({ path: `${OUT}/phone-${name}.png` }); await page.evaluate(() => document.getElementById('still').remove()); };
-  page.doing = 'measuring'; await sim(page, 1); judge('phone', await photograph(page), OUT, LIGHT_BUDGET); await keep('island');
-  page.doing = 'the party page'; await page.evaluate(() => { G.ui.openMenu('party'); }); await sim(page, 1); await keep('party'); await page.evaluate(() => { D.tap('cancel'); }); await sim(page, 1);
-  await startFight(page, 'field_mixed'); await keep('battle');
-}, PHONE);
+check(
+  'look at the phone screens',
+  async page => {
+    await fingers(page);
+    await intoZone(page, 'overworld', 'light');
+    const keep = async name => {
+      page.doing = `keeping ${name}`;
+      await page.evaluate(() => {
+        G.draw();
+        const c = document.createElement('canvas');
+        c.id = 'still';
+        c.width = G.canvas.width;
+        c.height = G.canvas.height;
+        c.getContext('2d').drawImage(G.canvas, 0, 0);
+        c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%';
+        G.canvas.after(c);
+      });
+      await page.screenshot({ path: `${OUT}/phone-${name}.png` });
+      await page.evaluate(() => document.getElementById('still').remove());
+    };
+    page.doing = 'measuring';
+    await sim(page, 1);
+    judge('phone', await photograph(page), OUT, LIGHT_BUDGET);
+    await keep('island');
+    page.doing = 'the party page';
+    await page.evaluate(() => {
+      G.ui.openMenu('party');
+    });
+    await sim(page, 1);
+    await keep('party');
+    await page.evaluate(() => {
+      D.tap('cancel');
+    });
+    await sim(page, 1);
+    await startFight(page, 'field_mixed');
+    await keep('battle');
+  },
+  PHONE,
+);
 
 check('explore up to the end of the free part, then pay', async page => {
-  await page.addInitScript(() => { const T = window.till = { asked: 0, has: false, down: false, next: 'cancelled' }; window.bellwardenShop = { price: async () => { if (T.down) throw new Error('the store is away'); return 'US$4.99'; }, owned: async () => T.has, buy: async () => { T.asked++; if (T.next === 'bought') T.has = true; return T.next; }, restore: async () => T.has }; });
-  await intoZone(page, 'overworld'); await page.evaluate(() => { G.player.surfaced = true; window.till.down = true; });
-  const card = `document.querySelector('.offer')`, press = t => page.evaluate(async t => { [...document.querySelectorAll('.offer .btn')].find(b => b.textContent.includes(t)).click(); await G.sim(.4); }, t), text = () => page.evaluate(() => document.querySelector('.offer')?.textContent ?? '');
-  const knock = async () => { await page.evaluate(() => { G.flow.goto('undercroft', 'entrance'); }); await simUntil(page, card, { limit: 5, what: 'the offer' }); await sim(page, .3); };
+  await page.addInitScript(() => {
+    const T = (window.till = { asked: 0, has: false, down: false, next: 'cancelled' });
+    window.bellwardenShop = {
+      price: async () => {
+        if (T.down) throw new Error('the store is away');
+        return 'US$4.99';
+      },
+      owned: async () => T.has,
+      buy: async () => {
+        T.asked++;
+        if (T.next === 'bought') T.has = true;
+        return T.next;
+      },
+      restore: async () => T.has,
+    };
+  });
+  await intoZone(page, 'overworld');
+  await page.evaluate(() => {
+    G.player.surfaced = true;
+    window.till.down = true;
+  });
+  const card = `document.querySelector('.offer')`,
+    press = t =>
+      page.evaluate(async t => {
+        [...document.querySelectorAll('.offer .btn')].find(b => b.textContent.includes(t)).click();
+        await G.sim(0.4);
+      }, t),
+    text = () => page.evaluate(() => document.querySelector('.offer')?.textContent ?? '');
+  const knock = async () => {
+    await page.evaluate(() => {
+      G.flow.goto('undercroft', 'entrance');
+    });
+    await simUntil(page, card, { limit: 5, what: 'the offer' });
+    await sim(page, 0.3);
+  };
   await page.setViewportSize(PHONE.viewport);
-  page.doing = 'when the store is away'; await knock(); assert(/could not be reached/.test(await text()), 'the player should hear that the store is away'); await page.evaluate(() => { window.till.down = false; }); await press('Try again'); assert(/US\$4\.99/.test(await text()), 'the price should show'); await page.screenshot({ path: `${OUT}/offer.png` });
-  page.doing = 'changing their mind'; await press('US$4.99'); assert(/Nothing was paid/.test(await text()), 'a cancelled payment should say so'); await press('paid before'); assert(/No earlier payment/.test(await text()), 'an account without a payment should say so');
-  await press('Not now'); await simUntil(page, `!${card} && G.mode === 'field' && !G.flow.busy`, { limit: 5, what: 'the game to go on' }); assert(await page.evaluate(() => G.zone.id === 'overworld' && G.player.control && window.till.asked === 1), 'saying no should leave the player at the door');
-  page.doing = 'paying'; await knock(); await page.evaluate(() => { window.till.next = 'bought'; }); await press('US$4.99'); await simUntil(page, `G.zone.id === 'undercroft' && G.mode === 'field' && !G.flow.busy`, { what: 'the door to open' });
-  page.doing = 'coming back without a network'; await page.addInitScript(() => { window.bellwardenShop.owned = async () => { throw new Error('the store is away'); }; }); await intoZone(page, 'undercroft'); assert(await page.evaluate(() => G.zone.id === 'undercroft'), 'someone who paid must get in without a network');
-  page.doing = 'after a refund'; await page.addInitScript(() => { window.bellwardenShop.owned = async () => false; }); await intoZone(page, 'undercroft'); assert(await page.evaluate(() => G.zone.id === 'overworld'), 'a refunded player should wake at the door');
+  page.doing = 'when the store is away';
+  await knock();
+  assert(/could not be reached/.test(await text()), 'the player should hear that the store is away');
+  await page.evaluate(() => {
+    window.till.down = false;
+  });
+  await press('Try again');
+  assert(/US\$4\.99/.test(await text()), 'the price should show');
+  await page.screenshot({ path: `${OUT}/offer.png` });
+  page.doing = 'changing their mind';
+  await press('US$4.99');
+  assert(/Nothing was paid/.test(await text()), 'a cancelled payment should say so');
+  await press('paid before');
+  assert(/No earlier payment/.test(await text()), 'an account without a payment should say so');
+  await press('Not now');
+  await simUntil(page, `!${card} && G.mode === 'field' && !G.flow.busy`, { limit: 5, what: 'the game to go on' });
+  assert(
+    await page.evaluate(() => G.zone.id === 'overworld' && G.player.control && window.till.asked === 1),
+    'saying no should leave the player at the door',
+  );
+  page.doing = 'paying';
+  await knock();
+  await page.evaluate(() => {
+    window.till.next = 'bought';
+  });
+  await press('US$4.99');
+  await simUntil(page, `G.zone.id === 'undercroft' && G.mode === 'field' && !G.flow.busy`, {
+    what: 'the door to open',
+  });
+  page.doing = 'coming back without a network';
+  await page.addInitScript(() => {
+    window.bellwardenShop.owned = async () => {
+      throw new Error('the store is away');
+    };
+  });
+  await intoZone(page, 'undercroft');
+  assert(await page.evaluate(() => G.zone.id === 'undercroft'), 'someone who paid must get in without a network');
+  page.doing = 'after a refund';
+  await page.addInitScript(() => {
+    window.bellwardenShop.owned = async () => false;
+  });
+  await intoZone(page, 'undercroft');
+  assert(await page.evaluate(() => G.zone.id === 'overworld'), 'a refunded player should wake at the door');
 });
 
 check('battle that breaks off lets the player go on', async page => {
-  await intoZone(page, 'overworld'); const broken = [];
-  page.on('console', m => { if (/broke for the check/.test(m.text())) broken.push(m.text()); });
+  await intoZone(page, 'overworld');
+  const broken = [];
+  page.on('console', m => {
+    if (/broke for the check/.test(m.text())) broken.push(m.text());
+  });
   const before = await page.evaluate(() => JSON.stringify([G.state.party, G.state.items, G.state.glints]));
   const over = async what => {
     await simUntil(page, `window.fight && G.mode === 'field' && !G.flow.busy`, { what });
-    const r = await page.evaluate(() => ({ result: window.fight.result, state: JSON.stringify([G.state.party, G.state.items, G.state.glints]), field: G.scene === G.zone.scene, can: G.player.control }));
-    assert(r.result === 'broken' && r.field && r.can, `${what}: ${r.result}`); assert(r.state === before, `${what}: the party, items or glints changed`);
+    const r = await page.evaluate(() => ({
+      result: window.fight.result,
+      state: JSON.stringify([G.state.party, G.state.items, G.state.glints]),
+      field: G.scene === G.zone.scene,
+      can: G.player.control,
+    }));
+    assert(r.result === 'broken' && r.field && r.can, `${what}: ${r.result}`);
+    assert(r.state === before, `${what}: the party, items or glints changed`);
   };
   const fail = `throw new Error('broke for the check')`;
-  page.doing = 'breaking before it starts'; await page.evaluate(fail => { const B = G.battle; B.openShot = () => { delete B.openShot; new Function(fail)(); }; window.fight = null; G.flow.battle('field_murk', {}).then(r => { window.fight = r; }); }, fail); await over('a fight that cannot start');
-  page.doing = 'breaking in the middle'; await startFight(page, 'field_murk'); await page.evaluate(fail => { G.battle.perform = () => { delete G.battle.perform; new Function(fail)(); }; }, fail); await simUntil(page, `window.fight`, { press: 'confirm', what: 'the fight to stop' }); await over('a fight that stops half way');
-  page.doing = 'fighting again'; await startFight(page, 'field_murk'); await page.evaluate(() => { for (const f of G.battle.combat.foes) f.hp = 1; for (const h of G.battle.combat.heroes) h.hp = h.hpMax = 9999; }); await simUntil(page, `window.fight`, { press: 'confirm', limit: 200, what: 'the battle to end' });
-  assert(await page.evaluate(() => window.fight.result === 'win'), 'the next fight should work'); assert(await page.evaluate(() => JSON.parse(localStorage.getItem('bellfall.trouble.v1')).filter(f => /^battle/.test(f.where)).length === 2), 'both faults should be remembered');
+  page.doing = 'breaking before it starts';
+  await page.evaluate(fail => {
+    const B = G.battle;
+    B.openShot = () => {
+      delete B.openShot;
+      new Function(fail)();
+    };
+    window.fight = null;
+    G.flow.battle('field_murk', {}).then(r => {
+      window.fight = r;
+    });
+  }, fail);
+  await over('a fight that cannot start');
+  page.doing = 'breaking in the middle';
+  await startFight(page, 'field_murk');
+  await page.evaluate(fail => {
+    G.battle.perform = () => {
+      delete G.battle.perform;
+      new Function(fail)();
+    };
+  }, fail);
+  await simUntil(page, `window.fight`, { press: 'confirm', what: 'the fight to stop' });
+  await over('a fight that stops half way');
+  page.doing = 'fighting again';
+  await startFight(page, 'field_murk');
+  await page.evaluate(() => {
+    for (const f of G.battle.combat.foes) f.hp = 1;
+    for (const h of G.battle.combat.heroes) h.hp = h.hpMax = 9999;
+  });
+  await simUntil(page, `window.fight`, { press: 'confirm', limit: 200, what: 'the battle to end' });
+  assert(await page.evaluate(() => window.fight.result === 'win'), 'the next fight should work');
+  assert(
+    await page.evaluate(
+      () => JSON.parse(localStorage.getItem('bellfall.trouble.v1')).filter(f => /^battle/.test(f.where)).length === 2,
+    ),
+    'both faults should be remembered',
+  );
 });
 
-const keepTime = page => page.evaluate(async () => {        // presses as each ring closes, as a player with good timing would
-  for (let i = 0; i < 900 && !G.state.strays.length; i++) { const r = G.battle.ui.ringList.find(r => r.grade === null && !r.done); if (r && r.t > r.lead - .02) D.tap('confirm'); await G.sim(1 / 60); }
-});
-const choose = (page, id) => page.evaluate(async id => { const U = G.battle.ui, L = U.top, i = L.items.findIndex(x => x.id === id); if (i < 0 || L.items[i].off) throw new Error(`"${id}" is not offered`); L.i = i; U.act(L); await G.sim(.3); if (U.top?.target) U.top.go(); }, id);
+const keepTime = page =>
+  page.evaluate(async () => {
+    // presses as each ring closes, as a player with good timing would
+    for (let i = 0; i < 900 && !G.state.strays.length; i++) {
+      const r = G.battle.ui.ringList.find(r => r.grade === null && !r.done);
+      if (r && r.t > r.lead - 0.02) D.tap('confirm');
+      await G.sim(1 / 60);
+    }
+  });
+const choose = (page, id) =>
+  page.evaluate(async id => {
+    const U = G.battle.ui,
+      L = U.top,
+      i = L.items.findIndex(x => x.id === id);
+    if (i < 0 || L.items[i].off) throw new Error(`"${id}" is not offered`);
+    L.i = i;
+    U.act(L);
+    await G.sim(0.3);
+    if (U.top?.target) U.top.go();
+  }, id);
 check('battle a stray, befriend it and call it', async page => {
-  await intoZone(page, 'overworld'); await startFight(page, 'wild_moss');
-  page.doing = 'missing a beat'; await choose(page, 'befriend'); await sim(page, 6); assert(await page.evaluate(() => !G.state.strays.length), 'a stray came home though no beat was matched');
+  await intoZone(page, 'overworld');
+  await startFight(page, 'wild_moss');
+  page.doing = 'missing a beat';
+  await choose(page, 'befriend');
+  await sim(page, 6);
+  assert(await page.evaluate(() => !G.state.strays.length), 'a stray came home though no beat was matched');
   await simUntil(page, `G.battle.ui.top`, { limit: 60, what: 'the next turn' });
-  page.doing = 'befriending'; await page.evaluate(() => { for (const f of G.battle.combat.foes) { f.hp = Math.ceil(f.hpMax * .2); f.spd = 0; f.gauge = 0; } }); await choose(page, 'befriend'); await keepTime(page); await sim(page, 3);
-  const first = await page.evaluate(() => G.state.strays.map(s => s.id).join()); assert(first, 'matching every beat did not befriend the stray');
-  await simUntil(page, `window.fight`, { press: 'confirm', limit: 200, what: 'the battle to end' }); await simUntil(page, `G.mode === 'field' && !G.flow.busy`, { what: 'the return to the field' });
-  page.doing = 'walking with it'; await sim(page, 2); assert(await page.evaluate(() => G.zone.entities.list.some(e => /^stray/.test(e.id))), 'the stray does not follow Bram');
+  page.doing = 'befriending';
+  await page.evaluate(() => {
+    for (const f of G.battle.combat.foes) {
+      f.hp = Math.ceil(f.hpMax * 0.2);
+      f.spd = 0;
+      f.gauge = 0;
+    }
+  });
+  await choose(page, 'befriend');
+  await keepTime(page);
+  await sim(page, 3);
+  const first = await page.evaluate(() => G.state.strays.map(s => s.id).join());
+  assert(first, 'matching every beat did not befriend the stray');
+  await simUntil(page, `window.fight`, { press: 'confirm', limit: 200, what: 'the battle to end' });
+  await simUntil(page, `G.mode === 'field' && !G.flow.busy`, { what: 'the return to the field' });
+  page.doing = 'walking with it';
+  await sim(page, 2);
+  assert(
+    await page.evaluate(() => G.zone.entities.list.some(e => /^stray/.test(e.id))),
+    'the stray does not follow Bram',
+  );
   for (const id of ['mossback', 'dawnwick', 'gildling', 'frostwick', 'gloomwisp']) {
-    page.doing = `calling ${id}`; await page.evaluate(async id => { const S = await import('./src/data/strays.js'); const s = S.keepStray(id, 8).stray; S.walkWith(s.uid); }, id);
-    await startFight(page, 'field_murk'); await page.evaluate(() => { G.battle.charge = 3; for (const f of G.battle.combat.foes) f.hp = 1; for (const h of G.battle.combat.heroes) h.hp = Math.ceil(h.hpMax / 2); }); await simUntil(page, `G.battle.ui.top?.items.find(i => i.id === 'call')`, { limit: 5, what: 'the menu' });
-    await page.evaluate(() => { const U = G.battle.ui, it = U.top.items.find(i => i.id === 'call'); it.off = false; }); await choose(page, 'call'); await sim(page, 1.2); await draw(page); await sim(page, 4);
-    const r = await page.evaluate(() => ({ ko: G.battle.combat ? G.battle.combat.foes.filter(f => !f.alive).length : 3, healed: G.battle.combat?.heroes.some(h => h.hp > h.hpMax / 2 + 1), ward: G.battle.combat?.heroes.some(h => h.status.ward) }));
+    page.doing = `calling ${id}`;
+    await page.evaluate(async id => {
+      const S = await import('./src/data/strays.js');
+      const s = S.keepStray(id, 8).stray;
+      S.walkWith(s.uid);
+    }, id);
+    await startFight(page, 'field_murk');
+    await page.evaluate(() => {
+      G.battle.charge = 3;
+      for (const f of G.battle.combat.foes) f.hp = 1;
+      for (const h of G.battle.combat.heroes) h.hp = Math.ceil(h.hpMax / 2);
+    });
+    await simUntil(page, `G.battle.ui.top?.items.find(i => i.id === 'call')`, { limit: 5, what: 'the menu' });
+    await page.evaluate(() => {
+      const U = G.battle.ui,
+        it = U.top.items.find(i => i.id === 'call');
+      it.off = false;
+    });
+    await choose(page, 'call');
+    await sim(page, 1.2);
+    await draw(page);
+    await sim(page, 4);
+    const r = await page.evaluate(() => ({
+      ko: G.battle.combat ? G.battle.combat.foes.filter(f => !f.alive).length : 3,
+      healed: G.battle.combat?.heroes.some(h => h.hp > h.hpMax / 2 + 1),
+      ward: G.battle.combat?.heroes.some(h => h.status.ward),
+    }));
     assert(r.ko || r.healed || r.ward, `${id} did nothing when called`);
-    await page.evaluate(() => { for (const f of G.battle.combat?.foes ?? []) f.hp = Math.min(f.hp, 1); }); await simUntil(page, `window.fight`, { press: 'confirm', limit: 200, what: 'the battle to end' }); await simUntil(page, `G.mode === 'field' && !G.flow.busy`, { what: 'the return to the field' });
+    await page.evaluate(() => {
+      for (const f of G.battle.combat?.foes ?? []) f.hp = Math.min(f.hp, 1);
+    });
+    await simUntil(page, `window.fight`, { press: 'confirm', limit: 200, what: 'the battle to end' });
+    await simUntil(page, `G.mode === 'field' && !G.flow.busy`, { what: 'the return to the field' });
   }
 });
 check('explore the strays of the meadow and their page', async page => {
-  await intoZone(page, 'overworld'); await page.evaluate(async () => { const { setFlag } = await import('./src/data/state.js'); setFlag('marshal_defeated'); });
+  await intoZone(page, 'overworld');
+  await page.evaluate(async () => {
+    const { setFlag } = await import('./src/data/state.js');
+    setFlag('marshal_defeated');
+  });
   const lost = await page.evaluate(async () => {
-    const { STRAY_IDS } = await import('./src/data/strays.js'), out = []; const L = () => G.zone.entities.list.filter(e => /^m_stray_/.test(e.id)); if (L().length !== 9) out.push(`${L().length} strays instead of 9`);
-    for (const e of L()) { const p = e.pos, g = G.zone.physics.raycast(new THREE.Vector3(p.x, p.y + 3, p.z), new THREE.Vector3(0, -1, 0), 8), w = G.zone.water?.y; if (!g || g.normal.y < .8 || Math.abs(g.point.y - p.y) > .6) out.push(`${e.id} is not on open ground`); for (let a = 0; a < 6; a++) { const d = new THREE.Vector3(Math.cos(a), 0, Math.sin(a)); if (G.zone.physics.raycast(new THREE.Vector3(p.x, p.y + 1, p.z), d, 1.5)) out.push(`${e.id} is against a wall`); } void w; }
-    const S = await import('./src/data/strays.js'); for (const id of STRAY_IDS.slice(0, 7)) S.keepStray(id, 3); G.ui.openMenu('strays'); await G.sim(1); return out;
+    const { STRAY_IDS } = await import('./src/data/strays.js'),
+      out = [];
+    const L = () => G.zone.entities.list.filter(e => /^m_stray_/.test(e.id));
+    if (L().length !== 9) out.push(`${L().length} strays instead of 9`);
+    for (const e of L()) {
+      const p = e.pos,
+        g = G.zone.physics.raycast(new THREE.Vector3(p.x, p.y + 3, p.z), new THREE.Vector3(0, -1, 0), 8),
+        w = G.zone.water?.y;
+      if (!g || g.normal.y < 0.8 || Math.abs(g.point.y - p.y) > 0.6) out.push(`${e.id} is not on open ground`);
+      for (let a = 0; a < 6; a++) {
+        const d = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
+        if (G.zone.physics.raycast(new THREE.Vector3(p.x, p.y + 1, p.z), d, 1.5)) out.push(`${e.id} is against a wall`);
+      }
+      void w;
+    }
+    const S = await import('./src/data/strays.js');
+    for (const id of STRAY_IDS.slice(0, 7)) S.keepStray(id, 3);
+    G.ui.openMenu('strays');
+    await G.sim(1);
+    return out;
   });
   assert(!lost.length, lost.join('; '));
-  assert(await page.evaluate(() => document.querySelectorAll('.strayc').length === 12 && document.querySelectorAll('.strayc.un').length === 5), 'the Strays page does not show what was befriended');
-  await page.evaluate(async () => { document.querySelectorAll('.strayc')[3].click(); document.querySelector('.sinfo .btn').click(); await G.sim(.3); });
-  assert(await page.evaluate(async () => (await import('./src/data/strays.js')).companion().id === 'gildling'), 'choosing a stray to walk with did nothing');
-  await page.setViewportSize(PHONE.viewport); await sim(page, .3); await page.screenshot({ path: `${OUT}/strays-page.png` });
+  assert(
+    await page.evaluate(
+      () => document.querySelectorAll('.strayc').length === 12 && document.querySelectorAll('.strayc.un').length === 5,
+    ),
+    'the Strays page does not show what was befriended',
+  );
+  await page.evaluate(async () => {
+    document.querySelectorAll('.strayc')[3].click();
+    document.querySelector('.sinfo .btn').click();
+    await G.sim(0.3);
+  });
+  assert(
+    await page.evaluate(async () => (await import('./src/data/strays.js')).companion().id === 'gildling'),
+    'choosing a stray to walk with did nothing',
+  );
+  await page.setViewportSize(PHONE.viewport);
+  await sim(page, 0.3);
+  await page.screenshot({ path: `${OUT}/strays-page.png` });
 });
 
 // Each check has its own browser context, so they can share the machine.
-const queue = [...checks], lanes = Math.min(4, Math.max(1, availableParallelism() - 1));
-await Promise.all(Array.from({ length: lanes }, async () => { while (queue.length) await perform(queue.shift()); }));
-await browser.close(); server.close();
+const queue = [...checks],
+  lanes = Math.min(4, Math.max(1, availableParallelism() - 1));
+await Promise.all(
+  Array.from({ length: lanes }, async () => {
+    while (queue.length) await perform(queue.shift());
+  }),
+);
+await browser.close();
+server.close();
 const failed = results.filter(r => !r.ok);
-if (process.env.GITHUB_STEP_SUMMARY) writeFileSync(process.env.GITHUB_STEP_SUMMARY, `### Playthrough\n\n| Check | Result | Seconds |\n|---|---|---|\n${results.map(r => `| ${r.name} | ${r.ok ? 'passed' : '**failed**'} | ${r.seconds} |`).join('\n')}\n`, { flag: 'a' });
-if (!results.length) { console.error(`No check has "${only}" in its name.`); process.exit(1); }
+if (process.env.GITHUB_STEP_SUMMARY)
+  writeFileSync(
+    process.env.GITHUB_STEP_SUMMARY,
+    `### Playthrough\n\n| Check | Result | Seconds |\n|---|---|---|\n${results.map(r => `| ${r.name} | ${r.ok ? 'passed' : '**failed**'} | ${r.seconds} |`).join('\n')}\n`,
+    { flag: 'a' },
+  );
+if (!results.length) {
+  console.error(`No check has "${only}" in its name.`);
+  process.exit(1);
+}
 console.log(`\n${results.length - failed.length} of ${results.length} passed.`);
 process.exit(failed.length ? 1 : 0);

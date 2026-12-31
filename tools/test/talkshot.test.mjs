@@ -3,13 +3,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { passes, talkView } from '../../src/actors/field/talkshot.js';
 
-const at = (x, z, y = 1.6) => ({ x, y, z }), a = at(0, 0), b = at(2, 0), post = (x, z, r = .4, h = 2.2) => ({ pos: at(x, z, 0), r, h });
+const at = (x, z, y = 1.6) => ({ x, y, z }),
+  a = at(0, 0),
+  b = at(2, 0),
+  post = (x, z, r = 0.4, h = 2.2) => ({ pos: at(x, z, 0), r, h });
 
 test('a line is stopped by what stands on it, and not by what stands beside, behind or below it', () => {
   assert.ok(passes(at(0, 5), at(0, 0), post(0, 2)));
   assert.ok(!passes(at(0, 5), at(0, 0), post(1, 2)));
   assert.ok(!passes(at(0, 5), at(0, 0), post(0, -2)));
-  assert.ok(!passes(at(0, 5), at(0, 0), post(0, 2, .4, 1)));
+  assert.ok(!passes(at(0, 5), at(0, 0), post(0, 2, 0.4, 1)));
 });
 test('in the open, both faces are in full view from the side', () => {
   const v = talkView({ a, b });
@@ -25,4 +28,5 @@ test('it goes to the other side of a wall, and round a post', () => {
   const v = talkView({ a, b, things: [post(2, 2), post(2, -2)] });
   assert.equal(v.seen, 1);
 });
-test('boxed in on every side, it says that there is no place', () => assert.equal(talkView({ a, b, clear: () => false }), null));
+test('boxed in on every side, it says that there is no place', () =>
+  assert.equal(talkView({ a, b, clear: () => false }), null));
