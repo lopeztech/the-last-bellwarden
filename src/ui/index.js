@@ -10,7 +10,7 @@ import { setQuest, save } from '../data/state.js';
 export class UI {
   constructor(root) {
     this.root = root; this.layers = []; this.held = null; this.bars = h('div.letterbox', h('i'), h('i')); root.append(this.bars); this.hud = new Hud(this); this.dlg = new Dialogue(this); this.coach = new Coach(this); this.dev = '';
-    this.mods = {}; for (const [k, f] of Object.entries({ menu: () => import('./menu.js'), title: () => import('./title.js'), intro: () => import('./intro.js'), ending: () => import('./ending.js'), shop: () => import('./shop.js'), item: () => import('./itemget.js'), touch: () => import('./touch.js') })) this.mods[k] = f().catch(e => { console.error('ui module ' + k, e); return null; });
+    this.mods = {}; for (const [k, f] of Object.entries({ menu: () => import('./menu.js'), title: () => import('./title.js'), intro: () => import('./intro.js'), ending: () => import('./ending.js'), shop: () => import('./shop.js'), item: () => import('./itemget.js'), offer: () => import('./offer.js'), touch: () => import('./touch.js') })) this.mods[k] = f().catch(e => { console.error('ui module ' + k, e); return null; });
     this.mods.touch.then(m => { if (m) this.touch = new m.Touch(this); });
     addEventListener('keydown', e => { G.input.device = 'keyboard'; if (e.repeat) return; if (e.code === 'KeyR') G.input.press('next', 'uiR'); if (e.code === 'KeyQ' && this.layers.length) G.input.press('prev', 'uiQ'); if (e.code === 'Escape' && G.mode === 'field' && !this.layers.length) { e.preventDefault(); setTimeout(() => { if (G.mode === 'field') this.openMenu(); }); } });
     addEventListener('keyup', e => { if (e.code === 'KeyR') G.input.release('next', 'uiR'); if (e.code === 'KeyQ') G.input.release('prev', 'uiQ'); });
@@ -36,6 +36,7 @@ export class UI {
   zoneCard(title, sub) { this.hud.zoneCard(title, sub); }
   prompt(text) { this.hud.prompt(G.mode === 'field' ? text : null); }
   async itemGet(o) { const m = await this.mods.item; if (m) await m.runItemGet(this, o); }
+  async offer() { const m = await this.mods.offer; return m ? m.runOffer(this) : false; }
   async gameOver() { const m = await this.mods.title; return m ? m.runGameOver(this) : 'retry'; }
   async ending() { const m = await this.mods.ending; if (m) await m.runEnding(this); setQuest('done'); save(true); }
   letterbox(on) { this.bars.classList.toggle('on', !!on); this.box = !!on; this.hud.dim(!!on); if (!on) G.player?.releaseShot?.(); }

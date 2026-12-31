@@ -17,6 +17,7 @@ import { joinParty, healAll } from './data/party.js';
 import { beat } from './data/story.js';
 import { mindTheBackground, takeResume } from './core/device.js';
 import { guard, note, notice, watch } from './core/trouble.js';
+import { checkOwned, locked, FREE_SPOT } from './core/edition.js';
 import { RELEASE } from './version.js';
 
 window.G = G; window.THREE = THREE;
@@ -27,7 +28,12 @@ G.flow = {
   busy: false,
   /** Leave the current zone and enter another at a named spawn */
   async goto(zoneId, spawn = 'default', { cover = 'fade' } = {}) {
-    if (this.busy) return; this.busy = true; G.mode = 'transition';
+    if (this.busy) return;
+    if (locked(zoneId)) {
+      if (!G.zone) return this.goto(FREE_SPOT.zone, FREE_SPOT.spawn, { cover });
+      if (!await G.ui.offer()) return;
+    }
+    this.busy = true; G.mode = 'transition';
     try { await this.travel(zoneId, spawn, cover); }
     catch (e) { console.error(e); note(e, `travel to ${zoneId}`); notice('The way is blocked', 'That place could not be loaded. Your last save is safe.'); throw e; }
     finally { this.busy = false; }
@@ -117,6 +123,7 @@ async function boot() {
       frame(dt);
     };
     requestAnimationFrame(loop);
+    await checkOwned();
     document.getElementById('boot').remove(); G.ready = true; G.bus.emit('ready');
     // ?dev=1&zone=undercroft&spawn=hall&battle=enc&party=all&flags=a,b jumps straight in
     if (P.has('dev')) {

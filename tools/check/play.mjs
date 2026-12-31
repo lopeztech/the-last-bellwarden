@@ -369,6 +369,20 @@ check('look at the phone screens', async page => {
   await startFight(page, 'field_mixed'); await keep('battle');
 }, PHONE);
 
+check('explore up to the end of the free part, then pay', async page => {
+  await page.addInitScript(() => { const T = window.till = { asked: 0, has: false, down: false, next: 'cancelled' }; window.bellwardenShop = { price: async () => { if (T.down) throw new Error('the store is away'); return 'US$4.99'; }, owned: async () => T.has, buy: async () => { T.asked++; if (T.next === 'bought') T.has = true; return T.next; }, restore: async () => T.has }; });
+  await intoZone(page, 'overworld'); await page.evaluate(() => { G.player.surfaced = true; window.till.down = true; });
+  const card = `document.querySelector('.offer')`, press = t => page.evaluate(async t => { [...document.querySelectorAll('.offer .btn')].find(b => b.textContent.includes(t)).click(); await G.sim(.4); }, t), text = () => page.evaluate(() => document.querySelector('.offer')?.textContent ?? '');
+  const knock = async () => { await page.evaluate(() => { G.flow.goto('undercroft', 'entrance'); }); await simUntil(page, card, { limit: 5, what: 'the offer' }); await sim(page, .3); };
+  await page.setViewportSize(PHONE.viewport);
+  page.doing = 'when the store is away'; await knock(); assert(/could not be reached/.test(await text()), 'the player should hear that the store is away'); await page.evaluate(() => { window.till.down = false; }); await press('Try again'); assert(/US\$4\.99/.test(await text()), 'the price should show'); await page.screenshot({ path: `${OUT}/offer.png` });
+  page.doing = 'changing their mind'; await press('US$4.99'); assert(/Nothing was paid/.test(await text()), 'a cancelled payment should say so'); await press('paid before'); assert(/No earlier payment/.test(await text()), 'an account without a payment should say so');
+  await press('Not now'); await simUntil(page, `!${card} && G.mode === 'field' && !G.flow.busy`, { limit: 5, what: 'the game to go on' }); assert(await page.evaluate(() => G.zone.id === 'overworld' && G.player.control && window.till.asked === 1), 'saying no should leave the player at the door');
+  page.doing = 'paying'; await knock(); await page.evaluate(() => { window.till.next = 'bought'; }); await press('US$4.99'); await simUntil(page, `G.zone.id === 'undercroft' && G.mode === 'field' && !G.flow.busy`, { what: 'the door to open' });
+  page.doing = 'coming back without a network'; await page.addInitScript(() => { window.bellwardenShop.owned = async () => { throw new Error('the store is away'); }; }); await intoZone(page, 'undercroft'); assert(await page.evaluate(() => G.zone.id === 'undercroft'), 'someone who paid must get in without a network');
+  page.doing = 'after a refund'; await page.addInitScript(() => { window.bellwardenShop.owned = async () => false; }); await intoZone(page, 'undercroft'); assert(await page.evaluate(() => G.zone.id === 'overworld'), 'a refunded player should wake at the door');
+});
+
 check('battle that breaks off lets the player go on', async page => {
   await intoZone(page, 'overworld'); const broken = [];
   page.on('console', m => { if (/broke for the check/.test(m.text())) broken.push(m.text()); });

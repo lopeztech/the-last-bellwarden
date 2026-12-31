@@ -17,6 +17,10 @@ To run them yourself: `npm ci`, `npx playwright install chromium`, then `npm run
 
 `npm run build` packs the game into `dist/`: 30 files with nothing fetched from anywhere else, which is what goes into the iPhone app and the desktop download. `node tools/build.mjs --page` packs it for the game's web page. Raise `src/version.js` with every release. Every merge to `main` keeps its packed game for 90 days under that run's artifacts on GitHub, so going back to an earlier version means taking an earlier package.
 
+### The free part
+
+An app can sell the game with one payment. The free part ends at the door of the Undercroft (`src/core/edition.js`). The app's wrapper puts a small shop on `window.bellwardenShop`; the file says what it must offer. Where there is no shop, as on the web page and in the desktop download, the whole game is open. The payment is remembered on the device, so the game opens without a network.
+
 ## Frame rate
 
 The game aims for 60 frames a second and lowers the resolution to get there. Built-in Intel graphics start at a steady 30, because an even 30 looks smoother than a rate that jumps about, and the game tests now and then whether 60 has become possible (`src/gfx/adapt.js`). Press 0 while playing to see the frame rate, the longest frame and the graphics level.
