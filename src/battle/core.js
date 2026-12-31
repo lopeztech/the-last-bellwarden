@@ -32,7 +32,7 @@ export class Combat {
     for (const f of this.all) {
       if (!f.alive) continue; f.gauge = Math.min(1.02, f.gauge + this.rate(f) * dt);
       if (f.broken > 0) { f.broken -= sdt; if (f.broken <= 0) { f.broken = 0; f.poise = 0; f.poiseMax *= 1.12; onEvent({ type: 'recover', f }); } }
-      for (const k in f.status) { const s = f.status[k]; s.t -= sdt; if (k === 'burn') { s.tick -= sdt; if (s.tick <= 0 && f.alive) { s.tick = 2.5; const dmg = Math.max(1, Math.round(Math.min(f.hpMax * (f.boss ? .012 : .055), 30))); this.#hurt(f, Math.min(dmg, f.hp - (f.side === 'hero' || f.boss ? 1 : 0))); onEvent({ type: 'burn', f, dmg, ko: !f.alive }); } } if (s.t <= 0) { delete f.status[k]; onEvent({ type: 'expire', f, status: k }); } }
+      for (const k in f.status) { const s = f.status[k]; s.t -= sdt; if (k === 'burn') { s.tick -= sdt; if (s.tick <= 0 && f.alive) { s.tick = 2.5; const dmg = Math.max(1, Math.round(Math.min(f.hpMax * (f.boss ? .012 : .055), 30))); this.#hurt(f, Math.min(dmg, f.hp - (f.side === 'hero' || f.boss ? 1 : 0))); onEvent({ type: 'burn', f, dmg, ko: !f.alive }); if (!f.alive) break; } } if (s.t <= 0) { delete f.status[k]; onEvent({ type: 'expire', f, status: k }); } }
     } return null;
   }
   addStatus(f, k, t = STATUS[k].t) { if (!f.alive) return false; if (k === 'stun' && f.boss) { f.gauge *= .5; return false; } const s = f.status[k] ??= { t: 0, tick: 2.5 }; s.t = Math.max(s.t, t); if (k === 'chill') delete f.status.haste; if (k === 'haste') delete f.status.chill; return true; }
@@ -48,7 +48,7 @@ export class Combat {
     const crit = R() < (src.crit ?? 0) + (grade === 'perfect' && src.side === 'hero' ? .08 : 0) + (move.crit ?? 0);
     let d = raw * mult * (.94 + R() * .12) * (weak ? 1.5 : resist ? .6 : 1) * (crit ? 1.5 : 1) * (t.broken > 0 ? BREAK_DMG : 1) * (src.side === 'hero' ? g.atk : g.def) * (t.guard ? GUARD_CUT : 1) * (t.status.ward ? WARD_CUT : 1); d = Math.max(1, Math.round(d));
     const out = { target: t, dmg: d, crit, weak, resist, broke: false, ko: false, statuses: [], drained: 0, grade };
-    if (foe && t.def_.phases) { const nx = t.def_.phases[t.phase + 1]; if (nx && t.hp - d <= t.hpMax * nx.at) { d = out.dmg = Math.max(1, t.hp - Math.round(t.hpMax * nx.at)); if (t.hp - d <= t.hpMax * nx.at) out.phase = t.phase + 1; } }
+    if (foe && t.def_.phases) { const nx = t.def_.phases[t.phase + 1]; if (nx && t.hp - d <= t.hpMax * nx.at) { d = out.dmg = Math.max(1, t.hp - Math.floor(t.hpMax * nx.at)); if (t.hp - d <= t.hpMax * nx.at) out.phase = t.phase + 1; } }
     this.#hurt(t, d); out.ko = !t.alive;
     if (move.drain) { out.drained = Math.round(d * move.drain); }
     if (t.alive) {
@@ -60,7 +60,7 @@ export class Combat {
     return out;
   }
   /** flat damage that ignores stats (bombs, stomps). Same result shape as strike */
-  flat(t, d, poise = 0) { const out = { target: t, dmg: d, crit: false, weak: null, resist: false, broke: false, ko: false, statuses: [], drained: 0, grade: 'none' }; const nx = t.def_?.phases?.[t.phase + 1]; if (nx && t.hp - d <= t.hpMax * nx.at) { out.dmg = d = Math.max(1, t.hp - Math.round(t.hpMax * nx.at)); out.phase = t.phase + 1; } this.#hurt(t, d); out.ko = !t.alive; if (t.alive && poise && !(t.broken > 0)) { t.poise += poise; if (t.poise >= t.poiseMax) this.#break(t, out); } return out; }
+  flat(t, d, poise = 0) { const out = { target: t, dmg: d, crit: false, weak: null, resist: false, broke: false, ko: false, statuses: [], drained: 0, grade: 'none' }; const nx = t.def_?.phases?.[t.phase + 1]; if (nx && t.hp - d <= t.hpMax * nx.at) { out.dmg = d = Math.max(1, t.hp - Math.floor(t.hpMax * nx.at)); out.phase = t.phase + 1; } this.#hurt(t, d); out.ko = !t.alive; if (t.alive && poise && !(t.broken > 0)) { t.poise += poise; if (t.poise >= t.poiseMax) this.#break(t, out); } return out; }
   #break(t, out) { t.poise = t.poiseMax; t.broken = BREAK_TIME * (t.toll > 0 ? 1.35 : 1); t.gauge = 0; out.broke = true; if (t.toll > 0) { t.toll = 0; t.poiseMax = t._poiseKeep ?? t.poiseMax; out.interrupted = true; } if (t.next) { t.next = null; out.interrupted = true; } }
   heal(src, t, power, mult = 1) { if (!t.alive) return 0; const n = Math.round((power + src.mag * 1.35) * mult * (.96 + this.rand() * .08)); return this.restore(t, n); }
   restore(t, n) { const b = t.hp; t.hp = Math.min(t.hpMax, t.hp + Math.round(n)); return Math.round(n) && t.hp - b === 0 ? 0 : t.hp - b; }
@@ -99,7 +99,7 @@ export class Combat {
   setPhase(f, p) { f.phase = p; const P = f.def_.phases[p]; f.weak = [...P.weak]; if (P.spd) f.spd *= P.spd; f.gauge = .5; f.poise = 0; f.broken = 0; f.status = {}; f.toll = 0; if (P.toll) f.wantToll = true; }
 
   // ---- spoils
-  rewards() { let xp = 0, ap = 0, glints = 0; const drops = {}; const roll = L => { for (const [id, n, p] of L ?? []) if (this.rand() < p) drops[id] = (drops[id] ?? 0) + n; }; for (const f of this.foes) { const d = f.def_, k = 1 + (f.level - 1) * .24; if (f.summoned) continue; xp += d.boss ? d.xp : d.xp * k; ap += d.ap; glints += d.boss ? d.glints : d.glints * k; roll(d.drops); } roll(this.enc.drops); return { xp: Math.round(xp), ap, glints: Math.round(glints), drops: Object.entries(drops).map(([id, n]) => ({ id, n })) }; }
+  rewards() { let xp = 0, ap = 0, glints = 0; const drops = {}; const roll = L => { for (const [id, n, p] of L ?? []) if (this.rand() < p) drops[id] = (drops[id] ?? 0) + n; }; for (const f of this.foes) { const d = f.def_, k = 1 + (f.level - 1) * .24; if (f.summoned) continue; xp += d.boss ? d.xp : d.xp * k; ap += d.ap; glints += d.boss ? d.glints : d.glints * k; roll(d.drops); } roll(this.enc.drops); return { xp: this.enc.xp ?? Math.round(xp), ap, glints: Math.round(glints), drops: Object.entries(drops).map(([id, n]) => ({ id, n })) }; }
   /** Write HP/MP/Resonance back to the saved party. Fallen heroes wake with 1 HP after a win. */
   commit(won) { for (const h of this.heroes) { h.member.hp = won ? Math.max(Math.round(h.hpMax * .1), Math.round(h.hp)) : Math.max(0, Math.round(h.hp)); h.member.mp = Math.round(h.mp); h.member.res = Math.round(h.res); } }
 }

@@ -3,8 +3,11 @@
 import * as THREE from 'three';
 import { G, clamp, damp, dampAngle, lerp, smooth, ease } from '../../core/ctx.js';
 import { calmMotion } from '../../core/device.js';
+import { passes, talkView } from './talkshot.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const _o = V(), _d = V(), _r = V(), _u = V(), _t = V(), _p = V(), _l = V(), _q = V();
+/** how much room things take up in front of a camera */
+const SIZE = { npc: { r: .6, h: 2.2 }, sign: { r: .95, h: 2 }, savePoint: { r: 1, h: 3.2 }, breakable: { r: .5, h: 1 }, chest: { r: .9, h: 1.3 }, lantern: { r: 1.2, h: 4 } };
 const BASE = 8.4, FOV = 55, PITCH = .35;
 const at = (x, out = V()) => { if (!x) return out; if (x.isVector3) return out.copy(x); if (x.isObject3D) return x.getWorldPosition(out).setY(out.y + 1.55); const e = x.root ?? x.position ?? x.pos; if (e?.isObject3D) return e.getWorldPosition(out).setY(out.y + (x.height ?? 2.2) * .72); return out.copy(e ?? out); };
 export class CameraRig {
@@ -41,15 +44,29 @@ export class CameraRig {
     const s = this.shotA; let w = 0; if (s) { s.t += dt; const k = s.dur > 0 ? s.ease(clamp(s.t / s.dur)) : 1; if (s.out) w = 1 - k; else { w = 1; this.cur.pos.lerpVectors(s.from.pos, s.pos, k); this.cur.look.lerpVectors(s.from.look, s.look, k); this.cur.fov = lerp(s.from.fov, s.fov, k); if (!rm && s.drift && k >= 1) { const t = s.t - s.dur; _r.set(s.look.z - s.pos.z, 0, s.pos.x - s.look.x).normalize(); this.cur.pos.addScaledVector(_r, Math.sin(t * .22) * .3); this.cur.pos.y += Math.sin(t * .31) * .06; } } if (s.t >= s.dur && s.res) { const r = s.res; s.res = null; r(); } if (s.out && s.t >= s.dur) { this.shotA = null; w = 0; } if (this.shotA && !s.out) { if (G.mode === 'field' && !G.flow.busy) { if ((s.stale = (s.stale ?? 0) + dt) > .25) this.release(.5); } else s.stale = 0; } }
     const C = this.camera; if (w <= 0) { C.position.copy(g.pos); _l.copy(g.look); this.fov = g.fov; } else { C.position.lerpVectors(g.pos, this.cur.pos, w); _l.lerpVectors(g.look, this.cur.look, w); this.fov = lerp(g.fov, this.cur.fov, w); } if (!s || s.out) { this.last ??= { pos: V(), look: V(), fov: FOV }; }
     (this.last ??= { pos: V(), look: V(), fov: FOV }).pos.copy(C.position); this.last.look.copy(_l); this.last.fov = this.fov; C.up.set(0, 1, 0); C.lookAt(_l); if (Math.abs(C.fov - this.fov) > .004) { C.fov = this.fov; C.updateProjectionMatrix(); }
-    P.root.visible = !(P.hidden || this.dist < 1.25 && w < .5);
+    this.#aside(); P.root.visible = !(P.hidden || this.dist < 1.25 && w < .5);
   }
   /** Move to a framed view and hold it. Resolves on arrival. dur 0 cuts. */
   shot({ pos, look, fov = 45, dur = 1, ease: e = ease.inOut, drift = true } = {}) { const from = this.last ? { pos: this.last.pos.clone(), look: this.last.look.clone(), fov: this.last.fov } : { pos: this.camera.position.clone(), look: this.focus.clone(), fov: this.camera.fov }; this.shotA?.res?.(); const to = at(pos), lk = at(look ?? this.p); return new Promise(res => { this.shotA = { from, pos: to, look: lk, fov, dur, ease: typeof e === 'function' ? e : ease[e] ?? ease.inOut, drift, t: 0, res }; if (dur <= 0) { this.shotA.t = 0; } }); }
-  /** Two-shot over a's shoulder toward b (Vector3, Object3D or entity). Picks the side with room. */
-  between(a, b, { dur = .7, fov = 36, side, dist } = {}) {
-    const A = at(a), B = at(b), mid = V().lerpVectors(A, B, .5), ax = V().subVectors(B, A).setY(0), gap = Math.max(1.6, ax.length()); ax.normalize(); if (ax.lengthSq() < .1) ax.set(0, 0, 1); const n = V(ax.z, 0, -ax.x), ph = this.p.zone.physics, want = dist ?? gap * .8 + 4.6; let best = null, bs = -1;
-    for (const s of side ? [side] : [1, -1]) for (const k of [.22, .45, 0, .8]) { const d = V().addScaledVector(n, s).addScaledVector(ax, -k).normalize(); d.y = .06; d.normalize(); const h = ph.raycast(mid, d, want + .3, { skipDynamic: false }), l = h ? h.distance - .3 : want; const same = this.last ? .12 * Math.sign(n.dot(_q.subVectors(this.last.pos, mid)) * s) : 0; const sc = l / want + same - [0, .04, .05, .3][[.22, .45, 0, .8].indexOf(k)]; if (sc > bs) { bs = sc; best = mid.clone().addScaledVector(d, Math.max(1.8, l)); } }
-    const r = this.shot({ pos: best, look: mid.setY(mid.y - .85), fov: fov + clamp(want - best.distanceTo(mid), 0, 4) * 6, dur }); this.shotA.two = true; return r;
+  /** Two-shot of a and b (Vector3, Object3D or entity), from where nothing hides b's face. */
+  between(a, b, { dur = .7, fov = 36 } = {}) {
+    const A = at(a), B = at(b), mid = V().lerpVectors(A, B, .5), ph = this.p.zone.physics, want = Math.max(1.6, Math.hypot(A.x - B.x, A.z - B.z)) * .8 + 4.6;
+    const clear = (from, to) => { const o = V().copy(from), d = V().copy(to).sub(o), l = d.length(); return !ph.raycast(o, d.divideScalar(l || 1), l); };
+    const view = talkView({ a: A, b: B, things: this.#standing(A, B), clear, want, last: this.last?.pos });
+    let pos = view && V().copy(view.pos); if (!pos) { const back = V().subVectors(this.camera.position, mid).normalize(), h = ph.raycast(mid, back, want); pos = mid.clone().addScaledVector(back, Math.max(1.8, h ? h.distance - .3 : want)); }   // a tight corner: look from where the camera is
+    const r = this.shot({ pos, look: mid.setY(mid.y - .85), fov: fov + clamp(want - pos.distanceTo(mid), 0, 4) * 6, dur }); this.shotA.two = true; this.shotA.faces = [A, B]; return r;
+  }
+  /** Friends who would stand between the camera and two people talking are not drawn until the talk is over */
+  #aside() {
+    const s = this.shotA, faces = s?.two && !s.out ? s.faces : null;
+    for (const f of this.p.party.list) f.actor.root.visible = !faces?.some(q => passes(s.pos, q, { pos: f.pos, r: 1.1, h: 2.8 }));
+  }
+  /** People and things near a talk that could hide a face. The two who talk are left out, and friends step aside (#aside). */
+  #standing(A, B) {
+    const near = p => Math.hypot(p.x - A.x, p.z - A.z) < 9, talker = p => [A, B].some(q => Math.hypot(p.x - q.x, p.z - q.z) < .3);
+    const props = this.p.zone.entities.list.filter(e => SIZE[e.kind] && e.root?.visible !== false && near(e.pos)).map(e => ({ pos: e.pos, ...SIZE[e.kind] }));
+    for (const pos of this.p.zone.lanterns ?? []) if (near(pos)) props.push({ pos, ...SIZE.lantern });
+    return props.filter(t => !talker(t.pos));
   }
   release(dur = .8) { const s = this.shotA; if (!s || s.out) return Promise.resolve(); s.res?.(); this.cur.pos.copy(this.last.pos); this.cur.look.copy(this.last.look); this.cur.fov = this.last.fov; return new Promise(res => { this.shotA = { out: true, t: 0, dur, ease: ease.inOut, res }; if (dur <= 0) { this.shotA = null; res(); } }); }
 }

@@ -42,7 +42,7 @@ export class Dialogue {
   }
   #finish(L) {
     for (; L.i < L.chars.length; L.i++) L.chars[L.i].el.classList.add('v'); L.full = true; this.ui.quiet?.(L.id); if (!L.l.choices) { this.more.classList.add('on'); return; }
-    const list = h('div.clist'); L.l.choices.forEach((c, i) => list.append(h('button.cbtn', { nav: true, onclick: () => { if (L.picked) return; L.picked = true; G.audio.play('ui_confirm'); this.choices.replaceChildren(); const d = L.done; this.line = null; d(i); } }, h('i.pip'), h('span', c)))); this.choices.replaceChildren(list, h('div.chint', { html: `${gl('confirm')}` })); this.nav = new Nav(list); this.nav.first(); L.nav = true;
+    const list = h('div.clist' + (L.l.choices.length > 4 ? '.many' : '')); L.l.choices.forEach((c, i) => list.append(h('button.cbtn', { nav: true, onclick: () => { if (L.picked) return; L.picked = true; G.audio.play('ui_confirm'); this.choices.replaceChildren(); const d = L.done; this.line = null; d(i); } }, h('i.pip'), h('span', c)))); this.choices.replaceChildren(list, h('div.chint', { html: `${gl('confirm')}` })); this.nav = new Nav(list); this.nav.first(); L.nav = true;
   }
   update(dt) {
     const L = this.line, i = G.input; if (!L) return; if (L.frame === G.time.frame) return;

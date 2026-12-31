@@ -46,6 +46,7 @@ export class Batch {
   }
   /** kit prop. col: 'mesh' | 'box' | 'none' */
   prop(id, x, y, z, { yaw = 0, scale = 1, col = 'mesh', tilt = 0, roll = 0, shadow = true, skip, chunk, sx = 1, sy = 1, sz = 1 } = {}) {
+    if (id === 'h_post_lantern') (this.zone.lanterns ??= []).push(new THREE.Vector3(x, y, z));   // its lamp hangs clear of its post, where physics has nothing (camera.js)
     const src = G.assets.props.get(id); if (!src) { console.warn('no prop', id); return null; } const M = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(tilt, yaw, roll, 'YXZ')), new THREE.Vector3(scale * sx, scale * sy, scale * sz)); const inv = new THREE.Matrix4().copy(src.matrixWorld).invert(), L = new THREE.Matrix4();
     src.traverse(o => { if (!o.isMesh || skip?.(o.name)) return; L.multiplyMatrices(inv, o.matrixWorld).premultiply(M); this.geo(o.geometry, L, o.material, { collide: col === 'mesh', shadow, chunk }); });
     if (col === 'box') { const i = G.assets.manifest.props[id], c = new THREE.Vector3(i.min[0] + i.size[0] / 2, i.min[1] + i.size[1] / 2, i.min[2] + i.size[2] / 2).applyMatrix4(M); this.zone.physics.addBox(c, new THREE.Vector3(i.size[0] * scale * sx, i.size[1] * scale * sy, i.size[2] * scale * sz), yaw, 0); } return M;

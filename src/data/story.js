@@ -5,6 +5,9 @@ import { G, wait } from '../core/ctx.js';
 import { flag, setFlag, addGlints, addItem, setQuest, save } from './state.js';
 import { joinParty, healAll, giveChime, giveGear, CHIMES, GEAR, ITEMS } from './party.js';
 import { QUESTS, featherCount } from './quests.js';
+import { WATCHES, stood, nextWatch, watchesStood } from './watches.js';
+import { ENCOUNTERS } from './encounters.js';
+import { STRAY_IDS } from './strays.js';
 export { QUESTS };
 
 /** Who can speak. pitch = voice blip, colour = nameplate, look = which 3D head to photograph */
@@ -273,6 +276,36 @@ const byStage = t => { for (let i = ORDER.indexOf(stage()); i >= 0; i--) if (t[O
 /** {stage:{a:[first time lines], b:[every time after]}} */
 async function chat(npc, table) { const [s, t] = byStage(table); if (!s) return; if (first(npc + '_' + s) || !t.b) await say(t.a); else await say(t.b); }
 
+/** Gruff's list, once the bell has rung: one hour at a time, in order. An hour already stood can be stood again. */
+async function nightWatch() {
+  if (first('watch_hello')) {
+    await say(
+      'gruff: About Fridays. | The mist comes up to the gate, nights. Since you rang it.',
+      'gruff: It\u2019s got *echoes* in it. Everything that bell ever shook. They\u2019re stronger than they were. | They\u2019ve had time to think.',
+      'odile: And you have been holding them off alone?',
+      'gruff: I\u2019ve been holding the *gate.* | There\u2019s a rota. Six hours. They\u2019re all blank.');
+  }
+  const next = nextWatch(), done = WATCHES.filter(stood);
+  const options = [next && [`Stand ${next.name}`, next], done.length && ['Stand an hour again', 'again'], ['Not tonight', null]].filter(Boolean);
+  let [, pick] = options[await ask(next ? `gruff: ${watchesStood() ? `${watchesStood()} of ${WATCHES.length} signed for.` : 'First one\u2019s the cellar.'} | You standing?` : 'gruff: Rota\u2019s full. Every hour signed. | You can always go round again.', ...options.map(o => o[0]))];
+  if (pick === 'again') pick = done[await ask('gruff: Which?', ...done.map(w => w.name), 'Never mind')] ?? null;
+  if (!pick) { await say('gruff: Gate\u2019ll be here.'); return; }
+  await standWatch(pick);
+}
+async function standWatch(w) {
+  await G.flow.cutscene(async () => {
+    await say(w.before);
+    healAll();
+    const r = await G.flow.battle(w.id, { arena: ENCOUNTERS[w.id].arena, music: ENCOUNTERS[w.id].boss ? 'boss' : undefined });
+    if (r?.result !== 'win') return;
+    if (stood(w)) { await say('gruff: Signed for. | Again.'); return; }
+    setFlag(w.id);
+    await say(w.after);
+    reward(w.prize);
+  });
+  save(true);
+}
+
 const NPCS = {
   async maren() {
     if (!flag('met_maren')) {
@@ -328,6 +361,11 @@ const NPCS = {
       await say('bram: Pell. Is this him?', 'pell/Cheer: *General Lettuce!* You were gone for _five hours!_ That\u2019s ten feet!', 'pell: He went to leave the island. He told me with his eyes. Except they\u2019re on sticks, so they\u2019re hard to read.', 'pell: You can have my best thing. I found it in the well. It sings if you\u2019re sad at it.');
       setFlag('snail_done'); reward({ chime: 'haste', glints: 25 }); save(true); return;
     }
+    const met = G.state.strays.length, treat = PELL.find(([need]) => met >= need && !flag('strays_' + need));
+    if (treat) {
+      const [need, prize, lines] = treat;
+      setFlag('strays_' + need); await say(lines); reward(prize); save(true); return;
+    }
     await chat('pell', {
       wake: { a: ['pell: Bram, why are we closer to the clouds that are *under* us?', 'bram: The bell\u2019s broken. I\u2019m going to fix it.', 'pell: Who broke it?', 'bram: \u2026It\u2019s complicated.', 'pell: Grown-ups say that when it\u2019s one person.'], b: ['pell: If the island goes all the way down, will we be a *normal* island?'] },
       gate: { a: ['pell: If you ring a bell and everybody\u2019s asleep, who is it for?', 'bram: \u2026The islands, I suppose.', 'pell: Do they say thank you?', 'bram: They stay up.', 'pell: That\u2019s not the *same.*'], b: ['pell: Is Odile your boss or your mum?', 'odile: Neither.', 'pell: That\u2019s what a boss would say.'] },
@@ -345,6 +383,7 @@ const NPCS = {
       await say('bram: Gruff, you haven\u2019t seen a snail?', 'gruff: Papers.', 'bram: Sorry?', 'gruff: That\u2019s what I said to *him.* He had none. So he\u2019s been detained.', 'gruff: \u2026He\u2019s on my sandwich. He\u2019s been on it since ten. I didn\u2019t like to say anything.', 'gruff: Take him. Mind his head.');
       setFlag('snail_found'); G.ui.toast('General Lettuce', { kind: 'quest', icon: 'quest', sub: 'In custody' }); save(true); return;
     }
+    if (flag('finished') && flag('t_gruff_done')) { await nightWatch(); return; }
     await chat('gruff', {
       wake: { a: ['gruff: Gate\u2019s shut.', 'bram: Why?', 'gruff: Elder\u2019s orders. | Also, I looked over the edge. | Also, I\u2019m not doing that again.'], b: ['gruff: Talk to Maren. Then talk to me. Then I\u2019ll sigh, and open it.'] },
       gate: { a: ['gruff: \u2026', 'gruff: _Hhhhh._ | Go on, then. It\u2019s open.', 'gruff: There\u2019s something moving in the mist out there. I asked it for papers.', 'odile: And?', 'gruff: It had *teeth.* Is that a form of papers?'], b: ['gruff: It\u2019s open. Don\u2019t make me do the sigh again.'] },
@@ -427,6 +466,12 @@ const NPCS = {
     });
   },
 };
+/** strays befriended, reward, lines */
+const PELL = [
+  [4, { chime: 'frost', glints: 40 }, ['pell: You\u2019ve got *four!* Can I hold one? | Can I hold all of them?', 'bram: One at a time. That one\u2019s a bit| sharp.', 'pell: I\u2019m going to write them all down in a book. You bring them, I\u2019ll do the drawings. | Here. This was humming at me. It likes them more than it likes me.']],
+  [8, { gear: 'snail_shell', glints: 100 }, ['pell: Eight! I\u2019ve had to turn the page.', 'pell: The General wants you to have his old shell. | He\u2019s been *very* brave about sharing the garden.', 'bram: Tell him I\u2019m honoured.', 'pell: He knows. He\u2019s insufferable.']],
+  [STRAY_IDS.length, { gear: 'wild_bell', glints: 300 }, ['pell: That\u2019s all of them. | That\u2019s *all* of them!', 'pell: I tied a bell to a string and every single one came to look. So it\u2019s theirs, really. But they haven\u2019t got pockets.', 'pell: Bram? When I do my Sundays, can they come up the tower too?', 'bram: I\u2019d worry if they didn\u2019t.']],
+];
 /** feathers needed, reward, lines */
 const WICK = [
   [3, () => ({ item: 'ether', n: 2, glints: 40 }), ['wick: Three. That\u2019s an *opinion* of a bird.', 'wick: Take these. I drank one once, and could hear colours. They were mostly complaining.']],

@@ -85,6 +85,12 @@ export const GEAR = {
   heart_locket: { name: 'Heart Locket', slot: 'charm', stats: { hp: 30 }, price: 180, icon: 'locket', desc: 'Empty, but it feels heavy.' },
   tuning_fork: { name: 'Tuning Fork', slot: 'charm', stats: { mag: 3, res: .25 }, price: 280, icon: 'fork', desc: 'Resonance builds 25% faster.' },
   lucky_tooth: { name: 'Lucky Tooth', slot: 'charm', stats: { crit: .1 }, price: 200, icon: 'tooth', desc: "Sable won't say whose. Critical hits come more often." },
+  watch_lantern: { name: 'Watch Lantern', slot: 'charm', stats: { hp: 24, spr: 5 }, price: 0, icon: 'locket', desc: 'The good one. The other one knows.' },
+  marshal_spurs: { name: 'Marshal\u2019s Spurs', slot: 'charm', stats: { spd: 3, str: 3 }, price: 0, icon: 'ring', desc: 'He never had a horse. Nobody liked to ask.' },
+  choir_cope: { name: 'Choir Cope', slot: 'armor', stats: { def: 7, spr: 11, mp: 16 }, price: 0, icon: 'robe', desc: 'Warm, heavy, and very slightly in tune.' },
+  first_bell: { name: 'First Bell', slot: 'charm', stats: { str: 6, mag: 6, spd: 2, res: .25 }, price: 0, icon: 'bell', desc: 'Small enough for a pocket. It was the first one anybody rang.' },
+  snail_shell: { name: 'Spare Shell', slot: 'charm', stats: { def: 5, hp: 40 }, price: 0, icon: 'locket', desc: 'The General has outgrown it. He would like it back one day.' },
+  wild_bell: { name: 'Wild Bell', slot: 'charm', stats: { res: .5, crit: .08 }, price: 0, icon: 'bell', desc: 'Twelve voices hum along when it rings.' },
 };
 export const STAT_NAMES = { hp: 'HP', mp: 'MP', str: 'Might', mag: 'Magic', def: 'Guard', spr: 'Spirit', spd: 'Speed', crit: 'Critical', res: 'Resonance' };
 
