@@ -49,4 +49,6 @@ body[data-device=touch] #ui .bt:has(.bt-cmd:is(.d2,.d3,.aiming):not(.sus) .bt-me
 #ui .dialogue.out{pointer-events:none}   /* a closing talk must not swallow the next touch */
 /* in a phone's browser, its own bars take a fifth of the height */
 @media (max-height:350px) and (orientation:landscape){html{font-size:11px}.tfoot,.mfoot{display:none}.titem{min-height:38px}}
-@media (max-height:500px) and (orientation:landscape){html #ui .bt-i{min-height:38px}html .bt-mt{margin-bottom:.2rem}html .bt-menu{padding:.5rem .7rem .55rem}}   /* battle.css loads later, so these need the extra word to win */
+@media (max-height:500px) and (orientation:landscape){html #ui .bt-i{min-height:38px}html .bt-mt{margin-bottom:.2rem}html .bt-menu{padding:.5rem .7rem .55rem}html .bt-list.root{display:grid;grid-template-columns:1fr 1fr;gap:0 .5rem;width:24rem}}   /* battle.css loads later, so these need the extra word to win */
+@media (max-height:500px) and (orientation:landscape){html .sinfo{padding:.8rem 1.2rem;gap:.35rem}html .sinfo canvas{position:absolute;right:1rem;top:.7rem;width:5.6rem;height:5.6rem}html .sinfo h2,html .sinfo p{padding-right:6rem}html .strayc canvas{width:4.6rem;height:4.6rem}#ui .sinfo .btn{position:sticky;bottom:0;align-self:stretch;text-align:center;justify-content:center}}
+@media (max-height:500px) and (orientation:landscape){html .mtabs{gap:0;min-width:0}#ui .mtab{padding-left:.5rem;padding-right:.5rem;gap:.35rem}}

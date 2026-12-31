@@ -330,7 +330,7 @@ check('explore, talk and fight on an iPhone with fingers alone', async page => {
   assert(await page.evaluate(() => G.mode === 'field'), 'taps did not finish the talk');
 
   page.doing = 'the menu'; await F.tap('.hmenu'); await simUntil(page, `document.querySelector('.mtab')`, { limit: 5, what: 'the menu button to work' });
-  for (const t of ['Gear', 'Chimes', 'Items', 'Quests', 'Map', 'Settings', 'Party']) { await F.tap('.mtab', t); await fits(`the ${t} page`); }
+  for (const t of ['Gear', 'Chimes', 'Items', 'Strays', 'Quests', 'Map', 'Settings', 'Party']) { await F.tap('.mtab', t); await fits(`the ${t} page`); }
   await F.tap('.mclose'); await simUntil(page, `G.mode === 'field'`, { limit: 5, what: 'the menu to close' });
 
   page.doing = 'a fight'; await startFight(page, 'field_mixed'); await fits('the battle menu');
@@ -354,6 +354,41 @@ check('look at the phone screens', async page => {
   page.doing = 'the party page'; await page.evaluate(() => { G.ui.openMenu('party'); }); await sim(page, 1); await keep('party'); await page.evaluate(() => { D.tap('cancel'); }); await sim(page, 1);
   await startFight(page, 'field_mixed'); await keep('battle');
 }, PHONE);
+
+const keepTime = page => page.evaluate(async () => {        // presses as each ring closes, as a player with good timing would
+  for (let i = 0; i < 900 && !G.state.strays.length; i++) { const r = G.battle.ui.ringList.find(r => r.grade === null && !r.done); if (r && r.t > r.lead - .02) D.tap('confirm'); await G.sim(1 / 60); }
+});
+const choose = (page, id) => page.evaluate(async id => { const U = G.battle.ui, L = U.top, i = L.items.findIndex(x => x.id === id); if (i < 0 || L.items[i].off) throw new Error(`"${id}" is not offered`); L.i = i; U.act(L); await G.sim(.3); if (U.top?.target) U.top.go(); }, id);
+check('battle a stray, befriend it and call it', async page => {
+  await intoZone(page, 'overworld'); await startFight(page, 'wild_moss');
+  page.doing = 'missing a beat'; await choose(page, 'befriend'); await sim(page, 6); assert(await page.evaluate(() => !G.state.strays.length), 'a stray came home though no beat was matched');
+  await simUntil(page, `G.battle.ui.top`, { limit: 60, what: 'the next turn' });
+  page.doing = 'befriending'; await page.evaluate(() => { for (const f of G.battle.combat.foes) { f.hp = Math.ceil(f.hpMax * .2); f.spd = 0; f.gauge = 0; } }); await choose(page, 'befriend'); await keepTime(page); await sim(page, 3);
+  const first = await page.evaluate(() => G.state.strays.map(s => s.id).join()); assert(first, 'matching every beat did not befriend the stray');
+  await simUntil(page, `window.fight`, { press: 'confirm', limit: 200, what: 'the battle to end' }); await simUntil(page, `G.mode === 'field' && !G.flow.busy`, { what: 'the return to the field' });
+  page.doing = 'walking with it'; await sim(page, 2); assert(await page.evaluate(() => G.zone.entities.list.some(e => /^stray/.test(e.id))), 'the stray does not follow Bram');
+  for (const id of ['mossback', 'dawnwick', 'gildling', 'frostwick', 'gloomwisp']) {
+    page.doing = `calling ${id}`; await page.evaluate(async id => { const S = await import('./src/data/strays.js'); const s = S.keepStray(id, 8).stray; S.walkWith(s.uid); }, id);
+    await startFight(page, 'field_murk'); await page.evaluate(() => { G.battle.charge = 3; for (const f of G.battle.combat.foes) f.hp = 1; for (const h of G.battle.combat.heroes) h.hp = Math.ceil(h.hpMax / 2); }); await simUntil(page, `G.battle.ui.top?.items.find(i => i.id === 'call')`, { limit: 5, what: 'the menu' });
+    await page.evaluate(() => { const U = G.battle.ui, it = U.top.items.find(i => i.id === 'call'); it.off = false; }); await choose(page, 'call'); await sim(page, 1.2); await draw(page); await sim(page, 4);
+    const r = await page.evaluate(() => ({ ko: G.battle.combat ? G.battle.combat.foes.filter(f => !f.alive).length : 3, healed: G.battle.combat?.heroes.some(h => h.hp > h.hpMax / 2 + 1), ward: G.battle.combat?.heroes.some(h => h.status.ward) }));
+    assert(r.ko || r.healed || r.ward, `${id} did nothing when called`);
+    await page.evaluate(() => { for (const f of G.battle.combat?.foes ?? []) f.hp = Math.min(f.hp, 1); }); await simUntil(page, `window.fight`, { press: 'confirm', limit: 200, what: 'the battle to end' }); await simUntil(page, `G.mode === 'field' && !G.flow.busy`, { what: 'the return to the field' });
+  }
+});
+check('explore the strays of the meadow and their page', async page => {
+  await intoZone(page, 'overworld'); await page.evaluate(async () => { const { setFlag } = await import('./src/data/state.js'); setFlag('marshal_defeated'); });
+  const lost = await page.evaluate(async () => {
+    const { STRAY_IDS } = await import('./src/data/strays.js'), out = []; const L = () => G.zone.entities.list.filter(e => /^m_stray_/.test(e.id)); if (L().length !== 9) out.push(`${L().length} strays instead of 9`);
+    for (const e of L()) { const p = e.pos, g = G.zone.physics.raycast(new THREE.Vector3(p.x, p.y + 3, p.z), new THREE.Vector3(0, -1, 0), 8), w = G.zone.water?.y; if (!g || g.normal.y < .8 || Math.abs(g.point.y - p.y) > .6) out.push(`${e.id} is not on open ground`); for (let a = 0; a < 6; a++) { const d = new THREE.Vector3(Math.cos(a), 0, Math.sin(a)); if (G.zone.physics.raycast(new THREE.Vector3(p.x, p.y + 1, p.z), d, 1.5)) out.push(`${e.id} is against a wall`); } void w; }
+    const S = await import('./src/data/strays.js'); for (const id of STRAY_IDS.slice(0, 7)) S.keepStray(id, 3); G.ui.openMenu('strays'); await G.sim(1); return out;
+  });
+  assert(!lost.length, lost.join('; '));
+  assert(await page.evaluate(() => document.querySelectorAll('.strayc').length === 12 && document.querySelectorAll('.strayc.un').length === 5), 'the Strays page does not show what was befriended');
+  await page.evaluate(async () => { document.querySelectorAll('.strayc')[3].click(); document.querySelector('.sinfo .btn').click(); await G.sim(.3); });
+  assert(await page.evaluate(async () => (await import('./src/data/strays.js')).companion().id === 'gildling'), 'choosing a stray to walk with did nothing');
+  await page.setViewportSize(PHONE.viewport); await sim(page, .3); await page.screenshot({ path: `${OUT}/strays-page.png` });
+});
 
 // Each check has its own browser context, so they can share the machine.
 const queue = [...checks], lanes = Math.min(4, Math.max(1, availableParallelism() - 1));

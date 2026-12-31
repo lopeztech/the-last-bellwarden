@@ -27,6 +27,20 @@ export const ENEMIES = {
     hidden: [{ id: 'toll', name: 'The Last Toll', kind: 'toll', magic: 50, element: 'murk', w: 0 }] },
 };
 
+// Strays that share a body with one above. look: {hue: turns round the colour wheel, sat, light} and deck: what it wears (actors/creature_looks.js).
+const kin = (base, o) => ({ ...ENEMIES[base], ...o, moves: ENEMIES[base].moves.map((m, i) => ({ ...m, ...o.moves?.[i] })) });
+Object.assign(ENEMIES, {
+  cinderkin: kin('murkling', { name: 'Cinderkin', look: { hue: .28, sat: 1.15, light: 1.1, deck: 'flame' }, weak: ['ice'], resist: ['fire'], mag: 9, desc: 'Fell in a hearth and took to it.', moves: [{ name: 'Hot Bounce' }, { name: 'Ember Spit', fx: 'ember', element: 'fire' }] }),
+  rimeling: kin('murkling', { name: 'Rimeling', look: { hue: -.2, sat: .75, light: 1.3, deck: 'icicles' }, weak: ['fire'], resist: ['ice'], def: 7, desc: 'Winter left early and forgot this.', moves: [{ name: 'Slip and Slide' }, { name: 'Ice Spit', fx: 'frost', element: 'ice' }] }),
+  gildling: kin('murkling', { name: 'Gildling', look: { hue: .4, sat: 1.2, light: 1.35, deck: 'crown' }, scale: .8, weak: ['murk'], resist: ['light'], spd: 13, glints: 40, xp: 24, desc: 'Every village swears it saw one first.', moves: [{ name: 'Royal Bounce' }, { name: 'Glint Spit', fx: 'volt', element: 'light' }] }),
+  frostwick: kin('gloomwisp', { name: 'Frostwick', look: { hue: 0, sat: .6, light: 1.5, deck: 'icicles' }, weak: ['fire'], resist: ['ice'], desc: 'A lantern that burns cold.', moves: [{ name: 'Pale Flame', fx: 'frost', element: 'ice' }, { name: 'Numbing Hum' }] }),
+  stormwick: kin('gloomwisp', { name: 'Stormwick', look: { hue: -.38, sat: 1.3, light: 1.15, deck: 'horns' }, weak: ['earth'], resist: ['bolt'], spd: 12, desc: 'It caught lightning, or the other way about.', moves: [{ name: 'Snap', fx: 'volt', element: 'bolt' }, { name: 'Static Hum', fx: 'volt', element: 'bolt', status: { stun: .15 } }] }),
+  dawnwick: kin('gloomwisp', { name: 'Dawnwick', look: { hue: .5, sat: 1.1, light: 1.4, deck: 'halo' }, weak: ['murk'], resist: ['light'], hp: 36, xp: 24, glints: 30, desc: 'The last lamp of a street that is gone.', moves: [{ name: 'Morning Glare', fx: 'volt', element: 'light' }, { name: 'Low Sun', fx: 'ember', element: 'light', status: {} }] }),
+  emberback: kin('thornback', { name: 'Emberback', look: { hue: -.1, sat: 1.3, light: .85, deck: 'flame' }, weak: ['ice'], resist: ['fire'], desc: 'Bramble, alight, unbothered.', moves: [{ name: 'Burning Ram' }, { name: 'Coal Toss', fx: 'ember', element: 'fire' }] }),
+  mossback: kin('thornback', { name: 'Mossback', look: { hue: .13, sat: 1.15, light: 1.1, deck: 'flowers' }, weak: ['fire'], resist: ['earth'], hp: 66, spd: 5.5, desc: 'Sat down for a rest one spring.', moves: [{ name: 'Slow Ram' }, { name: 'Acorn Toss' }] }),
+  thunderquill: kin('thornback', { name: 'Thunderquill', look: { hue: .5, sat: 1.2, light: 1.1, deck: 'horns' }, weak: ['earth'], resist: ['bolt'], hp: 60, xp: 28, glints: 30, desc: 'Every quill a lightning rod.', moves: [{ name: 'Charged Ram', element: 'bolt' }, { name: 'Quill Bolt', fx: 'volt', element: 'bolt' }] }),
+});
+
 /** arena is only a default: flow.battle passes the zone's own. xpScale keeps early fights brisk. */
 export const ENCOUNTERS = {
   tutorial: { foes: ['murkling', 'murkling'], level: 1, tutorial: true, noFlee: true, arena: 'meadow', drops: [['potion', 1, 1]] },
@@ -34,6 +48,15 @@ export const ENCOUNTERS = {
   field_bones: { foes: ['skel_minion', 'skel_minion'], level: 2, arena: 'meadow', drops: [['potion', 1, .4], ['bomb', 1, .2]] },
   field_wisps: { foes: ['gloomwisp', 'murkling', 'gloomwisp'], level: 2, arena: 'meadow', drops: [['ether', 1, .35]] },
   field_mixed: { foes: ['thornback', 'gloomwisp', 'murkling'], level: 3, arena: 'meadow', drops: [['potion', 1, .4], ['bomb', 1, .25]] },
+  wild_cinder: { foes: ['cinderkin', 'murkling'], level: 2, arena: 'meadow', drops: [['bomb', 1, .4]] },
+  wild_rime: { foes: ['rimeling', 'rimeling'], level: 2, arena: 'meadow', drops: [['ether', 1, .3]] },
+  wild_gild: { foes: ['gildling'], level: 4, arena: 'meadow', drops: [['hi_potion', 1, .5]] },
+  wild_frostwick: { foes: ['frostwick', 'gloomwisp'], level: 3, arena: 'meadow', drops: [['ether', 1, .4]] },
+  wild_stormwick: { foes: ['stormwick', 'stormwick'], level: 4, arena: 'meadow', drops: [['ether', 1, .4]] },
+  wild_dawn: { foes: ['dawnwick'], level: 5, arena: 'meadow', drops: [['hi_potion', 1, .5]] },
+  wild_ember: { foes: ['cinderkin', 'emberback'], level: 4, arena: 'meadow', drops: [['bomb', 1, .5]] },
+  wild_moss: { foes: ['mossback', 'rimeling'], level: 4, arena: 'meadow', drops: [['potion', 2, .5]] },
+  wild_thunder: { foes: ['thunderquill'], level: 5, arena: 'meadow', drops: [['hi_potion', 1, .5]] },
   sable_rescue: { foes: ['skel_minion', 'skel_rogue', 'skel_minion'], level: 2, noFlee: true, arena: 'meadow', drops: [['potion', 2, 1]] },
   marshal: { foes: ['skel_minion', 'marshal', 'skel_minion'], level: 4, noFlee: true, boss: true, arena: 'sky' },
   crypt_guard: { foes: ['skel_warrior', 'skel_minion', 'skel_warrior'], level: 5, arena: 'undercroft', drops: [['hi_potion', 1, .3], ['bomb', 1, .3]] },

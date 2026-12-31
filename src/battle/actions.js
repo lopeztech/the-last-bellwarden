@@ -4,6 +4,8 @@ import { G, clamp, ease, lerp, smooth, tween, wait } from '../core/ctx.js';
 import { ITEMS, CHIMES } from '../data/party.js';
 import { glowMat, mesh } from '../actors/creatures_lib.js';
 import { bellGeo } from './arena.js';
+import { Unit } from './stage.js';
+import { GROWN, STRAYS, beats, keepStray, strayFighter } from '../data/strays.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), sfx = (id, o) => G.audio.play(id, o);
 const center = us => { const c = V(); us.forEach(u => c.add(u.root.position)); return c.divideScalar(Math.max(1, us.length)); };
 export const SPELL_FX = { slagburst: ['ember', 'quake'], shatterglass: ['frost', 'volt'], scaldveil: ['ember', 'frost'], quickarc: ['volt'], gravequake: ['quake', 'leech'], kindred_tithe: ['leech'], hearthsong: ['mend', 'ward'], second_wind: ['mend', 'haste'], rimeguard: ['frost', 'ward'] };
@@ -41,6 +43,31 @@ export async function heroItem(B, u, id, targets) {
   u.busy = false; u.faceHome(); u.idle();
 }
 export async function heroGuard(B, u) { u.f.guard = true; sfx('block', { pitch: .9 }); G.vfx.burst('guard', u.chest, { dir: V(1, 0, 0), scale: .8 }); B.combat.addRes(u.f, 6); u.idle(.1); B.dir.to(B.dir.ally([u]), .3); await wait(.55); }
+
+// ---------------------------------------------------------------- strays
+/** Its song is a few evenly spaced rings. Match every one and it comes home; miss one and it is startled. */
+export async function befriend(B, u, t) {
+  const f = t.f, n = beats(f), name = f.baseName; u.busy = t.busy = true; u.faceTo(t.pos); B.dir.cut(B.dir.impact([t], { push: .3 })); B.ui.caption(`${name} is singing. Match ${n === 1 ? 'the beat' : `${n} beats`}`, { art: 'bell', sec: 1.8 }); t.play('Taunt', { speed: .8 }); await wait(.9);
+  let kept = true;
+  for (let i = 0; i < n && kept; i++) { const ring = B.ring(t, i ? .62 : .8, 'atk'), g = await ring.settle(); kept = g !== 'none'; if (kept) { sfx('chimes', { pitch: .9 + i * .14, volume: .8 }); G.vfx.burst('sparkle', t.chest, { color: 'gold', scale: .7 + i * .2 }); t.actor.flash(0xffe9a8, .6); await wait(.16); } }
+  u.busy = t.busy = false;
+  if (!kept) { sfx('miss'); f.gauge = Math.min(.95, f.gauge + .3); t.play('Hit_A', { onEnd: () => t.idle() }); B.ui.caption(`${name} was startled. Wear it down for a shorter song`, { kind: 'foe', sec: 2 }); await wait(1); u.faceHome(); return; }
+  f.alive = false; f.hp = 0; f.befriended = true; sfx('levelup'); G.gfx.flash(0xffe9a8, .35, .5); G.vfx.burst('levelup', t.root.position, { scale: .8 }); t.play('Taunt', { speed: 1.2 }); const r = keepStray(f.id, f.level); B.ui.bigText(r.fresh ? 'Befriended' : 'An old friend', '', 1.3);
+  await wait(.8); B.ui.caption(r.fresh ? `${name} comes home with you` : `Your ${name} learnt from it`, { sec: 2 }); const k0 = t.root.scale.x; await tween(.45, k => t.root.scale.setScalar(k0 * Math.max(.01, 1 - k)), ease.in); G.vfx.burst('sparkle', t.chest, { color: 'gold' }); t.gone = true; t.clearEmit(); t.root.visible = false; await wait(.3); u.faceHome(); u.idle();
+}
+/** The companion hops in, does its one thing and hops out */
+export async function callStray(B, u, targets) {
+  const c = B.combat, s = B.friend, gift = STRAYS[s.id].gift, f = strayFighter(s), grown = s.level >= GROWN; B.charge = 0;
+  const x = new Unit(B, { ...f, side: 'foe', def_: { ...f.def_, scale: (f.def_.scale ?? 1) * (grown ? .95 : .72) } }, V(-2.1, 0, u.home.z * .4 + 1.4)); x.f = f; x.hero = true; x.face0 = Math.PI / 2; x.faceHome(true); if (x.actor.mood !== undefined) x.actor.mood = 0; B.units.set(f, x);
+  const seat = x.home.clone(); x.pos.copy(seat).add(V(-5.5, 0, 1)); x.busy = true; u.play('Cheer', { onEnd: () => u.idle() }); sfx('chimes'); B.ui.caption(`${f.name}: ${gift.name}`, { art: gift.fx, sec: 1.8 }); B.dir.to(B.dir.ally([u]), .3); await x.hop(seat, .5, 1.6, { clip: 'Running_A' }); G.vfx.burst('dust_land', x.root.position, { scale: .6 });
+  const ts = targets.map(g => B.unit(g)).filter(t => t && t.f.alive && !t.gone); if (gift.kind === 'strike') x.faceTo(center(ts)); B.dir.cut(B.dir.caster(x)); x.play('Cast'); await wait(x.hitAt('Cast'));
+  if (gift.kind === 'strike') {
+    B.dir.cut(B.dir.impact(ts, { push: .3 })); let drained = 0; sfx(gift.fx);
+    for (const t of ts) { G.vfx.burst(gift.fx, t.root.position, { scale: grown ? 1.2 : .95, color: gift.color, target: gift.fx === 'leech' ? u.chest : undefined }); await wait(.12); const r = B.land(x, t, gift, { spell: true, sound: null, mult: ts.length > 1 ? .8 : 1 }); drained += r?.drained ?? 0; }
+    if (drained) { await wait(.3); B.showHeal(u, c.restore(u.f, drained)); }
+  } else { B.dir.cut(B.dir.ally(ts)); sfx(gift.fx); for (const t of ts) { G.vfx.burst(gift.fx, t.root.position, {}); if (gift.kind === 'heal') B.showHeal(t, c.heal(f, t.f, gift.magic)); else { c.addStatus(t.f, 'ward'); B.ui.num(t.chest, 'Ward', { cls: 'txt', color: '#a8ccff' }); } if (gift.haste) c.addStatus(t.f, 'haste', gift.haste); await wait(.1); } }
+  await wait(.75); await x.hop(seat.clone().add(V(-6, 0, 1)), .42, 1.4, { clip: 'Running_A' }); B.units.delete(f); x.gone = true; x.dispose(); u.idle();
+}
 
 // ---------------------------------------------------------------- signature moves
 const spectral = (color, i) => { const m = glowMat(color, i, { additive: true, opacity: .0, side: THREE.DoubleSide }); return m; };

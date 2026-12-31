@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { clamp, damp, smooth, lerp } from '../core/ctx.js';
 import { Creature, Eye, TAU, noise3, sculpt, paint, mix3, bodyMat, glowMat, mesh, tube, bump } from './creatures_lib.js';
+import { dress } from './creature_looks.js';
 import { HollowWarden } from './creatures_warden.js';
 
 // ------------------------------------------------------------------ Murkling: a bell-shaped blob of Murk, its mouth a bell-shaped crack of light
@@ -136,4 +137,4 @@ class Thornback extends Creature {
 }
 
 export const CREATURES = { murkling: o => new Murkling(o), gloomwisp: o => new Gloomwisp(o), thornback: o => new Thornback(o), hollow_warden: o => new HollowWarden(o) };                                    // id -> builder
-export function createCreature(id, o) { return CREATURES[id](o); }
+export function createCreature(id, o) { const c = CREATURES[id](o); return o?.look ? dress(c, o.look) : c; }
