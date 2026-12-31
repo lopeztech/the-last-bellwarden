@@ -4,10 +4,15 @@ import { G, clamp, damp, dampAngle, lerp, ease, tween, wait, rng } from '../../c
 import { createActor } from '../character.js';
 import { sys, snd, fx, seedOf } from './common.js';
 import { lookAt } from './people.js';
+import { ENEMIES } from '../../data/encounters.js';
+import { GROWN, companion } from '../../data/strays.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), DOWN = V(0, -1, 0), _o = V(), _a = V();
 const WHO = { odile: { actor: 'mage', gap: 1.5, side: 1.75, fidget: ['Use_Item', 'Interact', 'Spellcast_Raise'], trail: 0xff7f8e }, sable: { actor: 'rogue', gap: 2.3, side: -1.85, fidget: ['Interact', 'Throw', 'PickUp'], trail: 0xf2a65a } };
+const strayDef = id => { const s = companion(), d = ENEMIES[s.id]; return { actor: d.actor, opts: { look: d.look, scale: (d.scale ?? 1) * (s.level >= GROWN ? .7 : .5) }, gap: 3, side: .9, fidget: ['Taunt'], trail: 0xffe9a8, uid: s.uid }; };
+/** changes whenever the companion has to be made again */
+const strayKey = () => { const s = companion(); return s ? `stray${s.uid}${s.level >= GROWN ? 'g' : ''}` : null; };
 class Follower {
-  constructor(id, party) { this.id = id; this.party = party; this.def = WHO[id]; this.actor = createActor(this.def.actor); this.root = new THREE.Group(); this.root.name = id; this.root.add(this.actor.root); this.pos = V(); this.yaw = 0; this.s = 0; this.hop = null; this.k = 0; this.speed = 0; this.st = {}; this.R = rng(seedOf(id)); this.fid = 5 + this.R() * 6; this.off = 0; this.lookT = 0; this.busy = 0; }
+  constructor(id, party) { this.id = id; this.party = party; this.def = WHO[id] ?? strayDef(id); this.actor = createActor(this.def.actor, this.def.opts); this.root = new THREE.Group(); this.root.name = id; this.root.add(this.actor.root); this.pos = V(); this.yaw = 0; this.s = 0; this.hop = null; this.k = 0; this.speed = 0; this.st = {}; this.R = rng(seedOf(id)); this.fid = 5 + this.R() * 6; this.off = 0; this.lookT = 0; this.busy = 0; }
 }
 export class Followers {
   constructor(player) { this.p = player; this.list = []; this.crumbs = []; this.S = 0; this.heat = 0; this.wasAir = false; this.away = true; this.calm = 0; }
@@ -27,9 +32,9 @@ export class Followers {
   #inShot(f) { const c = this.p.camera.position, r = this.p.rig, s = r.shotA; const near = Math.hypot(c.x - f.pos.x, c.y - f.pos.y - 1.4, c.z - f.pos.z); if (near < (f.tooNear ? 2.9 : 2.3)) return f.tooNear = true; f.tooNear = false; if (!s || s.out || f.busy > 0) return f.cut = false; const dx = s.look.x - s.pos.x, dz = s.look.z - s.pos.z, L = dx * dx + dz * dz || 1, k = ((f.pos.x - s.pos.x) * dx + (f.pos.z - s.pos.z) * dz) / L; return f.cut = k > -.1 && k < (s.two ? 1.1 : .92) && Math.hypot(s.pos.x + dx * k - f.pos.x, s.pos.z + dz * k - f.pos.z) < 1.3; }
   /** is there floor (and no wall) beside the trail at this offset? */
   #clear(f, c, i, off) { const b = this.crumbs[i - 1]; if (!b) return false; const l = Math.hypot(c.x - b.x, c.z - b.z) || 1, ax = (c.z - b.z) / l, az = -(c.x - b.x) / l, ph = this.zone.physics; const h = ph.raycast(_o.set(c.x + ax * off, c.y + 1.2, c.z + az * off), DOWN, 2, { skipDynamic: true }); if (!h || Math.abs(h.point.y - c.y) > .6) return false; return !ph.raycast(_o.set(c.x, c.y + .9, c.z), _a.set(ax * Math.sign(off), 0, az * Math.sign(off)), Math.abs(off) + .5); }
-  #sync() { const want = G.state.party.map(m => m.id ?? m).filter(id => WHO[id]); for (const id of want) if (!this.get(id)) { const f = new Follower(id, this); this.list.push(f); this.#dress(f, this.p.zone); this.#land(f, G.mode === 'transition'); } for (const f of [...this.list]) if (!want.includes(f.id)) { this.#strip(f); this.list.splice(this.list.indexOf(f), 1); } }
+  #sync() { const want = G.state.party.map(m => m.id ?? m).filter(id => WHO[id]); const pal = strayKey(); if (pal) want.push(pal); for (const id of want) if (!this.get(id)) { const f = new Follower(id, this); this.list.push(f); this.#dress(f, this.p.zone); this.#land(f, G.mode === 'transition'); } for (const f of [...this.list]) if (!want.includes(f.id)) { this.#strip(f); this.list.splice(this.list.indexOf(f), 1); } }
   update(dt) {
-    const P = this.p, b = P.body, p = P.position; if (this.party !== G.state.party || this.n !== G.state.party.length) { this.party = G.state.party; this.n = this.party.length; this.#sync(); } if (!this.list.length) return;
+    const P = this.p, b = P.body, p = P.position; if (this.party !== G.state.party || this.n !== G.state.party.length || this.pal !== strayKey()) { this.pal = strayKey(); this.party = G.state.party; this.n = this.party.length; this.#sync(); } if (!this.list.length) return;
     // how busy is the footwork? jumps heat it up; standing on solid ground cools it
     const air = !b.grounded; if (air && !this.wasAir && b.velocity.y > 5) this.heat += .3; if (b.ground && b.ground.tag !== 'block') this.heat = Math.max(this.heat, 1.2); if (P.gliding) this.heat = 1.3; this.wasAir = air; this.heat = Math.max(0, Math.min(1.6, this.heat - dt * (air ? .02 : .16))); this.calm = !air && !b.ground && P.state === 'free' ? this.calm + dt : 0;
     if (!this.away && this.heat > 1) { this.away = true; for (const f of this.list) if (f.k > .5 && !f.gone) fx('poof', V(f.pos.x, f.pos.y + .8, f.pos.z), { scale: .6, color: 0xf6efe2 }); } if (this.away && this.heat < .75 && this.calm > .7) { this.away = false; this.gather(false); }

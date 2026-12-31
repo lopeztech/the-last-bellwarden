@@ -7,7 +7,10 @@ import * as P from '../data/party.js';
 import { QUESTS, QUEST_ORDER, FAVOURS, objective } from '../data/quests.js';
 import { save } from '../data/state.js';
 import { drawMap } from './map.js';
-const TABS = [['party', 'Party', 'party'], ['gear', 'Gear', 'gear'], ['chimes', 'Chimes', 'chime'], ['items', 'Items', 'items'], ['quests', 'Quests', 'quest'], ['map', 'Map', 'map'], ['settings', 'Settings', 'settings'], ['save', 'Save', 'save']];
+import * as S from '../data/strays.js';
+import { ENEMIES } from '../data/encounters.js';
+import { strayEl } from './stage.js';
+const TABS = [['party', 'Party', 'party'], ['gear', 'Gear', 'gear'], ['chimes', 'Chimes', 'chime'], ['items', 'Items', 'items'], ['strays', 'Strays', 'bell'], ['quests', 'Quests', 'quest'], ['map', 'Map', 'map'], ['settings', 'Settings', 'settings'], ['save', 'Save', 'save']];
 const STATS = ['str', 'mag', 'def', 'spr', 'spd']; const STAT_ICON = { str: 'sword', mag: 'chime', def: 'gear', spr: 'bell', spd: 'run' };
 let turn = null; const table = () => turn ??= new Turntable(460, 600);
 export const clock = s => { s = Math.floor(s || 0); const a = Math.floor(s / 3600), b = Math.floor(s / 60) % 60; return (a ? a + ' h ' : '') + String(b).padStart(a ? 2 : 1, '0') + ' min'; };
@@ -69,6 +72,18 @@ class Menu {
     const all = [...G.state.chimes].sort((a, b) => a.id.localeCompare(b.id) || b.ap - a.ap); list.append(...all.map(c => { const d = P.CHIMES[c.id], o = P.chimeOwner(c.uid), e = h('button.cm' + (o === m ? '.mine' : ''), { nav: true, style: { '--c': d.color }, onclick: () => { if (!this.sub) { slot = this.cslot ?? 0; } P.equipChime(m, slot, m.chimes[slot] === c.uid ? null : c.uid); G.audio.play('ui_confirm', { pitch: 1.35 }); this.sub = null; this.render(); this.refocus(`[data-sock="${slot}"]`); this.nav.cur?._focus?.(); } }, h('i', { html: art(d.icon) }), h('div', h('b', d.spell), h('div.rk', ...[1, 2, 3].map(k => h('u' + (k <= P.chimeRank(c) ? '.a' : ''))))), o ? h('span.who', portraitEl(o.id)) : null); e._focus = () => show(c, true); return e; }));
     const enter = () => { if (!all.length) { G.audio.play('ui_error'); return; } G.audio.play('ui_confirm'); rack.querySelector(`[data-sock="${slot}"]`).classList.add('tgt'); this.sub = () => { rack.querySelector('.tgt')?.classList.remove('tgt'); list.classList.remove('act'); this.refocus(`[data-sock="${slot}"]`); show(worn[slot]); }; list.classList.add('act'); this.nav.root = list; const cur = all.findIndex(c => c.uid === m.chimes[slot]); this.nav.first(); if (cur >= 0) this.nav.focus(list.children[cur], true); };
     this.body.append(this.heroes((i) => { this.hero = i; this.render(); this.refocus('.mhero.sel'); }), h('div.cmid', rack, h('h3', 'All Chimes'), list), info); show(worn[slot]);
+  }
+
+  strays() {
+    this.live = false; const info = h('div.sinfo.metal'), grid = h('div.strays'), have = G.state.strays.length;
+    const show = id => {
+      this.stray = id; const d = ENEMIES[id], s = S.kept(id), known = s || S.met(id), pal = s && S.companion() === s, gift = S.STRAYS[id].gift; info.classList.toggle('un', !known); const next = s && s.level < P.MAX_LEVEL ? P.xpFor(s.level + 1) - s.xp : 0;
+      info.replaceChildren(...[strayEl(id), h('h2', known ? d.name : 'Not met yet'), h('p', s ? S.STRAYS[id].note : known ? d.desc : 'Something is out there. You have not seen it.'),
+        h('div.kv', ...(s ? [h('span', 'Level'), h('b', s.level >= S.GROWN ? `${s.level}, grown` : `${s.level}, grows up at ${S.GROWN}`), next ? h('span', 'Next') : null, next ? h('b', `${next} XP`) : null, h('span', 'Gift'), h('b', gift.name), h('span'), h('small', S.giftText(id))] : [h('span', 'Home'), h('b', S.STRAYS[id].home)]).filter(Boolean)),
+        s ? h('button.btn' + (pal ? '' : '.main'), { nav: true, onclick: () => { G.audio.play('ui_confirm', { pitch: 1.2 }); S.walkWith(pal ? null : s.uid); this.render(); this.refocus(`[data-stray=${id}]`); } }, pal ? 'Let it rest' : 'Walk with me') : null].filter(Boolean));
+    };
+    grid.append(...S.STRAY_IDS.map((id, i) => { const s = S.kept(id), known = s || S.met(id), c = P.ELEMENTS[S.STRAYS[id].gift.element]?.color ?? '#8be28f'; const e = h('button.strayc' + (s ? '' : '.un') + (s && S.companion() === s ? '.with' : ''), { nav: true, 'data-stray': id, style: { '--c': c }, onclick: () => { show(id); G.audio.play('ui_move'); } }, strayEl(id), h('b', known ? ENEMIES[id].name : '?'), h('small', s ? `Level ${s.level}` : known ? 'Seen' : 'Unknown')); if (id === this.stray || !this.stray && !i) e.dataset.first = ''; e._focus = () => show(id); return e; }));
+    this.body.append(h('div.scol', h('h3', `Strays: ${have} of ${S.STRAY_IDS.length}`), grid), info); show(this.stray ?? S.STRAY_IDS[0]);
   }
 
   items() {

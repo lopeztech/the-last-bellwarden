@@ -1,4 +1,5 @@
 // The meadow island: rolling grass, pond and waterfall alcove, blossom grove, ruins and the Undercroft door, hermit's camp, enemies, secrets.
+import { ENEMIES } from '../../data/encounters.js';
 import * as THREE from 'three';
 import { G, rng } from '../../core/ctx.js';
 import { flag, setFlag } from '../../data/state.js';
@@ -103,6 +104,11 @@ function meadowEntities(zone, isl, { y, P }) {
   const has = id => CREATURES[id] ? id : 'skel_minion', inField = () => true;
   const en = (id, x, z, encounter, actor, o = {}) => K.enemy(zone, { id, pos: P(x, z, .05), encounter, actor: has(actor), arena: 'meadow', roam: 6, ...o });
   if (flag('gate_cleared') || true) { en('m_murk1', 78, -10, 'field_murk', 'murkling'); en('m_murk2', 120, 12, 'field_murk', 'murkling', { roam: 5 }); en('m_bones1', 99, -17, 'field_bones', 'skel_minion', { roam: 5 }); en('m_wisp1', 135, -14, 'field_wisps', 'gloomwisp', { roam: 7 }); en('m_mixed1', 73, 18, 'field_mixed', 'thornback', { roam: 5 }); en('m_mixed2', 113, 36, 'field_mixed', 'thornback', { roam: 6 }); en('m_wisp2', 106, 40, 'field_wisps', 'gloomwisp', { roam: 4 }); }
+  // strays: some are about from the start, the rest come out once the Grave Marshal has gone
+  const wild = (id, x, z, encounter, o) => { const d = ENEMIES[id]; en('m_stray_' + id, x, z, encounter, d.actor, { actorOpts: { look: d.look, scale: d.scale }, minutes: 2, ...o }); };
+  wild('cinderkin', 112, 4, 'wild_cinder', { roam: 4 }); wild('rimeling', 104, 17, 'wild_rime', { roam: 3 }); wild('frostwick', 146, 4, 'wild_frostwick', { roam: 4 });
+  const later = () => { wild('gildling', 128, 24, 'wild_gild', { roam: 5, speed: 7 }); wild('stormwick', 112, -34, 'wild_stormwick', { roam: 5 }); wild('dawnwick', 88, 12, 'wild_dawn', { roam: 3 }); wild('emberback', 78, 21, 'wild_ember', { roam: 4 }); wild('mossback', 144, -10, 'wild_moss', { roam: 3 }); wild('thunderquill', 134, 4, 'wild_thunder', { roam: 4 }); };
+  if (flag('marshal_defeated')) later(); else zone.onFlag(k => { if (k === 'marshal_defeated') later(); });
   K.npc(zone, { id: 'wick', pos: P(140.2, 16.6), yaw: -1.9, actor: 'mage', actorOpts: { recolor: { from: 265, width: 70, to: 95, sat: .6, light: .95 } }, name: 'Wick', idle: 'Sit_Floor_Idle' });
   K.savePoint(zone, { id: 'save_meadow', pos: P(96.6, -1), spawn: 'meadow_cross' }); K.savePoint(zone, { id: 'save_ruin', pos: V(D(9.6, 4.6)[0], DOOR.y, D(9.6, 4.6)[1]), spawn: 'undercroft_door' });
   zone.spawns.meadow_cross = { pos: P(96, 2, .1), yaw: PI * .82 };

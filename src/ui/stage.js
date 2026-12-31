@@ -1,5 +1,6 @@
 // OWNER: UI/story team. A pocket 3D studio: photographs heads for portraits and shows live heroes and items inside menus.
 // Draws to an off-screen target, grades it, reads it back into an ordinary 2D canvas. Only used while the world is paused or once per portrait.
+import { ENEMIES } from '../data/encounters.js';
 import * as THREE from 'three';
 import { G } from '../core/ctx.js';
 import { createActor } from '../actors/character.js';
@@ -45,6 +46,12 @@ export function portrait(id, size = 256) {
 }
 /** <canvas> element showing a portrait, sized by css */
 export function portraitEl(id, cls = '') { const src = portrait(id), c = document.createElement('canvas'); c.width = c.height = src?.width ?? 2; c.className = 'pt ' + cls; if (src) c.getContext('2d').drawImage(src, 0, 0); return c; }
+
+/** Portrait of a stray, whole body, made once */
+export function strayEl(id) {
+  const key = 'stray:' + id; if (!cache.has(key)) { let c = null; try { const d = ENEMIES[id], a = createActor(d.actor, { look: d.look }), s = studio(); s.add(a.root); a.mood = 0; a.update(.4); a.root.rotation.y = .35; a.root.updateMatrixWorld(true); const cam = new THREE.PerspectiveCamera(24, 1, .1, 50), H = a.height; cam.position.set(0, H * .75, H * 3.6); cam.lookAt(0, H * .56, 0); c = document.createElement('canvas'); c.width = c.height = 220; snap(s, cam, c); a.dispose(); } catch (e) { console.warn('portrait', id, e.message); } cache.set(key, c); }
+  const src = cache.get(key), c = document.createElement('canvas'); c.width = c.height = src?.width ?? 2; if (src) c.getContext('2d').drawImage(src, 0, 0); return c;
+}
 
 /** Live turntable. make() returns {object, update?(dt), height, y} */
 export class Turntable {
