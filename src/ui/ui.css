@@ -2444,6 +2444,12 @@ body {
 .arr {
   color: var(--brass) !important;
 }
+.arr {
+  min-width: 44px;
+  min-height: 36px;
+  display: grid !important;
+  place-items: center;
+}
 .arr svg {
   width: 1.5rem;
   height: 1.5rem;
@@ -3798,3 +3804,45 @@ html[data-text='large'] {
 #ui .leaving * {
   pointer-events: none !important;
 } /* a closing card must not swallow the next touch */
+/* more below (scrollhint.js) */
+#ui .more {
+  position: fixed;
+  z-index: 70;
+  width: 44px;
+  height: 36px;
+  margin: -34px 0 0 -22px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  background: none;
+  pointer-events: auto;
+}
+.more i {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #0d1b2ef0;
+  border: 1.5px solid var(--brass);
+  display: grid;
+  place-items: center;
+  animation: more 1.4s ease-in-out infinite alternate;
+}
+.more i::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  margin-top: -4px;
+  border: solid var(--brass-hi);
+  border-width: 0 2.5px 2.5px 0;
+  transform: rotate(45deg);
+}
+@keyframes more {
+  to {
+    transform: translateY(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .more i {
+    animation: none;
+  }
+}
