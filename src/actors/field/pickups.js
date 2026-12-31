@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { G, clamp, damp, lerp, ease, tween, wait, smooth } from '../../core/ctx.js';
 import { addGlints, addItem, save } from '../../data/state.js';
+import { featherCount } from '../../data/quests.js';
 import { Parts, C, stamp, chamferBox, lathe, ball, torus, cyl, gem, plate, bellProfile, shaft, halo, fieldTime, materials } from './parts.js';
 import { V, sys, snd, fx, shake, opened, markOpen, solidBox, solidCyl, give, setDropper, dropGlints, seedOf } from './common.js';
 const UP = V(0, 1, 0), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _s = V(), _p = V(), _e = new THREE.Euler();
@@ -52,11 +53,10 @@ export function feather(zone, { id, pos }) {
   const e = { id, kind: 'feather', pos: pos.clone(), radius: .6, root, taken: false, update(dt) {
     const t = fieldTime.value; root.rotation.y += dt * 1.5; m.position.y = -.6 + Math.sin(t * 1.9 + pos.x) * .14; m.rotation.z = Math.sin(t * 1.3) * .16; const d = G.player.position.distanceTo(e.pos); if (d < 14 && (ring -= dt) <= 0) { ring = 2.4; snd('feather_hum', e.pos, { volume: clamp(1 - d / 14) * .6 }); fx('sparkle', e.pos, { color: 0x8ff2ff, count: 4 }); }
     if (!e.taken && G.mode === 'field' && Math.hypot(G.player.position.x - pos.x, G.player.position.z - pos.z) < 1.15 && Math.abs(G.player.position.y + 1 - pos.y) < 1.7) take(); } };
-  async function take() { e.taken = true; markOpen(id); G.state.stats.secrets++; const n = Object.keys(G.state.opened).filter(k => featherIds.has(k)).length || G.state.stats.secrets; snd('feather', e.pos); fx('feather', e.pos, { color: 0x9ff6ff }); G.bus.emit('feather', { id, n: G.state.stats.secrets }); G.ui.toast('Echo Feather', { sub: `${G.state.stats.secrets} of 12`, icon: 'feather', kind: 'secret' }); save(true); s.halos.remove(h); G.player.celebrate?.(.5);
+  async function take() { e.taken = true; markOpen(id); G.state.stats.secrets++; const n = featherCount(); snd('feather', e.pos); fx('feather', e.pos, { color: 0x9ff6ff }); G.bus.emit('feather', { id, n }); G.ui.toast('Echo Feather', { sub: `${n} of 12`, icon: 'feather', kind: 'secret' }); save(true); s.halos.remove(h); G.player.celebrate?.(.5);
     const y0 = root.position.y; await tween(.7, k => { root.position.y = y0 + k * 1.9; root.rotation.y += .5; root.scale.setScalar(1 + Math.sin(k * Math.PI) * .35 - smooth(.7, 1, k) * .95); beam.amount = .35 + k * .9 * (1 - k); }, ease.out); zone.entities.remove(e); }
-  featherIds.add(id); return zone.entities.add(e);
+  return zone.entities.add(e);
 }
-const featherIds = new Set();
 
 // ---------------------------------------------------------------- bell shard: the big story pickup
 export function shard(zone, { id, pos, onGet }) {

@@ -1,4 +1,4 @@
-// The one shared context. Everything hangs off G; see CONTRACT.md for who owns what.
+// The one shared context. Everything hangs off G; each file's first line says who owns it.
 export const G = {
   renderer: null, canvas: null,
   scene: null, camera: null,          // the view being rendered right now

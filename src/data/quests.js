@@ -34,4 +34,6 @@ export const FAVOURS = [
   { id: 'tab', title: 'An Old Tab', from: 'Ambrose', step: () => f('tab_done') ? { done: 1, text: 'Paid in full. Ambrose is lighter for it, if that is possible.' } : f('tab_paid') ? { text: 'Tell Ambrose, in the Undercroft, that he is square.' } : f('tab_asked') ? { text: 'Pay Ambrose\u2019s nine-glint tab at Isolde\u2019s inn.' } : null },
   { id: 'feathers', title: 'Echo Feathers', from: 'Wick', step: () => { if (!f('feathers_asked') && !featherCount()) return null; const n = featherCount(); return n >= 12 && f('feathers_12') ? { done: 1, text: 'All twelve. Wick has stopped speaking entirely.' } : { text: `${n} of 12 found. Wick trades for them at 3, 6 and 12.` }; } },
 ];
-export function featherCount() { const s = G.state; const n = Object.entries(s.opened).filter(([k, v]) => v && /^feather|_feather/.test(k)).length; return Math.min(12, Math.max(n, s.items.feather ?? 0, s.items.echo_feather ?? 0, s.stats.feathers ?? 0)); }
+/** Feathers above ground are named ow_feather_*, those below uc_f_* */
+export const isFeather = id => /^(ow_feather|uc_f|feather)_/.test(id);
+export function featherCount() { const s = G.state; const n = Object.entries(s.opened).filter(([k, v]) => v && isFeather(k)).length; return Math.min(12, Math.max(n, s.items.feather ?? 0, s.items.echo_feather ?? 0, s.stats.feathers ?? 0)); }

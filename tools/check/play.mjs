@@ -162,6 +162,50 @@ check('a save keeps its Graphics choice, and Auto suits the machine', async page
   assert(kept === 'light at 0.76', `after a zone change Auto was ${kept}`);
 });
 
+check('a damaged save is replaced by the one before it, and New game keeps the old game', async page => {
+  await page.addInitScript(() => { if (sessionStorage.seeded) return; sessionStorage.seeded = 1; const s = g => JSON.stringify({ v: 1, party: [], glints: g, quest: 'undercroft', zone: 'overworld', spawn: 'village_start' }); localStorage.setItem('bellfall.save.v1', '{"v":1,'); localStorage.setItem('bellfall.save.v1.back', s(55)); });
+  await open(page);
+  await simUntil(page, `document.querySelector('.titem')`, { what: 'the title menu' });
+  const items = () => page.evaluate(() => [...document.querySelectorAll('.titem')].map(e => e.innerText));
+  assert((await items())[0].startsWith('Continue'), 'the backup was not offered');
+  await page.evaluate(async () => { const s = await import('/src/data/state.js'); G.state = s.load(); s.keepEarlier(); G.state = s.newState(); s.save(true); });
+  await open(page);
+  await simUntil(page, `document.querySelector('.titem')`, { what: 'the title menu' });
+  assert((await items()).some(t => t.startsWith('Earlier game')), 'the earlier game was not offered');
+});
+
+check('explore for all twelve echo feathers', async page => {
+  for (const zone of ['overworld', 'undercroft']) {
+    if (zone === 'overworld') await intoZone(page, zone); else { await page.evaluate(z => { G.flow.goto(z).catch(e => console.error(e)); }, zone); await simUntil(page, `G.zone.id === 'undercroft' && G.mode === 'field' && !G.flow.busy`, { what: 'the Undercroft' }); }
+    await page.evaluate(async () => {
+      const bad = [];
+      for (const { id, pos } of G.zone.entities.list.filter(e => e.kind === 'feather').map(e => ({ id: e.id, pos: e.pos.clone() }))) {
+        await D.settle(); G.player.teleport(new THREE.Vector3(pos.x, pos.y - 1, pos.z), 0); await G.sim(.2); await D.settle(); if (!D.opened(id)) bad.push(id);
+      }
+      if (bad.length) throw new Error(`could not pick up ${bad}`);
+    });
+  }
+  const got = await page.evaluate(async () => {
+    const { featherCount } = await import('/src/data/quests.js'), { talkTo } = await import('/src/data/story.js'), n = featherCount(), had = G.state.equipment.length;
+    G.flow.goto('overworld').catch(e => console.error(e)); await G.sim(.5); await D.settle('the island');
+    for (let i = 0; i < 4 && !G.state.flags.feathers_12; i++) { talkTo('wick').catch(e => console.error(e)); await G.sim(.2); await D.settle('Wick to finish'); }
+    return { n, paid: G.state.flags.feathers_12, gear: G.state.equipment.length - had };
+  });
+  assert(got.n === 12, `${got.n} of 12 feathers can be found`);
+  assert(got.paid && got.gear === 1, 'Wick does not hand over the reward for twelve feathers');
+});
+
+check('explore springs and the Chimes page', async page => {
+  await intoZone(page, 'overworld');
+  const r = await page.evaluate(async () => {
+    const s = G.zone.entities.list.find(e => e.kind === 'spring' && Math.abs(G.zone.physics.raycast(new THREE.Vector3(e.pos.x + 3, e.pos.y + 3, e.pos.z), new THREE.Vector3(0, -1, 0), 6)?.point.y - e.pos.y) < .5);
+    await D.put(s.pos.x + 3, s.pos.y + .1, s.pos.z); D.aim(-1, 0); let top = 0; G.input.press('up', 'check'); for (let i = 0; i < 20; i++) { await G.sim(.1); top = Math.max(top, G.player.position.y - s.pos.y); } G.input.release('up', 'check'); await D.settle();
+    G.ui.openMenu('chimes'); await G.sim(1); const text = document.querySelector('.mbody').innerText; return { top, text };
+  });
+  assert(r.top > 4, `walking into a spring lifted Bram ${r.top.toFixed(1)} units`);
+  assert(!/null|undefined/.test(r.text), 'the Chimes page prints a missing value');
+});
+
 for (const zone of ['overworld', 'undercroft']) check(`explore the ${zone} from every entry point`, async page => {
   await intoZone(page, zone);
   const spawns = await page.evaluate(() => Object.keys(G.zone.spawns));
