@@ -57,7 +57,7 @@ async function boot() {
     for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => G.audio.unlock(), { once: true });
     await G.assets.loadAll(p => { bar.style.width = p * 100 + '%'; }); G.battle = new Battle(); G.player = new Player();
     G.gfx.setQuality(P.get('q') ?? 'auto');
-    let last = performance.now(); const loop = t => { requestAnimationFrame(loop); if (G.manual) { last = t; return; } const dt = Math.min(.1, (t - last) / 1000); last = t; try { step(dt); if (G.scene) G.gfx.render(dt); } catch (e) { if (!loop.err) console.error(e); loop.err = 1; } }; requestAnimationFrame(loop);
+    let last = performance.now(); const loop = t => { requestAnimationFrame(loop); if (G.manual) { last = t; return; } const held = G.gfx.pacer.held && G.mode !== 'title'; if (held && t - last < 1000 / 30 - 4) return; let dt = Math.min(.1, (t - last) / 1000); last = t; if (held && Math.abs(dt - 1 / 30) < .006) dt = 1 / 30; try { step(dt); if (G.scene) G.gfx.render(dt); } catch (e) { if (!loop.err) console.error(e); loop.err = 1; } }; requestAnimationFrame(loop);
     document.getElementById('boot').remove(); G.ready = true; G.bus.emit('ready');
     // ?dev=1&zone=undercroft&spawn=hall&battle=enc&party=all&flags=a,b jumps straight in
     if (P.has('dev')) {

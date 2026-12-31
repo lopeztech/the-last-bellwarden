@@ -220,3 +220,5 @@ html,body{margin:0;height:100%;background:#0a1626;color:var(--cream);overflow:hi
 .cskip{position:absolute;right:2rem;bottom:1.6rem;color:var(--cream);opacity:.75}
 /* blurring the live view behind the menu is dear on graphics built into the processor, and the shade is nearly solid anyway */
 [data-gfx=light] .mshade,[data-gfx=low] .mshade{backdrop-filter:none}
+
+.meter{position:fixed;left:50%;top:.5rem;transform:translateX(-50%);z-index:60;padding:.3rem .7rem;background:#07101ee0;color:#fff4dc;font:500 14px/1.4 system-ui,sans-serif;pointer-events:none;font-variant-numeric:tabular-nums}

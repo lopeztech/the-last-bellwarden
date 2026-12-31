@@ -59,7 +59,8 @@ class Pool {
       else { if (this.heldDirty) this.#range(this.r2, 0, res); if (this.dirty) { const end = this.head === res ? cap : this.head, from = end - this.dirty; if (from >= res) this.#range(this.r0, from, end); else { this.#range(this.r0, res, end); this.#range(this.r1, cap - (res - from), cap); } } }
     }
     if (t > this.last && !this.dirty) { this.head = res; this.high = Math.max(1, res); }                 // all dead: restart at the front so the drawn range stays short
-    this.geo.instanceCount = this.high;
+    let n = this.high; if (n <= res) { const { a, stride, lifeAt, held } = this; while (n > 1 && !held[n - 1] && !(t - a[(n - 1) * stride + 3] < a[(n - 1) * stride + lifeAt])) n--; }     // idle reserved slots are not worth drawing
+    this.geo.instanceCount = n;
   }
   reset() { for (let i = 0; i < this.high; i++) this.a[i * this.stride + this.lifeAt] = 0; this.full = true; this.last = -1; this.head = this.res; }
 }

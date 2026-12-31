@@ -6,7 +6,7 @@ import { SONGS } from './songs.js';
 const cache = new Map();
 export function song(id) { let c = cache.get(id); if (!c) { c = compile(SONGS[id]); c.id = id; c.need = needs(c); c.live = SONGS[id].live ?? []; c.trim = SONGS[id].trim ?? 0; c.warnings.forEach(w => console.warn('score', id, w)); cache.set(id, c); } return c; }
 export const songKeys = id => [...song(id).need].flatMap(([i, s]) => [...s].map(k => [i, k]));
-const db = x => 10 ** (x / 20), MAX = 72;
+const db = x => 10 ** (x / 20), MAX = (globalThis.navigator?.hardwareConcurrency ?? 8) <= 4 ? 40 : 72;
 
 export class Track {
   /** out: dry bus, wet: reverb bus */
