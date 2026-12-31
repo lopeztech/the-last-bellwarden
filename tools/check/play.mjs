@@ -195,6 +195,28 @@ check('explore for all twelve echo feathers', async page => {
   assert(got.paid && got.gear === 1, 'Wick does not hand over the reward for twelve feathers');
 });
 
+check('explore the Tolling Road from the meadow to the finish', async page => {
+  await intoZone(page, 'overworld');
+  await page.evaluate(() => D.use('road_gate', () => G.zone.id === 'road', 'the gate to lead to the road'));
+  const r = await page.evaluate(() => D.runRoad());
+  assert(r.state === 'done', `the runner stopped ${r.d.toFixed(0)} units along the road, after ${r.falls} falls`);
+  assert(r.falls <= 1, `a steady runner fell ${r.falls} times`);
+  await simUntil(page, `document.querySelector('.runcard')`, { press: 'confirm', what: 'the result card' });
+  const kept = await page.evaluate(() => ({ ...G.state.runs.road, haste: G.state.chimes.some(c => c.id === 'haste') }));
+  assert(kept.runs === 1 && Math.abs(kept.time - r.time) < .2 && kept.haste, `the run was recorded as ${JSON.stringify(kept)}`);
+  await page.evaluate(async () => { document.querySelector('.runcard .btn:not(.main)').click(); await D.until(() => G.zone.id === 'overworld' && D.calm(), 'the way back to the meadow'); });
+});
+
+check('explore what happens when the runaway bell catches Bram', async page => {
+  await intoZone(page, 'road');
+  const r = await page.evaluate(async () => {
+    await D.runRoad({ until: () => G.zone.run.awake }); await D.until(() => G.zone.run.falls === 1 && D.calm(), 'the bell to catch Bram', 20);
+    const back = G.zone.place.d, first = G.zone.bell.d; await G.sim(2.5); return { back, first, moved: G.zone.bell.d - first, chasing: G.zone.facing };
+  });
+  assert(Math.abs(r.back - 156) < 3, `Bram came back ${r.back.toFixed(0)} units along the road`);
+  assert(r.first < r.back - 8 && r.moved > 3 && r.chasing, 'the bell does not start again behind him');
+});
+
 check('explore springs and the Chimes page', async page => {
   await intoZone(page, 'overworld');
   const r = await page.evaluate(async () => {
@@ -206,7 +228,7 @@ check('explore springs and the Chimes page', async page => {
   assert(!/null|undefined/.test(r.text), 'the Chimes page prints a missing value');
 });
 
-for (const zone of ['overworld', 'undercroft']) check(`explore the ${zone} from every entry point`, async page => {
+for (const zone of ['overworld', 'undercroft', 'road']) check(`explore the ${zone} from every entry point`, async page => {
   await intoZone(page, zone);
   const spawns = await page.evaluate(() => Object.keys(G.zone.spawns));
   assert(spawns.length > 1, `${zone} has ${spawns.length} entry points`);

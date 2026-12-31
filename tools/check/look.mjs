@@ -13,9 +13,10 @@ export const VIEWS = {
   village: ['overworld', ['village_start', 'village_gate', 'bell_tower', 'meadow_cross']],
   skystair: ['overworld', ['skystair_base', 'skystair_mid', 'skystair_top', 'undercroft_door']],
   undercroft: ['undercroft', ['entrance', 'hall', 'boss_door']],
+  road: ['road', ['start', 'chase']],
 };
 /** The same places on the tier meant for graphics built into the processor, which has to stay much cheaper */
-export const LIGHT_VIEWS = ['overworld-village_start', 'overworld-meadow_cross', 'overworld-skystair_base', 'undercroft-hall'];
+export const LIGHT_VIEWS = ['overworld-village_start', 'overworld-meadow_cross', 'overworld-skystair_base', 'undercroft-hall', 'road-start'];
 export const LIGHT_BUDGET = { calls: 400, triangles: 1.1e6 };
 export const ARENAS = { meadow: 'field_mixed', sky: 'marshal', undercroft: 'crypt_mixed', boss: 'warden' };
 

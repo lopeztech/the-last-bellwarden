@@ -11,13 +11,14 @@ import { Player } from './actors/player.js';
 import { Battle } from './battle/index.js';
 import { Overworld } from './world/overworld.js';
 import { Undercroft } from './world/dungeon.js';
+import { TollingRoad } from './world/road.js';
 import { newState, load, save, hasSave, setFlag, addGlints, addItem } from './data/state.js';
 import { joinParty, healAll } from './data/party.js';
 import { beat } from './data/story.js';
 import { guard, note, notice, watch } from './core/trouble.js';
 
 window.G = G; window.THREE = THREE;
-const ZONES = { overworld: Overworld, undercroft: Undercroft }, P = G.params;
+const ZONES = { overworld: Overworld, undercroft: Undercroft, road: TollingRoad }, P = G.params;
 
 G.flow = {
   busy: false,
