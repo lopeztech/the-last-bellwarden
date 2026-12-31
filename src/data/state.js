@@ -11,7 +11,7 @@ const VERSION = 1;
 export const newState = () => ({
   v: VERSION, party: [], bench: [], items: { potion: 3, ether: 1 }, equipment: [], chimes: [], glints: 0, flags: {},
   abilities: { doubleJump: true, pound: true, glide: false }, quest: 'wake', zone: 'overworld', spawn: 'village_start', playtime: 0,
-  opened: {}, stats: { battles: 0, coins: 0, secrets: 0 },
+  opened: {}, runs: {}, stats: { battles: 0, coins: 0, secrets: 0 },
   settings: { music: .7, sfx: .8, sens: 1, invertY: false, quality: 'high', battleSpeed: 1 },
 });
 

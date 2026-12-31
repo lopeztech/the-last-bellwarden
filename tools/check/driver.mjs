@@ -78,4 +78,25 @@ window.D = {
     }
     return null;
   },
+
+  /** Runs the Tolling Road the way a player would: steers with the stick, jumps the gaps, keeps out of the spiked lanes. Returns how it went. */
+  async runRoad({ limit = 150, until = () => false } = {}) {
+    const C = await import('/src/world/road/course.js'), z = G.zone, P = G.player, f = new THREE.Vector3(); let hold = 0, second = false;
+    for (let t = 0; t < limit && z.run.state !== 'done' && !until(); t += 1 / 30) {
+      const { d, off } = z.place, gap = C.GAPS.find(g => d < g.b + .2 && d > g.a - 6), spike = C.SPIKES.find(s => s.d + 2.2 > d && s.d - 7 < d), crumb = C.CRUMBLES;
+      let want = 0; if (spike?.off) want = -Math.sign(spike.off) * 2.3;
+      let go = 1; if (spike?.period && d < spike.d - 2.3 && d > spike.d - 3.4) { const e = z.entities.list.filter(e => e.kind === 'spikes')[C.SPIKES.indexOf(spike)]; const y = e.up; if (y || !e.wasUp) go = 0; e.wasUp = y; if (e.root && !y && t - (e.since ??= t) > 0 && go === 0) e.wasUp = false; if (!y && e.last) go = 1; e.last = y || e.last && go; }
+      const jump = () => { hold = .34; G.input.press('jump', 'check'); };
+      const crate = z.crates.find(c => !c.broken && Math.hypot(c.pos.x - P.position.x, c.pos.z - P.position.z) < 2.3 && c.roadD > d);
+      if (crate && P.state !== 'attack' && P.body.grounded) D.tap('attack');
+      if (G.mode === 'field' && !P.recovering && hold <= 0) {
+        if (P.body.grounded) { second = false; if (gap && d > gap.a - 1 && d < gap.a) jump(); else if (crumb.some(c => Math.abs(d - c) < 1.4 && d > c + .5)) jump(); }
+        else if (gap && ['mover', 'leap'].includes(gap.over) && !second && P.body.velocity.y < 0) { second = true; jump(); }
+      }
+      const h = C.heading(d + 1), k = Math.max(-.6, Math.min(.6, (want - off) * .5)), x = Math.sin(h) * go - Math.cos(h) * k, zz = Math.cos(h) * go + Math.sin(h) * k; P.rig.forward(f);
+      G.input.touch.move = { x: -x * f.z + zz * f.x, y: x * f.x + zz * f.z };
+      await G.sim(1 / 30); if (hold > 0 && (hold -= 1 / 30) <= 0) G.input.release('jump', 'check');
+    }
+    G.input.touch.move = null; G.input.release('jump', 'check'); return { state: z.run.state, time: z.run.time, falls: z.run.falls, crates: z.run.crates, d: z.place.d };
+  },
 };

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { G, rng } from '../../core/ctx.js';
 import { flag, setFlag } from '../../data/state.js';
+import { buildRoadGate } from './roadgate.js';
 import * as K from '../kinds.js';
 import { beat } from '../../data/story.js';
 import { CREATURES } from '../../actors/creatures.js';
@@ -109,6 +110,7 @@ function meadowEntities(zone, isl, { y, P }) {
   // chests: one in sight, the rest earned
   K.chest(zone, { id: 'ow_mesa', pos: V(77, y(77, 34), 33.6), yaw: 1.2, contents: [{ item: 'hi_potion', n: 2 }, { glints: 30 }] }); K.chest(zone, { id: 'ow_falls', pos: zone.alcove, yaw: Math.atan2(.894, -.447), contents: [{ chime: 'volt' }] }); K.chest(zone, { id: 'ow_grove', pos: P(148.6, -8, 0), yaw: -1.9, contents: [{ item: 'ether', n: 2 }] }); K.chest(zone, { id: 'ow_shoulder', pos: V(98.6, y(98.6, -27.6), -27.6), yaw: .6, contents: [{ item: 'tonic', n: 1 }, { glints: 25 }] }); K.chest(zone, { id: 'ow_ruin_top', pos: V(D(-6.4, -4)[0], y(...D(-6.4, -4)), D(-6.4, -4)[1]), yaw: zone.doorYaw, contents: [{ item: 'bomb', n: 3 }, { glints: 40 }] });
   K.feather(zone, { id: 'ow_feather_mesa', pos: P(84.6, 40.4, 1.2) }); K.feather(zone, { id: 'ow_feather_grove', pos: P(137.2, -30.4, 1.2) });
+  buildRoadGate(zone, P);
   // breadcrumbs
   const tr = (pts, n, dy = .9) => K.glintTrail(zone, { points: pts.map(([x, z]) => P(x, z, dy)), n }); tr([[66, 5], [76, 3], [86, 2.7]], 6); tr([[104.6, -4], [109.4, -14], [113, -23]], 7); tr([[91.6, 12], [93, 18], [91.4, 21.6]], 4); tr([[70.8, 14], [68.4, 22], [71.4, 31], [74.8, 37]], 8); tr([[106, 8], [114, 14.6], [119.6, 21.4]], 6); tr([[128, -4], [134, -8], [141, -9], [146, -8.4]], 7); tr([[107, 31], [112, 38], [113, 44]], 5);
   for (const [x, z, k] of [[139.4, 18.8, 'pot'], [140.4, 19.4, 'pot'], [68.6, 8.8, 'crate'], [87.6, -7.2, 'pot'], [105.6, -11.4, 'pot'], [117.6, -14.4, 'pot'], [122.4, -33.6, 'pot'], [113.4, -36.8, 'pot'], [147.6, 18, 'barrel']]) K.breakable(zone, { pos: P(x, z), kind: k }); for (const [a, b] of [[3, 5.4], [3.6, 6.2], [2.8, -6]]) K.breakable(zone, { pos: V(D(a, b)[0], DOOR.y, D(a, b)[1]), kind: 'pot' });
