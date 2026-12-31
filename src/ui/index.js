@@ -1,6 +1,7 @@
 // OWNER: UI/story team. All 2D interface. Everything is DOM over the canvas; layers that take input stack in this.layers.
 import { G } from '../core/ctx.js';
 import { h, refreshGlyphs, Nav } from './dom.js';
+import { ScrollHint } from './scrollhint.js';
 import { Coach } from './coach.js';
 import { Dialogue } from './dialogue.js';
 import { Hud } from './hud.js';
@@ -11,6 +12,7 @@ export class UI {
   constructor(root) {
     this.root = root;
     this.layers = [];
+    this.more = new ScrollHint(this.root);
     this.held = null;
     this.bars = h('div.letterbox', h('i'), h('i'));
     root.append(this.bars);
@@ -224,5 +226,6 @@ export class UI {
       L.nav.update(dt);
     } else this.dlg.update(dt);
     for (const l of this.layers) if (l !== L) l.tick?.(dt);
+    this.more.update(dt, L?.el);
   }
 }

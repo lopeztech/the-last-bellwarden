@@ -913,6 +913,19 @@ check(
       await F.tap('.mtab', t);
       await fits(`the ${t} page`);
     }
+    page.doing = 'a page with more below';
+    await F.tap('.mtab', 'Settings');
+    await simUntil(page, `document.querySelector('.more')`, { limit: 3, what: 'the arrow that says there is more' });
+    for (let i = 0; i < 8 && (await page.evaluate(() => document.querySelector('.more'))); i++) {
+      await F.tap('.more');
+      await page.waitForTimeout(500); // the browser scrolls in its own time
+      await sim(page, 0.5);
+    }
+    assert(
+      await page.evaluate(() => !document.querySelector('.more') && document.querySelector('.setw').scrollTop > 100),
+      'the arrow should lead to the end of the page and then go',
+    );
+    await F.tap('.mtab', 'Party');
     const wide = await page.addStyleTag({ content: '*{font-family:"DejaVu Sans",Verdana,sans-serif!important}' });
     await fits('the menu, in the wide lettering shown when the typefaces cannot load');
     await wide.evaluate(e => e.remove());

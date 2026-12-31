@@ -438,3 +438,14 @@ body[data-device='touch'] #ui .bt:has(.bt-cmd:is(.d2, .d3, .aiming):not(.sus) .b
     font-size: 1.2rem;
   }
 }
+/* the quest log is one long list here, not two short ones */
+@media (max-height: 500px) and (orientation: landscape) {
+  .mbody[data-tab='quests'] .icol {
+    overflow: auto;
+    scrollbar-width: none;
+  }
+  .mbody[data-tab='quests'] .icol .mlist {
+    overflow: visible;
+    flex: none;
+  }
+}
