@@ -1,15 +1,59 @@
-// OWNER: UI/story team. On-screen stick and buttons, shown only once a finger touches the screen.
+// On-screen stick and buttons. The stick appears under the left thumb; a drag on the right turns the view.
+// Buttons that would do nothing right now stay away: Use shows beside something to use, Lock near a foe.
 import { G } from '../core/ctx.js';
 import { h } from './dom.js';
 import { icon } from './icons.js';
+
+const BUTTONS = [['attack', 'sword', 'b1'], ['jump', 'jump', 'b2'], ['dash', 'run', 'b3'], ['pound', 'fist', 'b4'], ['interact', 'bell', 'b5'], ['lock', 'diamond', 'b6']];
+const REACH = 50, FAR = 1.45, LOCK_RANGE = 16;
+
 export class Touch {
   constructor(ui) {
-    this.ui = ui; this.stick = h('div.tstick', h('i')); this.btns = h('div.tbtns', ...[['attack', 'sword', 'b1'], ['jump', 'jump', 'b2'], ['dash', 'run', 'b3'], ['pound', 'fist', 'b4'], ['interact', 'bell', 'b5']].map(([a, ic, c]) => { const b = h('button.tb.' + c, { html: icon(ic), 'aria-label': a }); b.addEventListener('pointerdown', e => { e.preventDefault(); G.input.press(a, 't' + a); b.classList.add('dn'); b.setPointerCapture?.(e.pointerId); }); for (const n of ['pointerup', 'pointercancel']) b.addEventListener(n, () => { G.input.release(a, 't' + a); b.classList.remove('dn'); }); return b; })); this.el = h('div.touch', this.stick, this.btns); ui.root.prepend(this.el);
-    addEventListener('pointerdown', e => { if (e.pointerType === 'touch') { G.input.device = 'touch'; } else if (e.pointerType === 'mouse' && G.input.device === 'touch') G.input.device = 'keyboard'; }, true);
-    const cv = G.canvas ?? document.getElementById('game'); let mv = null, lk = null, ox = 0, oy = 0, lx = 0, ly = 0; cv.style.touchAction = 'none';
-    cv.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch' || G.mode !== 'field') return; if (e.clientX < innerWidth * .45 && mv === null) { mv = e.pointerId; ox = e.clientX; oy = e.clientY; this.stick.style.cssText = `left:${ox}px;top:${oy}px`; this.stick.classList.add('on'); G.input.touch.move = { x: 0, y: 0 }; } else if (lk === null) { lk = e.pointerId; lx = e.clientX; ly = e.clientY; } cv.setPointerCapture?.(e.pointerId); });
-    cv.addEventListener('pointermove', e => { if (e.pointerId === mv) { let x = (e.clientX - ox) / 56, y = (e.clientY - oy) / 56; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } G.input.touch.move = { x, y: -y }; this.stick.firstChild.style.transform = `translate(${x * 44}px,${y * 44}px)`; } else if (e.pointerId === lk) { const t = G.input.touch.look ?? { x: 0, y: 0 }; t.x -= (e.clientX - lx) * .006; t.y -= (e.clientY - ly) * .005; lx = e.clientX; ly = e.clientY; G.input.touch.look = t; } });
-    const up = e => { if (e.pointerId === mv) { mv = null; G.input.touch.move = null; this.stick.classList.remove('on'); this.stick.firstChild.style.transform = ''; } if (e.pointerId === lk) lk = null; }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+    this.ui = ui; this.buttons = {}; this.stick = h('div.tstick', h('i')); this.guide = h('div.tguide', h('i'));
+    this.el = h('div.touch', this.guide, this.stick, ...BUTTONS.map(b => this.#button(...b))); ui.root.prepend(this.el);
+    addEventListener('pointerdown', e => {
+      if (e.pointerType === 'touch') { G.input.device = 'touch'; G.input.lastTouch = performance.now(); }
+      else if (e.pointerType === 'mouse' && !G.input.tapped && G.input.device === 'touch') G.input.device = 'keyboard';
+    }, true);
+    addEventListener('pointerup', e => { if (e.pointerType === 'touch') G.input.lastTouch = performance.now(); }, true);
+    this.#thumbs(G.canvas ?? document.getElementById('game'));
   }
-  update() { const on = G.input.device === 'touch' && G.mode === 'field'; if (on !== this.on) { this.on = on; this.el.classList.toggle('on', on); if (!on) G.input.touch.move = null; } }
+  #button(action, ic, cls) {
+    const b = this.buttons[action] = h('button.tb.' + cls, { html: icon(ic), 'aria-label': action });
+    b.addEventListener('pointerdown', e => { e.preventDefault(); G.input.press(action, 't' + action); b.classList.add('dn'); b.setPointerCapture?.(e.pointerId); });
+    for (const n of ['pointerup', 'pointercancel']) b.addEventListener(n, () => { G.input.release(action, 't' + action); b.classList.remove('dn'); });
+    return b;
+  }
+  #thumbs(cv) {
+    let mover = null, looker = null, ox = 0, oy = 0, lx = 0, ly = 0; cv.style.touchAction = 'none';
+    cv.addEventListener('pointerdown', e => {
+      if (e.pointerType !== 'touch' || G.mode !== 'field') return;
+      if (e.clientX < innerWidth * .45 && mover === null) {
+        mover = e.pointerId; ox = e.clientX; oy = e.clientY; this.stick.style.cssText = `left:${ox}px;top:${oy}px`; this.stick.classList.add('on'); this.el.classList.add('used'); G.input.touch.move = { x: 0, y: 0 };
+      } else if (looker === null) { looker = e.pointerId; lx = e.clientX; ly = e.clientY; }
+      cv.setPointerCapture?.(e.pointerId);
+    });
+    cv.addEventListener('pointermove', e => {
+      if (e.pointerId === mover) {
+        const x = (e.clientX - ox) / REACH, y = (e.clientY - oy) / REACH, l = Math.hypot(x, y), k = l > 1 ? 1 / l : 1;
+        G.input.touch.move = { x: x * k, y: -y * k }; this.#sprint(l > FAR); this.stick.firstChild.style.transform = `translate(${x * k * 44}px,${y * k * 44}px)`;
+      } else if (e.pointerId === looker) {
+        const t = G.input.touch.look ?? { x: 0, y: 0 }; t.x -= (e.clientX - lx) * .0065; t.y -= (e.clientY - ly) * .005; lx = e.clientX; ly = e.clientY; G.input.touch.look = t;
+      }
+    });
+    const up = e => {
+      if (e.pointerId === mover) { mover = null; G.input.touch.move = null; this.#sprint(false); this.stick.classList.remove('on'); this.stick.firstChild.style.transform = ''; }
+      if (e.pointerId === looker) looker = null;
+    };
+    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  }
+  /** Pushing the stick well past its edge dashes, so the right thumb stays free to jump */
+  #sprint(on) { if (on === this.far) return; this.far = on; this.stick.classList.toggle('far', on); if (on) G.input.press('dash', 'stick'); else G.input.release('dash', 'stick'); }
+  update() {
+    const on = G.input.device === 'touch' && G.mode === 'field';
+    if (on !== this.on) { this.on = on; this.el.classList.toggle('on', on); if (!on) { G.input.touch.move = null; this.#sprint(false); } }
+    if (!on || G.time.frame % 6) return;
+    const P = G.player, near = P.lock || G.zone?.entities.list.some(e => e.lockable && !e.removed && e.pos.distanceTo(P.position) < LOCK_RANGE);
+    this.buttons.interact.classList.toggle('can', !!P.prompted); this.buttons.lock.classList.toggle('can', !!near); this.buttons.lock.classList.toggle('held', !!P.lock);
+  }
 }

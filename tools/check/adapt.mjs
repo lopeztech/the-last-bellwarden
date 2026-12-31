@@ -11,6 +11,8 @@ guess('ANGLE (Apple, ANGLE Metal Renderer: Apple M1, Unspecified Version)', 8, '
 guess('ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Direct3D11 vs_5_0 ps_5_0, D3D11)', 12, 'high');
 guess('ANGLE (Intel, Intel(R) Arc(TM) A770 Graphics Direct3D11)', 16, 'high');
 
+is('an iPhone starts on a tier that fits its memory', guessTier('Apple GPU', 6, true), 'light');
+
 /** gpu: milliseconds at full resolution on each tier, low to high. fixed: the part that resolution does not change. The screen shows whole 60ths of a second. */
 function play(start, auto, { gpu, fixed = 2, floor = 0 }, seconds = 90, held = false) {
   const p = new Pacer(start, auto, held); let changes = 0, owed = 0, uneven = 0, before = 0;

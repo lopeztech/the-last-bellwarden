@@ -9,6 +9,7 @@ import { SKY, createSky } from './sky.js';
 import { Post } from './post.js';
 import { WATER } from './water.js';
 import { tickFoliage, releaseFoliage } from './foliage.js';
+import { isPhone } from '../core/device.js';
 import { Pacer, guessTier, holdFirst } from './adapt.js';
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 export { createSky, createMurk, createDistantIslands, createClouds } from './sky.js';
@@ -36,11 +37,11 @@ export class Gfx {
   get card() { if (this._card === undefined) { const gl = this.renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); this._card = String((x && gl.getParameter(x.UNMASKED_RENDERER_WEBGL)) || gl.getParameter(gl.RENDERER) || ''); } return this._card; }
   get renderScale() { return this.pacer.scale; }
   /** what the player picked: 'auto' or a tier. Auto starts from a guess and moves between tiers; a picked tier stays, and only its resolution may ease down. */
-  setQuality(q) { const auto = !TIERS[q]; this.picked = auto ? 'auto' : q; this.pacer.set(auto ? guessTier(this.card, navigator.hardwareConcurrency) : q, auto, holdFirst(this.card, navigator.hardwareConcurrency)); this.#useTier(); }
+  setQuality(q) { const auto = !TIERS[q]; this.picked = auto ? 'auto' : q; this.pacer.set(auto ? guessTier(this.card, navigator.hardwareConcurrency, isPhone()) : q, auto, !isPhone() && holdFirst(this.card, navigator.hardwareConcurrency)); this.#useTier(); }
   #useTier() { const q = G.quality = this.pacer.tier; this.q = TIERS[q]; U.uLite.value = this.q.lite ? 1 : 0; document.body.dataset.gfx = q; if (!this._baked && G.assets?.props.size) { this._baked = true; for (const p of G.assets.props.values()) bakeBase(p); } for (const e of this.env.values()) this.#shadowSize(e); this.resize(); G.bus.emit('quality', q); }
   #shadowSize(e) { e.sun.shadow.mapSize.set(this.q.shadow, this.q.shadow); }
   resize() {
-    const w = Math.max(2, innerWidth), h = Math.max(2, innerHeight), r = this.renderer, q = this.q; let pr = Math.min(devicePixelRatio || 1, q.dpr); pr = Math.min(pr, Math.sqrt(q.mp * 1e6 / (w * h))) * this.renderScale; r.setPixelRatio(pr); r.setSize(w, h, false); r.getDrawingBufferSize(_s2); this.post.configure(q, _s2.x, _s2.y); this.w = _s2.x; this.h = _s2.y; if (G.camera?.isPerspectiveCamera) { G.camera.aspect = w / h; G.camera.updateProjectionMatrix(); }
+    const w = Math.max(2, innerWidth), h = Math.max(2, innerHeight), r = this.renderer, q = this.q; let pr = Math.min(devicePixelRatio || 1, isPhone() ? 2 : q.dpr); /* a phone's points are tiny, so one pixel each looks soft */ pr = Math.min(pr, Math.sqrt(q.mp * 1e6 / (w * h))) * this.renderScale; r.setPixelRatio(pr); r.setSize(w, h, false); r.getDrawingBufferSize(_s2); this.post.configure(q, _s2.x, _s2.y); this.w = _s2.x; this.h = _s2.y; if (G.camera?.isPerspectiveCamera) { G.camera.aspect = w / h; G.camera.updateProjectionMatrix(); }
   }
   /** Make scene+camera the live view and install a lighting preset (sky, sun, fog, grade) in that scene. */
   setView(scene, camera, preset = 'meadow') {

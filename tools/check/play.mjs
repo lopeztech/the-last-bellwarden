@@ -8,6 +8,7 @@ import { chromium } from 'playwright';
 import { serve } from './serve.mjs';
 import { VIEWS, LIGHT_VIEWS, LIGHT_BUDGET, ARENAS, photograph, judge } from './look.mjs';
 import { STORY } from './story.mjs';
+import { PHONE, fingers, awkward } from './phone.mjs';
 import { ENCOUNTERS } from '../../src/data/encounters.js';
 
 const only = process.argv[2] ?? '', OUT = 'check-results';
@@ -17,10 +18,10 @@ mkdirSync(OUT, { recursive: true });
 const server = await serve();
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'], executablePath: process.env.CHROMIUM_PATH || undefined });
 const checks = [], results = [];
-const check = (name, run) => { if (name.includes(only)) checks.push({ name, run }); };
+const check = (name, run, device = { viewport: { width: 960, height: 540 } }) => { if (name.includes(only)) checks.push({ name, run, device }); };
 
-async function perform({ name, run }) {
-  const context = await browser.newContext({ viewport: { width: 960, height: 540 } });
+async function perform({ name, run, device }) {
+  const context = await browser.newContext(device);
   const page = await context.newPage(), started = Date.now(), errors = [], note = m => errors.push(page.doing ? `${page.doing}: ${m}` : m);
   // Fonts come from Google and the game has fallbacks, so an outage there must not fail a pull request.
   await page.route(u => !u.href.startsWith(server.url) && /^https?:/.test(u.protocol), r => r.abort());
@@ -303,6 +304,55 @@ for (const zone of ['overworld', 'undercroft']) check(`battle every encounter in
     await simUntil(page, `G.mode === 'field' && !G.flow.busy`, { what: 'the return to the field' });
   }
 });
+
+const startFight = async (page, id) => {
+  await page.evaluate(id => { window.fight = null; G.flow.battle(id, {}).then(r => { window.fight = r; }, e => console.error(e)); }, id);
+  await simUntil(page, `G.battle.active && G.battle.ui.top`, { limit: 90, what: 'a hero to be asked for orders' }); await sim(page, .5);
+};
+check('explore, talk and fight on an iPhone with fingers alone', async page => {
+  const F = await fingers(page), at = () => page.evaluate(() => G.player.position.toArray()), fits = async what => { const bad = await awkward(page); assert(!bad.length, `on ${what}: ${bad.join('; ')}`); };
+  await page.addInitScript(() => { if (!sessionStorage.seen) { sessionStorage.seen = 1; localStorage.setItem('bellfall.save.v1', JSON.stringify({ v: 1, party: [], glints: 5, quest: 'undercroft', zone: 'overworld', spawn: 'village_start', flags: { met_maren: true, marshal_defeated: true } })); } });
+  await open(page); await simUntil(page, `document.querySelector('.titem')`, { what: 'the title menu' }); await sim(page, 1); await fits('the title');
+  await F.tap('.titem', 'Continue'); await simUntil(page, `G.mode === 'field' && !G.flow.busy`, { what: 'Continue to load the save' }); await sim(page, 1); await fits('the island');
+  await page.evaluate(async () => { const P = await import('./src/data/party.js'); for (const id of ['bram', 'odile', 'sable']) P.joinParty(id); });
+
+  page.doing = 'walking'; const from = await at(); await F.press(1, 130, 300); await F.move(1, 130, 262); await sim(page, 1); const walk = await at();
+  page.doing = 'jumping while walking'; const [jx, jy] = await F.find('.tb.b2'); await F.press(2, jx, jy); const top = await page.evaluate(async () => { const y = G.player.position.y; let t = y; for (let i = 0; i < 12; i++) { await G.sim(1 / 15); t = Math.max(t, G.player.position.y); } return t - y; }); await F.lift(2);
+  page.doing = 'running'; await F.move(1, 130, 200); await sim(page, .2); assert(await page.evaluate(() => G.input.held('dash')), 'pushing the stick past its edge should run'); await F.lift(1); await sim(page, .5);
+  assert(Math.hypot(walk[0] - from[0], walk[2] - from[2]) > 1, 'the stick did not move Bram'); assert(top > .8, `the Jump button raised Bram ${top.toFixed(2)} units`);
+  assert(await page.evaluate(() => !G.input.held('dash') && !G.input.touch.move), 'lifting the finger should stop Bram');
+  page.doing = 'turning the view'; const yaw = () => page.evaluate(() => Math.atan2(G.player.camera.matrixWorld.elements[8], G.player.camera.matrixWorld.elements[10])); const y0 = await yaw(); await F.press(1, 500, 150); await F.move(1, 620, 150); await sim(page, .5); await F.lift(1); assert(Math.abs(await yaw() - y0) > .1, 'dragging did not turn the view');
+
+  page.doing = 'talking'; await page.evaluate(async () => { const m = G.zone.entities.list.find(e => /maren/.test(e.id)).pos; await D.put(m.x + 1.3, m.y, m.z); });
+  await F.tap('.tb.b5'); await simUntil(page, `G.mode === 'dialogue'`, { limit: 5, what: 'the Use button to start a talk' });
+  for (let i = 0; i < 40 && await page.evaluate(() => G.mode !== 'field'); i++) await F.tapAt(437, 340);
+  assert(await page.evaluate(() => G.mode === 'field'), 'taps did not finish the talk');
+
+  page.doing = 'the menu'; await F.tap('.hmenu'); await simUntil(page, `document.querySelector('.mtab')`, { limit: 5, what: 'the menu button to work' });
+  for (const t of ['Gear', 'Chimes', 'Items', 'Quests', 'Map', 'Settings', 'Party']) { await F.tap('.mtab', t); await fits(`the ${t} page`); }
+  await F.tap('.mclose'); await simUntil(page, `G.mode === 'field'`, { limit: 5, what: 'the menu to close' });
+
+  page.doing = 'a fight'; await startFight(page, 'field_mixed'); await fits('the battle menu');
+  await F.tap('.bt-i', 'Items'); await F.tap('.bt-back'); assert(await page.evaluate(() => G.battle.ui.stack.length === 1), 'Back should return to the first battle menu');
+  await F.tap('.bt-i', 'Attack'); assert(await page.evaluate(() => !!G.battle.ui.top?.target), 'Attack should ask for a target');
+  const foe = n => page.evaluate(n => { const B = G.battle, u = B.foes[n], p = u.root.position.clone(); p.y += u.height / 2; const q = B.ui.project(p, {}); return [q.x, q.y]; }, n);
+  await F.tapAt(...await foe(0)); if (await page.evaluate(() => !!G.battle.ui.top?.target)) await F.tapAt(...await foe(0));
+  assert(await page.evaluate(() => !G.battle.ui.top?.target), 'touching a foe should attack it');
+  await page.evaluate(() => { for (const f of G.battle.combat.foes) f.hp = 1; for (const h of G.battle.combat.heroes) h.hp = h.hpMax = 9999; }); await simUntil(page, `window.fight`, { press: 'confirm', limit: 200, what: 'the battle to end' }); await simUntil(page, `G.mode === 'field' && !G.flow.busy`, { what: 'the return to the field' });
+
+  page.doing = 'leaving the game'; await page.evaluate(() => { G.state.glints = 777; Object.defineProperty(document, 'hidden', { get: () => true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
+  assert(await page.evaluate(() => JSON.parse(localStorage.getItem('bellfall.save.v1')).glints === 777), 'the game should be kept when the player leaves it');
+  assert(await page.evaluate(() => G.input.device === 'touch'), 'a tap was mistaken for a mouse');
+  await page.setViewportSize({ width: 402, height: 874 }); assert(await page.evaluate(() => getComputedStyle(document.querySelector('.turnme')).display !== 'none'), 'held upright, the game should ask to be turned');
+}, PHONE);
+
+check('look at the phone screens', async page => {
+  await fingers(page); await intoZone(page, 'overworld', 'light');
+  const keep = async name => { page.doing = `keeping ${name}`; await page.evaluate(() => { G.draw(); const c = document.createElement('canvas'); c.id = 'still'; c.width = G.canvas.width; c.height = G.canvas.height; c.getContext('2d').drawImage(G.canvas, 0, 0); c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%'; G.canvas.after(c); }); await page.screenshot({ path: `${OUT}/phone-${name}.png` }); await page.evaluate(() => document.getElementById('still').remove()); };
+  page.doing = 'measuring'; await sim(page, 1); judge('phone', await photograph(page), OUT, LIGHT_BUDGET); await keep('island');
+  page.doing = 'the party page'; await page.evaluate(() => { G.ui.openMenu('party'); }); await sim(page, 1); await keep('party'); await page.evaluate(() => { D.tap('cancel'); }); await sim(page, 1);
+  await startFight(page, 'field_mixed'); await keep('battle');
+}, PHONE);
 
 // Each check has its own browser context, so they can share the machine.
 const queue = [...checks], lanes = Math.min(4, Math.max(1, availableParallelism() - 1));

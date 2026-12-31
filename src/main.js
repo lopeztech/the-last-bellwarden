@@ -15,6 +15,7 @@ import { TollingRoad } from './world/road.js';
 import { newState, load, save, hasSave, setFlag, addGlints, addItem } from './data/state.js';
 import { joinParty, healAll } from './data/party.js';
 import { beat } from './data/story.js';
+import { mindTheBackground, takeResume } from './core/device.js';
 import { guard, note, notice, watch } from './core/trouble.js';
 
 window.G = G; window.THREE = THREE;
@@ -62,7 +63,7 @@ G.draw = () => G.gfx.render(0.0001);
 async function boot() {
   const bar = document.getElementById('bootbar'), msg = document.getElementById('bootmsg');
   try {
-    G.canvas = document.getElementById('game'); G.quality = P.get('q') ?? 'light'; G.gfx = new Gfx(G.canvas); G.input = new Input(G.canvas); watch(G.canvas); G.state = newState(); G.vfx = new Vfx(); G.audio = new Audio(); G.ui = new UI(document.getElementById('ui')); G.assets = new Assets();
+    G.canvas = document.getElementById('game'); G.quality = P.get('q') ?? 'light'; G.gfx = new Gfx(G.canvas); G.input = new Input(G.canvas); watch(G.canvas); mindTheBackground(); G.state = newState(); G.vfx = new Vfx(); G.audio = new Audio(); G.ui = new UI(document.getElementById('ui')); G.assets = new Assets();
     for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => G.audio.unlock(), { once: true });
     await G.assets.loadAll(p => { bar.style.width = p * 100 + '%'; }); G.battle = new Battle(); G.player = new Player();
     G.gfx.setQuality(P.get('q') ?? 'auto');
@@ -74,7 +75,7 @@ async function boot() {
       const party = (P.get('party') ?? 'bram,odile,sable').split(','); party.forEach(joinParty); (P.get('flags') ?? '').split(',').filter(Boolean).forEach(f => setFlag(f)); if (P.has('glide')) G.state.abilities.glide = true; if (P.has('quest')) G.state.quest = P.get('quest');
       if (P.get('zone') !== 'none') await G.flow.goto(P.get('zone') ?? 'overworld', P.get('spawn') ?? undefined); G.bus.emit('dev'); if (P.has('battle')) G.flow.battle(P.get('battle'), { arena: P.get('arena') ?? undefined }); return;
     }
-    G.mode = 'title'; G.audio.music('title'); const pick = await G.ui.title(); const s = pick === 'continue' ? load() : null; const settings = G.state.settings; G.state = s ?? { ...newState(), settings };
+    G.mode = 'title'; G.audio.music('title'); const pick = takeResume() && hasSave() ? 'continue' : await G.ui.title(); const s = pick === 'continue' ? load() : null; const settings = G.state.settings; G.state = s ?? { ...newState(), settings };
     if (!s) { joinParty('bram'); await G.ui.intro(); } await G.flow.goto(G.state.zone, G.state.spawn); if (!s) beat('opening');
   } catch (e) { console.error(e); note(e, 'start'); if (msg) msg.textContent = 'Something stopped the game from starting: ' + e.message; G.failed = e; }
 }
