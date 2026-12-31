@@ -17,8 +17,10 @@ import { joinParty, healAll } from './data/party.js';
 import { beat } from './data/story.js';
 import { mindTheBackground, takeResume } from './core/device.js';
 import { guard, note, notice, watch } from './core/trouble.js';
+import { RELEASE } from './version.js';
 
 window.G = G; window.THREE = THREE;
+if (RELEASE) G.params.delete('dev');
 const ZONES = { overworld: Overworld, undercroft: Undercroft, road: TollingRoad }, P = G.params;
 
 G.flow = {
@@ -38,11 +40,41 @@ G.flow = {
   },
   /** Run a battle over the current field. source is the field enemy entity (removed on win). Returns the battle result. */
   async battle(encounter, { advantage = 'normal', arena, source, noFlee, music } = {}) {
-    if (this.busy) return { result: 'busy' }; this.busy = true; const z = G.zone, prevMode = G.mode; G.mode = 'transition'; G.input.freePointer(); G.ui.prompt(null); G.ui.setHudVisible(false); G.audio.music(music ?? 'battle', { fade: .15 }); await G.gfx.cover('shatter', .7); G.vfx.clear(); G.mode = 'battle';
-    const res = await G.battle.run(encounter, { advantage, arena: arena ?? z?.arena ?? 'meadow', noFlee }); G.state.stats.battles++;
-    if (res.result === 'lose') { this.busy = false; const pick = await G.ui.gameOver(); healAll(); if (pick === 'title') { location.reload(); return res; } await this.goto(G.state.zone, G.state.spawn); return res; }
-    if (res.result === 'win' && source) z.entities.remove(source); else if (source?.onFled) source.onFled();
-    G.vfx.clear(); if (z) { G.gfx.setView(z.scene, G.player.camera, z.preset); G.audio.music(z.music); } G.mode = prevMode === 'cutscene' ? 'cutscene' : 'field'; await G.gfx.uncover('fade', .4); G.ui.setHudVisible(true); this.busy = false; G.player.invuln = 2; return res;
+    if (this.busy) return { result: 'busy' };
+    this.busy = true;
+    const before = G.mode;
+    let res;
+    try {
+      res = await this.fight(encounter, { advantage, arena, noFlee }, music);
+      if (res.result === 'win' || res.result === 'flee') { await this.afterFight(res, source, before); return res; }
+    } catch (e) {
+      console.warn('battle', e); note(e, `battle ${encounter}`); res = { result: 'broken' };
+    } finally { this.busy = false; }
+    // Lost, or something broke: wake at the last safe place. A broken fight gives nothing and costs nothing.
+    if (res.result === 'lose') {
+      const pick = await G.ui.gameOver(); healAll();
+      if (pick === 'title') { location.reload(); return res; }
+    }
+    await this.goto(G.state.zone, G.state.spawn);
+    if (res.result === 'broken') G.ui.toast('That fight broke off', { sub: 'Something went wrong. You lost nothing.', icon: 'bell' });
+    return res;
+  },
+  async fight(encounter, opts, music) {
+    G.mode = 'transition'; G.input.freePointer(); G.ui.prompt(null); G.ui.setHudVisible(false); G.audio.music(music ?? 'battle', { fade: .15 });
+    await G.gfx.cover('shatter', .7);
+    G.vfx.clear(); G.mode = 'battle';
+    const res = await G.battle.run(encounter, { ...opts, arena: opts.arena ?? G.zone?.arena ?? 'meadow' });
+    G.state.stats.battles++;
+    return res;
+  },
+  async afterFight(res, source, before) {
+    const z = G.zone;
+    if (res.result === 'win' && source) z.entities.remove(source); else source?.onFled?.();
+    G.vfx.clear();
+    if (z) { G.gfx.setView(z.scene, G.player.camera, z.preset); G.audio.music(z.music); }
+    G.mode = before === 'cutscene' ? 'cutscene' : 'field';
+    await G.gfx.uncover('fade', .4);
+    G.ui.setHudVisible(true); G.player.invuln = 2;
   },
   /** Wrap scripted scenes: control off, letterbox on */
   async cutscene(f) { const m = G.mode; G.mode = 'cutscene'; G.player.setControl(false); G.ui.letterbox(true); try { return await f(); } finally { G.ui.letterbox(false); G.player.setControl(true); G.mode = m === 'cutscene' ? m : 'field'; } },
@@ -60,6 +92,12 @@ function step(rawDt) {                                 // one frame of simulatio
 G.sim = async (sec, fps = 30) => { G.manual = true; for (let i = 0; i < sec * fps; i++) { step(1 / fps); if (i % 3 === 0) await new Promise(r => setTimeout(r)); else await null; } };
 G.draw = () => G.gfx.render(0.0001);
 
+/** Milliseconds. A 120 Hz screen draws every second refresh: nobody asked it to run twice as hot. */
+const FASTEST = 10;
+/** The world stands still behind a menu, so most of its frames need not be drawn again */
+let menuFrames = 0;
+function behindMenu() { menuFrames = G.mode === 'menu' ? menuFrames + 1 : 0; return menuFrames > 20 && menuFrames % 10 > 0; }
+
 async function boot() {
   const bar = document.getElementById('bootbar'), msg = document.getElementById('bootmsg');
   try {
@@ -67,8 +105,18 @@ async function boot() {
     for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => G.audio.unlock(), { once: true });
     await G.assets.loadAll(p => { bar.style.width = p * 100 + '%'; }); G.battle = new Battle(); G.player = new Player();
     G.gfx.setQuality(P.get('q') ?? 'auto');
-    const frame = guard(dt => { step(dt); if (G.scene) G.gfx.render(dt); });
-    let last = performance.now(); const loop = t => { requestAnimationFrame(loop); if (G.manual) { last = t; return; } const held = G.gfx.pacer.held && G.mode !== 'title'; if (held && t - last < 1000 / 30 - 4) return; let dt = Math.min(.1, (t - last) / 1000); last = t; if (held && Math.abs(dt - 1 / 30) < .006) dt = 1 / 30; frame(dt); }; requestAnimationFrame(loop);
+    const frame = guard(dt => { step(dt); if (G.scene && !behindMenu()) G.gfx.render(dt); });
+    let last = performance.now();
+    const loop = t => {
+      requestAnimationFrame(loop);
+      if (G.manual) { last = t; return; }
+      const held = G.gfx.pacer.held && G.mode !== 'title';
+      if (t - last < (held ? 1000 / 30 - 4 : FASTEST)) return;
+      let dt = Math.min(.1, (t - last) / 1000); last = t;
+      if (held && Math.abs(dt - 1 / 30) < .006) dt = 1 / 30;
+      frame(dt);
+    };
+    requestAnimationFrame(loop);
     document.getElementById('boot').remove(); G.ready = true; G.bus.emit('ready');
     // ?dev=1&zone=undercroft&spawn=hall&battle=enc&party=all&flags=a,b jumps straight in
     if (P.has('dev')) {

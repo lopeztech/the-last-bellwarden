@@ -84,5 +84,5 @@ export const solid = d => d >= -8 && d <= LENGTH && !GAPS.some(g => d > g.a && d
 export const PIECES = (() => { const out = []; let from = 0; for (const g of GAPS) { out.push([from, g.a]); from = g.b; } out.push([from, LENGTH]); return out; })();
 
 /** Best finishing time for each medal, in seconds */
-export const MEDALS = [['gold', 56], ['silver', 68], ['bronze', 85]];
+export const MEDALS = [['gold', 46], ['silver', 58], ['bronze', 80]];
 export const medalFor = seconds => MEDALS.find(([, t]) => seconds <= t)?.[0] ?? 'finished';

@@ -19,7 +19,8 @@ const until = (what, press, limit = 240) => page.evaluate(async ({ what, press, 
   const done = new Function(`return ${what}`); for (let t = 0; t < limit; t += .5) { if (done()) return; if (press) { G.input.press(press, 'check'); G.input.release(press, 'check'); } await G.sim(.5); } throw new Error(`waited ${limit} game seconds for ${what}; the game is in "${G.mode}" mode`);
 }, { what, press, limit });
 try {
-  await page.goto(`${server.url}?q=low`); await page.waitForFunction(() => window.G?.ready || window.G?.failed, null, { timeout: 90_000 }); is(await page.evaluate(() => !G.failed), 'the game did not start'); const before = asked;
+  await page.goto(`${server.url}?q=low&dev=1&zone=undercroft`);     // a developer's link, which the packed game must ignore
+  await page.waitForFunction(() => window.G?.ready || window.G?.failed, null, { timeout: 90_000 }); is(await page.evaluate(() => !G.failed), 'the game did not start'); const before = asked;
   await until(`document.querySelector('.titem')`); await until(`document.querySelector('.intro')`, 'confirm'); await until(`G.zone && !document.querySelector('.intro:not(.leaving)')`, 'cancel'); await until(`G.state.flags.opened_eyes && G.mode === 'field' && !G.flow.busy`, 'confirm');
   is(await page.evaluate(async () => { await document.fonts.load('700 20px "Alegreya Sans"'); await document.fonts.load('700 20px "Grenze Gotisch"'); return [...document.fonts].filter(f => f.status === 'loaded').length >= 2; }), 'the typefaces did not load');
   is(await page.evaluate(() => getComputedStyle(document.querySelector('.turnme')).position === 'static'), 'the phone stylesheet is missing');

@@ -2,7 +2,7 @@
 // yaw is the direction from Bram to the camera: at yaw = facing + PI the camera is behind him.
 import * as THREE from 'three';
 import { G, clamp, damp, dampAngle, lerp, smooth, ease } from '../../core/ctx.js';
-import { reducedMotion } from './common.js';
+import { calmMotion } from '../../core/device.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const _o = V(), _d = V(), _r = V(), _u = V(), _t = V(), _p = V(), _l = V(), _q = V();
 const BASE = 8.4, FOV = 55, PITCH = .35;
@@ -18,7 +18,7 @@ export class CameraRig {
   /** Zones like the Tolling Road steer the view themselves: rail() gives {yaw, pitch, dist, lead, along} */
   #rail(r, dt) { this.#stick(); const cut = this.cut; this.cut = false; this.yaw = cut ? r.yaw : dampAngle(this.yaw, r.yaw, 4.5, dt); this.pitch = cut ? r.pitch : damp(this.pitch, r.pitch, 4, dt); this.leadD = cut ? r.lead : damp(this.leadD ?? 0, r.lead, 3, dt); this.railD = cut ? r.dist : damp(this.railD ?? r.dist, r.dist, 3, dt); }
   update(dt, look) {
-    const P = this.p, b = P.body, p = P.position, z = P.zone?.cam ?? {}; if (!P.zone) return; const rm = reducedMotion.matches, T = P.lock, free = G.mode === 'field' && P.control;
+    const P = this.p, b = P.body, p = P.position, z = P.zone?.cam ?? {}; if (!P.zone) return; const rm = calmMotion(), T = P.lock, free = G.mode === 'field' && P.control;
     // steering
     const rail = z.rail?.(); if (rail) this.#rail(rail, dt); const steer = free && !rail && (Math.abs(look.x) > 1e-5 || Math.abs(look.y) > 1e-5); if (steer) { this.yaw += look.x; this.pitch = clamp(this.pitch - look.y, -.45, 1.32); this.idle = 0; } else this.idle += dt; if (free && G.input.wheel) this.zoom = clamp(this.zoom + G.input.wheel * .08, .7, 1.35);
     const hs = Math.hypot(b.velocity.x, b.velocity.z); this.lockW = damp(this.lockW, T ? 1 : 0, 5, dt);

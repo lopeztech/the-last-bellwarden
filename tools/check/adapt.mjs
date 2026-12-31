@@ -33,5 +33,6 @@ const hot = play('light', true, { gpu: [20, 50, 90, 150] }, 90, true); is('a lap
 const spry = play('light', true, { gpu: [3, 8, 20, 40] }, 90, true); is('one that turns out fast is let go to 60', spry.held, false);
 const bound = play('light', true, { gpu: [1, 2, 3, 4], fixed: 24 }); is('a slow processor is held, not blurred', `${bound.held} ${bound.scale}`, 'true 1');
 { const p = new Pacer('light', true); let n = 0; for (let t = 0; t < 60; t += 1 / 60) { if (p.frame(1 / 60)) n++; if (Math.floor(t) % 10 === 9 && t % 1 < 1 / 60) p.frame(.2); } is('an odd long frame changes nothing', n, 0); }
+{ const p = new Pacer('light', true); p.saver = true; p.set('light', true); let shaken = 0; for (let t = 0; t < 120; t += 1 / 30) if (p.frame(1 / 30)) shaken++; is('Save battery stays at a steady 30 and never tries 60', `${p.held} ${p.tier} ${p.scale} ${shaken}`, 'true light 1 0'); }
 
 if (failed.length) { console.error(failed.join('\n')); process.exit(1); } console.log('The frame pacer behaves on every pretend machine.');

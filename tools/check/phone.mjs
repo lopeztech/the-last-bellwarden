@@ -9,7 +9,8 @@ export async function fingers(page) {
   const send = type => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [...down].map(([id, [x, y]]) => ({ id, x, y })) });
   const F = {
     async press(id, x, y) { down.set(id, [x, y]); await send('touchStart'); },
-    async move(id, x, y) { down.set(id, [x, y]); await send('touchMove'); },
+    /** The browser hands moves over with its next frame, so wait for that */
+    async move(id, x, y) { down.set(id, [x, y]); await send('touchMove'); await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))); },
     async lift(id) { down.delete(id); await send(down.size ? 'touchMove' : 'touchEnd'); },
     /** Where the middle of a control is, if a finger there would really land on it */
     async find(what, text) {

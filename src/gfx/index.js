@@ -9,9 +9,8 @@ import { SKY, createSky } from './sky.js';
 import { Post } from './post.js';
 import { WATER } from './water.js';
 import { tickFoliage, releaseFoliage } from './foliage.js';
-import { isPhone } from '../core/device.js';
+import { calmMotion, isPhone } from '../core/device.js';
 import { Pacer, guessTier, holdFirst } from './adapt.js';
-const calm = matchMedia('(prefers-reduced-motion: reduce)');
 export { createSky, createMurk, createDistantIslands, createClouds } from './sky.js';
 
 /** What each tier really buys. mp = megapixel cap for the 3D view. dofDiv = how much smaller the background blur is drawn. lite = cheaper rock and brush shading.
@@ -38,6 +37,8 @@ export class Gfx {
   get renderScale() { return this.pacer.scale; }
   /** what the player picked: 'auto' or a tier. Auto starts from a guess and moves between tiers; a picked tier stays, and only its resolution may ease down. */
   setQuality(q) { const auto = !TIERS[q]; this.picked = auto ? 'auto' : q; this.pacer.set(auto ? guessTier(this.card, navigator.hardwareConcurrency, isPhone()) : q, auto, !isPhone() && holdFirst(this.card, navigator.hardwareConcurrency)); this.#useTier(); }
+  /** Save battery: a steady 30, and no trying for more */
+  setSaver(on) { if (on === this.pacer.saver) return; this.pacer.saver = on; if (this.picked) this.setQuality(this.picked); }
   #useTier() { const q = G.quality = this.pacer.tier; this.q = TIERS[q]; U.uLite.value = this.q.lite ? 1 : 0; document.body.dataset.gfx = q; if (!this._baked && G.assets?.props.size) { this._baked = true; for (const p of G.assets.props.values()) bakeBase(p); } for (const e of this.env.values()) this.#shadowSize(e); this.resize(); G.bus.emit('quality', q); }
   #shadowSize(e) { e.sun.shadow.mapSize.set(this.q.shadow, this.q.shadow); }
   resize() {
@@ -65,7 +66,7 @@ export class Gfx {
   /** Tell the fog where the Murk sits in the live scene (createMurk meshes are found automatically) */
   setMurkLevel(y) { if (this.live) this.live.murkLevel = y; }
   /** 1 as designed; less when the player asked for less, in the game or in the system */
-  get motion() { return G.state?.settings?.motion === 'calm' || calm.matches ? 0 : 1; }
+  get motion() { return calmMotion() ? 0 : 1; }
   shake(amount = .3, dur = .3) { if (!this.motion) return; const s = this._shake; if (amount >= s.a * (1 - clamp((G.time.now - s.t) / s.d))) { s.a = amount; s.d = Math.max(.05, dur); s.t = G.time.now; s.s = this._n() * 100; } }
   flash(color = 0xffffff, dur = .15, strength = .6) { const f = this._flash; f.c.set(color).convertLinearToSRGB(); f.k = this.motion ? strength : strength * .25; f.d = Math.max(.03, dur); f.t = G.time.now; }
   /** Freeze the action for sec of real time. Uses game timers scaled by the freeze itself, so it also resolves in G.sim */

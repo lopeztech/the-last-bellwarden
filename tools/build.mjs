@@ -8,11 +8,20 @@ import { join, resolve } from 'node:path';
 import { ROOT, entry, html, importMap } from './page.mjs';
 import { VERSION } from '../src/version.js';
 
+// The packed game knows it is a release: the links developers use to jump about are off
+const release = {
+  name: 'release',
+  setup(b) { b.onLoad({ filter: /src[\\/]version\.js$/ }, a => {
+    const text = readFileSync(a.path, 'utf8'), out = text.replace('RELEASE = false', 'RELEASE = true');
+    if (out === text) throw new Error('src/version.js has no RELEASE to set');
+    return { contents: out, loader: 'js' };
+  }); },
+};
 const page = process.argv.includes('--page'), OUT = join(ROOT, 'dist'), APP = join(OUT, 'app', 'js'), at = (...p) => join(ROOT, ...p);
 rmSync(OUT, { recursive: true, force: true }); mkdirSync(APP, { recursive: true });
 
 const common = { bundle: true, minify: true, absWorkingDir: ROOT, logLevel: 'error', target: ['safari17', 'chrome115', 'firefox115'], legalComments: 'none' };
-await build({ ...common, entryPoints: [resolve(ROOT, entry)], outfile: join(APP, 'game.js'), format: 'esm', plugins: [importMap], keepNames: false });
+await build({ ...common, entryPoints: [resolve(ROOT, entry)], outfile: join(APP, 'game.js'), format: 'esm', plugins: [importMap, release], keepNames: false });
 const sheets = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)">\n/g)];
 await build({ ...common, stdin: { contents: sheets.map(m => `@import "${m[1]}";`).join('\n'), loader: 'css', resolveDir: ROOT }, outfile: join(APP, 'game.css'), external: ['*.woff2'] });
 

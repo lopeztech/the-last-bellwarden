@@ -15,10 +15,12 @@ export const fmt = n => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, '\u200
 const KEY = { interact: 'E', confirm: 'E', cancel: 'Esc', menu: 'Tab', jump: 'Space', dash: 'Shift', pound: 'C', lock: 'Q', prev: 'Q', next: 'R', attack: 'mouse', attack2: 'J', move: 'WASD', look: 'mousemove', skip: 'Hold E', turn: ', .' };
 const PAD = { interact: 'Y', confirm: 'A', cancel: 'B', jump: 'A', attack: 'X', pound: 'B', dash: 'RT', prev: 'LB', next: 'RB', menu: 'start', lock: 'RS', move: 'LS', look: 'RS', turn: 'RS', skip: 'A' };
 const MOUSE = '<svg viewBox="0 0 20 26"><rect x="2" y="2" width="16" height="22" rx="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 2v9H2.2C2 6 4.500 2.400 10 2z" fill="currentColor"/></svg>', MOVE = '<svg viewBox="0 0 28 26"><rect x="7" y="4" width="13" height="18" rx="6.500" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 10l-3 3 3 3M23 10l3 3-3 3" fill="none" stroke="currentColor" stroke-width="2"/></svg>', START = '<svg viewBox="0 0 20 20"><path d="M4 6h12M4 10h12M4 14h12" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/></svg>', TAP = '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.600" opacity=".6"/><path d="M10 8.500a2 2 0 0 1 4 0V14l3.600 1.200c1 .4 1.600 1.400 1.400 2.500L18 22h-7l-4-5.500c-.6-1 .7-2.300 1.700-1.500L10 16z" fill="currentColor"/></svg>';
+/** The picture on each on-screen button, so a hint shows the button to press */
+export const ON_SCREEN = { attack: 'sword', jump: 'jump', dash: 'run', pound: 'fist', interact: 'bell', lock: 'diamond', menu: 'settings' };
 export const device = () => G.input?.device ?? 'keyboard';
 /** HTML for the button that does this action on the current device */
 export function glyph(a) {
-  const d = device(); if (d === 'touch') return `<i class="gl tap">${TAP}</i>`; if (d === 'gamepad') { const k = PAD[a] ?? a; return k === 'start' ? `<i class="gl pad st">${START}</i>` : `<i class="gl pad p-${k}">${k}</i>`; }
+  const d = device(); if (d === 'touch') return ON_SCREEN[a] ? `<i class="gl tap tbtn">${icon(ON_SCREEN[a])}</i>` : `<i class="gl tap">${TAP}</i>`; if (d === 'gamepad') { const k = PAD[a] ?? a; return k === 'start' ? `<i class="gl pad st">${START}</i>` : `<i class="gl pad p-${k}">${k}</i>`; }
   const k = KEY[a] ?? a; return k === 'mouse' ? `<i class="gl ms">${MOUSE}</i>` : k === 'mousemove' ? `<i class="gl ms">${MOVE}</i>` : `<i class="gl key${k.length > 1 ? ' wide' : ''}">${k}</i>`;
 }
 /** <span data-gl="confirm"> elements re-render themselves when the device changes */

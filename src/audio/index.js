@@ -16,6 +16,11 @@ export const SFX_ALIAS = {
   groan: ['groan', { volume: 3 }], chimes: ['chimes', { volume: 3 }], thunder: ['thunder', { volume: 2 }],
 };
 const ZONE_TRACKS = new Set(['village', 'field', 'skystair', 'dungeon']), NOOP = { stop() { }, set() { }, playing: false }, curve = (v, unity) => (clamp(v ?? unity) / unity) ** 1.7;
+/** Names of the notes worth holding while a score plays: its own, the last places', and the fight that may start any moment */
+export const notesFor = (id, places = []) => {
+  const scores = new Set([id, ...places, 'battle', 'victory', ...(places.includes('dungeon') ? ['boss'] : [])]);
+  return new Set([...scores].flatMap(s => songKeys(s).map(([i, k]) => `note:${i}:${k}`)));
+};
 const warned = new Set(), warnOnce = (k, ...m) => { if (!warned.has(k)) { warned.add(k); console.warn(...m); } };
 
 export class Audio {
@@ -29,7 +34,14 @@ export class Audio {
   #preload() {
     const b = this.bank, notes = id => songKeys(id).forEach(([i, k]) => b.want('note', i, k)), fx = id => { for (let v = 0; v < (SFX[id].vars ?? 1); v++) b.want('sfx', id, v); };
     b.want('ir', 'hall', 0, { o: SPACES.hall }); notes('title'); ['ui_move', 'ui_confirm', 'ui_cancel', 'ui_open', 'ui_close', 'ui_error', 'blip', 'text_done'].forEach(fx); b.want('ir', 'open', 0, { o: SPACES.open });
-    notes('village'); ['jump', 'double_jump', 'land', 'step_grass', 'step_stone', 'step_wood', 'sword_1', 'sword_2', 'sword_3', 'glint', 'bell_toll'].forEach(fx); notes('battle'); ['battle_start', 'attack_swing', 'hit', 'crit'].forEach(fx); notes('victory'); notes('field'); Object.keys(SFX).forEach(fx); b.want('ir', 'cave', 0, { o: SPACES.cave }); ['skystair', 'dungeon', 'boss', 'gameover', 'ending'].forEach(notes);
+    notes('village'); ['jump', 'double_jump', 'land', 'step_grass', 'step_stone', 'step_wood', 'sword_1', 'sword_2', 'sword_3', 'glint', 'bell_toll'].forEach(fx); notes('battle'); ['battle_start', 'attack_swing', 'hit', 'crit'].forEach(fx); notes('victory'); notes('field'); Object.keys(SFX).forEach(fx); b.want('ir', 'cave', 0, { o: SPACES.cave });
+  }
+  /** Scores hold most of the memory sound takes. Keep the last two places, the fights and what is playing. */
+  #tidy(id) {
+    if (ZONE_TRACKS.has(id)) this.places = [id, ...(this.places ?? []).filter(x => x !== id)].slice(0, 2);
+    if (id === 'dungeon') songKeys('boss').forEach(([i, k]) => this.bank.want('note', i, k));   // its fight starts at once, so it must be ready
+    clearTimeout(this.tidyT);
+    this.tidyT = setTimeout(() => this.bank.keepNotes(notesFor(id, this.places)), 5000);          // the last score is still fading
   }
   /** Call from a user gesture. Safe to call again */
   unlock() {
@@ -49,7 +61,7 @@ export class Audio {
     if (!id) { this.#leave(fade); return; }
     const keys = songKeys(id); const all = Promise.all(keys.map(([i, k]) => this.bank.want('note', i, k, { urgent: !this.bank.get('note', i, k) })));
     const late = new Promise(r => setTimeout(r, id === 'battle' || id === 'boss' || id === 'victory' ? 700 : 5000));                       // start with what is ready rather than leave a hole
-    Promise.race([all, late]).then(() => { if (tk !== this.token || this.dead) return; this.#leave(fade); const g = this.desk, t = new Track(this.ctx, this.bank, id, g.music, g.musicWet), cut = !ZONE_TRACKS.has(id), r = this.resume[id]; let from = 0; if (r && !cut && performance.now() - r.at < 24e4) for (const m of song(id).marks) if (m.t <= r.pos + .5) from = m.t; t.start(this.ctx.currentTime + (keep && !cut ? .12 + fade * .3 : .05), from, cut ? 0 : from ? fade : fade * .5); this.track = t; t.intensity(this.heat); this.#pump(); });
+    Promise.race([all, late]).then(() => { if (tk !== this.token || this.dead) return; this.#leave(fade); const g = this.desk, t = new Track(this.ctx, this.bank, id, g.music, g.musicWet), cut = !ZONE_TRACKS.has(id), r = this.resume[id]; let from = 0; if (r && !cut && performance.now() - r.at < 24e4) for (const m of song(id).marks) if (m.t <= r.pos + .5) from = m.t; t.start(this.ctx.currentTime + (keep && !cut ? .12 + fade * .3 : .05), from, cut ? 0 : from ? fade : fade * .5); this.track = t; t.intensity(this.heat); this.#pump(); this.#tidy(id); });
   }
   #leave(fade) { const t = this.track; if (!t) return; if (ZONE_TRACKS.has(t.id)) this.resume[t.id] = { pos: t.position, at: performance.now() }; t.stop(Math.max(.08, fade)); this.track = null; }
   #pump() { if (this.ctx?.state === 'running') this.track?.schedule(this.ctx.currentTime + 1.4); }

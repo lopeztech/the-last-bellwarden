@@ -24,7 +24,7 @@ const LATE = 36, TRY = 25;
  *  While held it only acts on frames that miss 30, and now and then it tests whether 60 has become possible. */
 export class Pacer {
   constructor(tier = 'high', auto = true, held = false) { this.set(tier, auto, held); }
-  set(tier, auto = this.auto, held = false) { this.tier = tier; this.auto = auto; this.held = held; this.step = 0; this.wait = 12; this.retry = TRY; this.heldFor = 0; this.probe = false; this.fresh(); }
+  set(tier, auto = this.auto, held = false) { this.tier = tier; this.auto = auto; this.held = held || !!this.saver; this.step = 0; this.wait = 12; this.retry = TRY; this.heldFor = 0; this.probe = false; this.fresh(); }
   /** a new place: forget what was learnt about what helps, keep the settings that worked */
   fresh() { if (this.probe) { this.probe = false; this.held = true; } this.stopped = false; this.trial = null; this.useless = 0; this.good = 0; this.raised = 0; this.pause(); }
   pause() { this.t = 0; this.n = 0; this.skip = SETTLE; }
@@ -44,7 +44,7 @@ export class Pacer {
       this.heldFor = 0; if (this.useless < 2 && this.step < SCALES.length - 1) { this.trial = { ms }; this.step++; return true; } if (this.auto && LADDER.indexOf(this.tier) > 0) return this.#drop(ms);
       if (this.useless >= 2) { this.stopped = true; if (this.step) { this.step = 0; return true; } } return false;
     }
-    this.useless = 0; if ((this.heldFor += WINDOW) >= this.retry) { this.held = false; this.probe = true; this.pause(); } return false;
+    this.useless = 0; if (this.saver) return false; if ((this.heldFor += WINDOW) >= this.retry) { this.held = false; this.probe = true; this.pause(); } return false;
   }
   #judge(ms) {
     if (this.probe) { this.probe = false; if (ms > SLOW) { this.retry = Math.min(900, this.retry * 3); return this.#hold(); } }

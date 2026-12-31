@@ -13,6 +13,15 @@ export function note(e, where = '') {
   return fault;
 }
 
+/** What someone fixing the game would need to know, as plain text. The player decides whether to pass it on. */
+export function report() {
+  let faults = []; try { faults = JSON.parse(localStorage.getItem(LOG)) ?? []; } catch { /* storage may be blocked */ }
+  const g = G.gfx, s = G.state;
+  return [`The Last Bellwarden ${VERSION}`, `Device: ${navigator.userAgent}`, `Screen: ${innerWidth} x ${innerHeight} at ${devicePixelRatio}`,
+    `Graphics: ${g?.card ?? 'unknown'}, ${G.quality}`, `Place: ${s?.zone}, ${s?.quest}`, `Faults kept: ${faults.length}`,
+    ...faults.map(f => `\n${f.at} (${f.version}) ${f.where}\n${f.message}\n${f.stack}`)].join('\n');
+}
+
 /** A plain notice over the game, with a way back */
 export function notice(title, text) {
   if (shown) return; shown = true;

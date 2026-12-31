@@ -18,6 +18,10 @@ export class Battle {
   constructor() { this.dir = new Director(); this.dir.units = () => this.units?.values() ?? []; this.ui = new BattleUI(); this.active = false; this.waiters = []; G.bus.on('zone', id => { if (!this.active) dropArenas(id === 'undercroft' ? ['undercroft', 'boss'] : ['meadow', 'sky']); }); }
   /** encounterId from data/encounters.js. opts {advantage:'first'|'stomp'|'normal'|'ambush', arena:'meadow'|'sky'|'undercroft'|'boss', noFlee}. Resolves {result:'win'|'lose'|'flee', xp, glints, drops, levelUps} after the results screen, with the screen covered */
   async run(encounterId, opts = {}) {
+    try { return await this.play(encounterId, opts); }
+    catch (e) { try { this.end(); } catch { /* half-built: what matters is that the game goes on */ } throw e; }
+  }
+  async play(encounterId, opts) {
     if (!ENCOUNTERS[encounterId]) { console.error('no encounter', encounterId); encounterId = 'field_murk'; } this.opts = opts; const enc = ENCOUNTERS[encounterId]; this.enc = enc; const adv = opts.advantage === 'stomp' ? 'first' : opts.advantage ?? 'normal'; this.advantage = adv;
     if (!G.state.party.some(m => m.hp > 0)) for (const m of G.state.party) m.hp = 1; const arenaId = enc.final ? 'boss' : enc.boss ? enc.arena : opts.arena ?? enc.arena; this.arena = getArena(arenaId);
     const c = this.combat = new Combat({ party: G.state.party.slice(0, 3), encounter: encounterId, advantage: adv, speed: this.speed() }); if (opts.noFlee) c.enc = { ...enc, noFlee: true };
@@ -25,7 +29,7 @@ export class Battle {
     const hs = FORMATION.hero[c.heroes.length - 1], fs = enc.final ? [V(6.6, 0, -1.2)] : enc.boss ? [V(3.7, 0, -3.3), V(5.9, 0, -.1), V(3.8, 0, 3.3)] : FORMATION.foe[c.foes.length]; this.spots = fs; this.units = new Map(); this.deaths = []; this.seen = {}; this.pending = null; this.fled = false; this.lost = false;
     this.heroes = c.heroes.map((f, i) => this.spawn(f, hs[i])); this.foes = []; c.foes.forEach((f, i) => this.spawn(f, fs[i])); for (const u of this.heroes) if (!u.f.alive) { u.play('Death_A', { at: .78 }); u.dying = true; }
     this.dir.big = enc.final ? 2 : 1; this.dir.camera.aspect = innerWidth / innerHeight; this.ui.open(this); this.active = true; this.openShot(); this.dir.update(0); for (const u of this.units.values()) u.update(0); G.gfx.focusTarget = V(0, 0, 0); G.gfx.setView(this.arena.scene, this.dir.camera, this.arena.preset); this.arena.live(); let out;
-    try { sfx('battle_start'); await Promise.all([G.gfx.uncover('shatter', .7), this.intro()]); out = await this.loop(); } catch (e) { console.error('battle', e); out = { result: c.over ?? 'win', xp: 0, glints: 0, drops: [], levelUps: [] }; }
+    sfx('battle_start'); await Promise.all([G.gfx.uncover('shatter', .7), this.intro()]); out = await this.loop();
     await G.gfx.cover('fade', .45); this.end(); return out;
   }
   end() { this.active = false; this.slow(1); G.gfx.focusTarget = null; G.gfx.setDof(0); this.ui.close(); this.shade(0); G.vfx.clear(); for (const u of this.units.values()) u.dispose(); this.units.clear(); this.heroes = []; this.foes = []; this.deaths = []; this.waiters.length = 0; this.arena.reset(); this.dir.shot = null; this.combat = null; }
