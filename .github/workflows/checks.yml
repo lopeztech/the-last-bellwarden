@@ -77,17 +77,52 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # Packs the game as players will get it, plays it with the network cut off, and keeps the result.
+  # A merge to main therefore always leaves a build ready to put in a store.
+  build:
+    name: Packed game
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      # The runner already has the system libraries (it ships with Chrome). A stalled download is retried.
+      - name: Get the browser
+        run: |
+          for try in 1 2 3; do
+            timeout 60 npx playwright install --only-shell chromium && exit 0
+            echo "Attempt $try stalled or failed"
+          done
+          exit 1
+      - name: Pack the game and play it offline
+        run: npm run check:build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: the-last-bellwarden
+          path: dist/
+          retention-days: ${{ github.ref == 'refs/heads/main' && 90 || 7 }}
+
   # The one check that main requires. It fails unless every job above passed, so a skipped
   # or cancelled job can never count as a pass.
   ready:
     name: Ready to merge
     if: always()
-    needs: [code, play]
+    needs: [code, play, build]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
       - env:
-          PASSED: ${{ needs.code.result == 'success' && needs.play.result == 'success' }}
+          PASSED: ${{ needs.code.result == 'success' && needs.play.result == 'success' && needs.build.result == 'success' }}
         run: |
           echo "Every check passed: $PASSED"
           test "$PASSED" = true

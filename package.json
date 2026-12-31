@@ -7,7 +7,9 @@
     "check:code": "eslint src tools && node tools/check/modules.mjs && node tools/check/adapt.mjs && node --test tools/test/*.test.mjs",
     "check:assets": "node tools/check/assets.mjs",
     "check:play": "node tools/check/play.mjs",
-    "check": "npm run check:code && npm run check:assets && npm run check:play"
+    "build": "node tools/build.mjs",
+    "check:build": "node tools/build.mjs && node tools/check/build.mjs",
+    "check": "npm run check:code && npm run check:assets && npm run check:build && npm run check:play"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

@@ -9,8 +9,13 @@ Every pull request runs these checks, and `Ready to merge` passes only if all of
 - **Playthrough**: a real browser starts a new game, walks, jumps, saves and continues, visits every entry point in both zones, and fights every battle with every enemy move
 - **Story**: plays the main story in order from the first morning to the credits, solving each dungeon puzzle on the way, and travels back and forth to see that memory does not pile up
 - **Look**: photographs 15 views at high quality, fails any that are blank, black, washed out or over the drawing budget, and keeps the pictures with the run. Four of the places are also taken on the Light graphics level, which has a much smaller budget
+- **Packed game**: packs the game for release and plays it with the network cut off
 
-To run them yourself: `npm ci`, `npx playwright install chromium`, then `npm run check`. To run one part, add a word from its name: `npm run check:play -- story`. The game itself still needs no build step.
+To run them yourself: `npm ci`, `npx playwright install chromium`, then `npm run check`. To run one part, add a word from its name: `npm run check:play -- story`. The game runs from source with no build step.
+
+## Releases
+
+`npm run build` packs the game into `dist/`: 30 files with nothing fetched from anywhere else, which is what goes into the iPhone app and the desktop download. `node tools/build.mjs --page` packs it for the game's web page. Raise `src/version.js` with every release. Every merge to `main` keeps its packed game for 90 days under that run's artifacts on GitHub, so going back to an earlier version means taking an earlier package.
 
 ## Frame rate
 

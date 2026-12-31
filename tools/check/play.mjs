@@ -23,7 +23,7 @@ const check = (name, run, device = { viewport: { width: 960, height: 540 } }) =>
 async function perform({ name, run, device }) {
   const context = await browser.newContext(device);
   const page = await context.newPage(), started = Date.now(), errors = [], note = m => errors.push(page.doing ? `${page.doing}: ${m}` : m);
-  // Fonts come from Google and the game has fallbacks, so an outage there must not fail a pull request.
+  // The game must need nothing from anywhere else.
   await page.route(u => !u.href.startsWith(server.url) && /^https?:/.test(u.protocol), r => r.abort());
   page.on('pageerror', e => note(`page error: ${e.message}\n${e.stack ?? ''}`));
   page.on('console', m => {

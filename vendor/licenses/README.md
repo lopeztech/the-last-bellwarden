@@ -10,5 +10,7 @@ Each text is copied unchanged from the library's official npm release.
 | [three-mesh-bvh](https://github.com/gkjohnson/three-mesh-bvh) | 0.9.18 | [MIT](three-mesh-bvh.txt) | `three-mesh-bvh.js` | No |
 | [meshoptimizer](https://github.com/zeux/meshoptimizer) | 1.1 | [MIT](meshoptimizer.txt) | `addons/libs/meshopt_decoder.module.js` | No |
 
+The typefaces in `assets/fonts/` are [Alegreya Sans](alegreya-sans.txt) and [Grenze Gotisch](grenze-gotisch.txt), both under the SIL Open Font License 1.1, copied from the Fontsource 6.0.2 packages.
+
 The art in `assets/` is CC0 and is credited in [CREDITS.md](../../CREDITS.md).
 These licenses cover only the libraries above, not the game itself.
