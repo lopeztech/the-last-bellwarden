@@ -8,7 +8,7 @@ Six judges score the game out of 10. Josh asked for this on 1 January 2027. The 
 2. **Role-playing and collecting**: battles, party growth, creature catching, quests, story, reasons to come back.
 3. **Look and sound**: characters, places, light, effects, interface, readability, accessibility, music and effects.
 4. **Software engineering**: structure, clarity, coupling, error handling, tests, how safely the next feature can be added.
-5. **Speed and cost**: frame time on a 2018 MacBook Air, download size, load time, memory, cost to host and to run the checks.
+5. **Speed and cost**: frame time and heat on an iPhone 17 Pro held sideways, download size, load time, memory, cost to host and to run the checks.
 6. **Release and business**: deployment, rollback, security, privacy, licenses, measurement, and how ready the code is to earn money fairly.
 
 ## What the numbers mean

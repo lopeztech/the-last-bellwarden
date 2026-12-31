@@ -2,9 +2,9 @@
 import * as THREE from 'three';
 import { G, clamp, damp } from '../../core/ctx.js';
 import { addGlints, addItem, save, setFlag } from '../../data/state.js';
+import { calmMotion } from '../../core/device.js';
 import { chamferBox, haloTexture, fieldTime, materials } from './parts.js';
 export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-export const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 // The field's own vocabulary -> the ids that audio/ and gfx/vfx actually ship. null = deliberately silent. [id, {defaults}] tweaks a shared one.
 export const SOUNDS = {
   jump2: 'double_jump', jump_high: ['double_jump', { pitch: .8 }], land_hard: 'land_heavy', pound_spin: ['dash', { pitch: 1.25, volume: .6 }], pound_fall: ['attack_swing', { pitch: .7 }], swing1: 'sword_1', swing2: 'sword_2', swing3: 'sword_3', swing_air: ['sword_2', { pitch: 1.12 }], roll: ['dash', { pitch: 1.2, volume: .6 }], glide_close: null, respawn: null,
@@ -18,7 +18,7 @@ export const EFFECTS = {
 const pickName = (map, id) => { const m = id in map ? map[id] : id; return m === null ? null : Array.isArray(m) ? m : [m]; };
 export const snd = (id, pos, o) => { const m = pickName(SOUNDS, id); if (!m || !G.audio) return; const d = m[1]; G.audio.play(m[0], { ...d, ...o, ...(d?.volume && o?.volume ? { volume: d.volume * o.volume } : null), ...(d?.pitch && o?.pitch ? { pitch: d.pitch * o.pitch } : null), ...(pos ? { pos } : null) }); };
 export const fx = (name, pos, o) => { const m = pickName(EFFECTS, name); if (!m || !G.vfx) return; const d = m[1]; G.vfx.burst(m[0], pos, d ? { ...d, ...o, scale: (d.scale ?? 1) * (o?.scale ?? 1) } : o); };
-export const shake = (a, d) => { if (!reducedMotion.matches) G.gfx.shake(a, d); };
+export const shake = (a, d) => { if (!calmMotion()) G.gfx.shake(a, d); };
 export const opened = id => !!(id && G.state.opened[id]);
 export const markOpen = (id, v = true) => { if (!id) return; if (v) G.state.opened[id] = v; else delete G.state.opened[id]; };
 export const inParty = id => G.state.party.some(m => (m.id ?? m) === id);

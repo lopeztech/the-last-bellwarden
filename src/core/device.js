@@ -5,6 +5,10 @@ import { save } from '../data/state.js';
 /** A small screen worked by fingers */
 export const isPhone = () => matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) <= 540;
 
+const QUERY = matchMedia('(prefers-reduced-motion: reduce)');
+/** Less movement on the screen, wished for in Settings or on the device itself */
+export const calmMotion = () => QUERY.matches || G.state?.settings?.motion === 'calm';
+
 const RESUME = 'bellfall.resume';                                 // session only: go straight back in after a forced reload
 export const askResume = () => { try { sessionStorage.setItem(RESUME, '1'); } catch { /* storage may be blocked */ } };
 export const takeResume = () => { try { const v = sessionStorage.getItem(RESUME); sessionStorage.removeItem(RESUME); return !!v; } catch { return false; } };

@@ -1,0 +1,35 @@
+// About the game: version, privacy, licenses, and a report the player can copy when something went wrong. Nothing here is sent anywhere.
+import { G } from '../core/ctx.js';
+import { h } from './dom.js';
+import { report } from '../core/trouble.js';
+import { VERSION } from '../version.js';
+
+const PRIVACY = 'Your game and settings stay on this device. The Last Bellwarden has no adverts, no accounts and no tracking, and it sends nothing to anyone.';
+const ART = 'Models by Kay Lousberg (KayKit) and Kenney, given freely under CC0. Typefaces: Alegreya Sans and Grenze Gotisch. Built with three.js.';
+
+/** The licenses travel with the packed game. From source they are in vendor/licenses. */
+async function licenses() {
+  try { const r = await fetch('./licenses.txt'); if (r.ok) return await r.text(); } catch { /* not packed */ }
+  return `${ART}\n\nThe full license texts are in vendor/licenses.`;
+}
+async function copy(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch { return false; }        // some browsers refuse; the text is on the screen to select
+}
+
+export function aboutCard(ui) {
+  return new Promise(done => {
+    const text = h('pre.atext', { hidden: true }), said = h('p.cn', '');
+    const show = t => { text.textContent = t; text.hidden = false; text.scrollTop = 0; el.classList.add('reading'); };
+    const button = (label, onclick, cls = '') => h('button.btn' + cls, { nav: true, onclick }, label);
+    const el = h('div.confirm', h('div.cbox.metal.about',
+      h('h2', 'The Last Bellwarden'), h('p.cn', `Version ${VERSION}`), h('p', PRIVACY), h('p', ART), text, said,
+      h('div.cbs', button('Done', () => end(), '.main'),
+        button('Copy a problem report', async () => {
+          const t = report(); show(t);
+          said.textContent = await copy(t) ? 'Copied. Paste it into a message to whoever gave you the game.' : 'Select the text above to copy it.';
+        }),
+        button('Licenses', async () => { said.textContent = ''; show(await licenses()); }))));
+    const end = () => { G.audio.play('ui_cancel'); ui.pop(L); done(); };
+    const L = ui.push(el, { onCancel: end }); L.nav.first();
+  });
+}

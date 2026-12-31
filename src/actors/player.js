@@ -7,7 +7,8 @@ import { createActor } from './character.js';
 import { CameraRig } from './field/camera.js';
 import { Followers } from './field/followers.js';
 import { Canopy } from './field/canopy.js';
-import { sys, snd, fx, shake, reducedMotion } from './field/common.js';
+import { calmMotion } from '../core/device.js';
+import { sys, snd, fx, shake } from './field/common.js';
 import { memberStats } from '../data/party.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), UP = V(0, 1, 0), DOWN = V(0, -1, 0), PI = Math.PI;
 export const MOVE = { walk: 3, run: 7.5, dash: 10.5, accel: 62, brake: 52, air: 27, airBrake: 9, turnAir: 20, jump: 12.82, jump2: 11.25, up: 32, upLaunch: 29.5, down: 41, hangV: 1.8, hang: .6, cut: 3.6, terminal: 26, coyote: .12, buffer: .13, glideSink: 2.2, glideSpeed: 9, pound: 34, poundJump: 16.4, stomp: 11.5, stompHigh: 15 };
@@ -98,7 +99,7 @@ export class Player {
   }
   #leap(v, s) { const b = this.body; this.endAttack(); this.state = 'free'; this.gliding = false; if (b.ground && this.lastCarry) { this.carry.set(this.lastCarry.x, 0, this.lastCarry.z); v += clamp(this.lastCarry.y, 0, 5) * .6; } b.velocity.y = v; b.grounded = false; b.ground = null; b.airTime = 0; this.coyote = 0; this.buf = 0; this.poundJ = 0; this.skid = 0; this.jumping = true; this.launched = false; this.launchT = 0; this.airY = this.position.y; this.sq = -.2; this.sqv = 6.5; snd(s, this.position); this.char.play('Jump_Start', { loop: false, fade: .05, speed: 1.9 }); }
   /** tumble: turns about the sideways axis (or a barrel roll when standing still) */
-  flip(dur, turns = 1, axis) { if (reducedMotion.matches && turns > 1) turns = 1; this.spinDur = dur; this.spinT = dur; this.spinTurns = turns; this.spinAxis = axis ?? (Math.hypot(this.body.velocity.x, this.body.velocity.z) > 2 || turns > 1 ? 'x' : 'y'); }
+  flip(dur, turns = 1, axis) { if (calmMotion() && turns > 1) turns = 1; this.spinDur = dur; this.spinT = dur; this.spinTurns = turns; this.spinAxis = axis ?? (Math.hypot(this.body.velocity.x, this.body.velocity.z) > 2 || turns > 1 ? 'x' : 'y'); }
   #pound() {
     const b = this.body; if (b.grounded) { if (this.state === 'free' && this.skid <= 0) { this.state = 'roll'; this.t = .36; if (this.wish.lengthSq() > .1) this.yaw = Math.atan2(this.wish.x, this.wish.z); this.invuln = Math.max(this.invuln, .3); this.rollInv = true; this.char.play('Dodge_Forward', { loop: false, fade: .04, speed: 1.05 }); snd('roll', this.position); fx('dash', this.position, { dir: _a.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)) }); } return; }
     if (!G.state.abilities.pound || this.state === 'pound' || this.state === 'hurt') return; const h = this.zone.physics.raycast(_o.copy(this.position).setY(this.position.y + .2), DOWN, 1.1); if (h) return; this.endAttack(); this.state = 'pound'; this.t = 0; this.slam = false; this.gliding = false; this.launched = false; this.jumping = false; this.poundTop = this.position.y; snd('pound_spin', this.position); this.char.play('Jump_Idle', { fade: .08 }); this.flip(.25, 1, 'x');
@@ -140,7 +141,7 @@ export class Player {
     let lost = b.position.y < z.killY; if (!b.grounded && !this.gliding && b.velocity.y < -20) { this.fallT += dt; if (this.fallT > .3 && b.position.y < this.safe.y - 9 && !z.physics.raycast(_o.copy(b.position), DOWN, 200)) lost = true; } else this.fallT = 0; if (lost) this.recover();
   }
   /** iris out, back to the last safe ground, a small bite out of Bram's HP */
-  async recover() { if (this.recovering) return; this.recovering = true; this.lock = null; snd('fall', this.position); await G.gfx.cover('iris', .32); this.drain(.06); const back = this.zone.respawn?.() ?? { pos: this.safe.clone(), yaw: this.safeYaw ?? this.yaw }; this.teleport(back.pos, back.yaw); this.recovering = true; for (const c of this.zone.field.platforms) c.kind === 'crumble' && 0; this.invuln = 1.6; this.position.y += .02; await wait(.06); G.gfx.uncover('iris', .38); snd('respawn', this.position); this.recovering = false; G.bus.emit('fell'); }
+  async recover() { if (this.recovering) return; this.recovering = true; this.lock = null; snd('fall', this.position); await G.gfx.cover('iris', .32); this.drain(.06); const back = this.zone.respawn?.() ?? { pos: this.safe.clone(), yaw: this.safeYaw ?? this.yaw }; const kept = this.rig.stick; this.teleport(back.pos, back.yaw); this.rig.stick = kept; this.recovering = true; for (const c of this.zone.field.platforms) c.kind === 'crumble' && 0; this.invuln = 1.6; this.position.y += .02; await wait(.06); G.gfx.uncover('iris', .38); snd('respawn', this.position); this.recovering = false; G.bus.emit('fell'); }
 
   #interact(on) {
     const busy = !on || !this.body.grounded || this.state !== 'free' || G.flow.busy; const f = busy ? null : this.zone.entities.focus(this.position); const label = f ? (typeof f.prompt === 'function' ? f.prompt() : f.prompt ?? 'Use') : null; if (label !== this.prompted) { this.prompted = label; G.ui.prompt(label); } this.focusE = f; if (f && G.input.pressed('interact')) { G.input.consume('interact'); G.input.consume('confirm'); this.wish.set(0, 0, 0); this.body.velocity.set(0, 0, 0); this.prompted = null; G.ui.prompt(null); Promise.resolve(f.interact()).catch(e => console.error('interact', f.id, e)); }

@@ -1,11 +1,12 @@
 // On-screen stick and buttons. The stick appears under the left thumb; a drag on the right turns the view.
 // Buttons that would do nothing right now stay away: Use shows beside something to use, Lock near a foe.
 import { G } from '../core/ctx.js';
-import { h } from './dom.js';
+import { h, ON_SCREEN } from './dom.js';
 import { icon } from './icons.js';
 
-const BUTTONS = [['attack', 'sword', 'b1'], ['jump', 'jump', 'b2'], ['dash', 'run', 'b3'], ['pound', 'fist', 'b4'], ['interact', 'bell', 'b5'], ['lock', 'diamond', 'b6']];
-const REACH = 50, FAR = 1.45, LOCK_RANGE = 16;
+/** action, place */
+const BUTTONS = [['attack', 'b1'], ['jump', 'b2'], ['dash', 'b3'], ['pound', 'b4'], ['interact', 'b5'], ['lock', 'b6']];
+const REACH = 50, FAR = 1.45, LOCK_RANGE = 16, SLIP = 14;
 
 export class Touch {
   constructor(ui) {
@@ -18,12 +19,21 @@ export class Touch {
     addEventListener('pointerup', e => { if (e.pointerType === 'touch') G.input.lastTouch = performance.now(); }, true);
     this.#thumbs(G.canvas ?? document.getElementById('game'));
   }
-  #button(action, ic, cls) {
-    const b = this.buttons[action] = h('button.tb.' + cls, { html: icon(ic), 'aria-label': action });
-    b.addEventListener('pointerdown', e => { e.preventDefault(); G.input.press(action, 't' + action); b.classList.add('dn'); b.setPointerCapture?.(e.pointerId); });
-    for (const n of ['pointerup', 'pointercancel']) b.addEventListener(n, () => { G.input.release(action, 't' + action); b.classList.remove('dn'); });
+  #button(action, cls) {
+    let at = null;
+    const b = this.buttons[action] = h('button.tb.' + cls, { html: icon(ON_SCREEN[action]), 'aria-label': action });
+    b.addEventListener('pointerdown', e => { e.preventDefault(); G.input.press(action, 't' + action); b.classList.add('dn'); b.setPointerCapture?.(e.pointerId); at = { x: e.clientX, y: e.clientY, turning: false }; });
+    b.addEventListener('pointermove', e => {                       // a thumb that holds Jump to glide can still turn the view
+      if (!at || G.mode !== 'field') return;
+      const x = e.clientX - at.x, y = e.clientY - at.y;
+      if (!at.turning && Math.hypot(x, y) < SLIP) return;
+      if (at.turning) this.#look(x, y);
+      at = { x: e.clientX, y: e.clientY, turning: true };
+    });
+    for (const n of ['pointerup', 'pointercancel']) b.addEventListener(n, () => { G.input.release(action, 't' + action); b.classList.remove('dn'); at = null; });
     return b;
   }
+  #look(dx, dy) { const t = G.input.touch.look ??= { x: 0, y: 0 }; t.x -= dx * .0065; t.y -= dy * .005; }
   #thumbs(cv) {
     let mover = null, looker = null, ox = 0, oy = 0, lx = 0, ly = 0; cv.style.touchAction = 'none';
     cv.addEventListener('pointerdown', e => {
@@ -38,7 +48,7 @@ export class Touch {
         const x = (e.clientX - ox) / REACH, y = (e.clientY - oy) / REACH, l = Math.hypot(x, y), k = l > 1 ? 1 / l : 1;
         G.input.touch.move = { x: x * k, y: -y * k }; this.#sprint(l > FAR); this.stick.firstChild.style.transform = `translate(${x * k * 44}px,${y * k * 44}px)`;
       } else if (e.pointerId === looker) {
-        const t = G.input.touch.look ?? { x: 0, y: 0 }; t.x -= (e.clientX - lx) * .0065; t.y -= (e.clientY - ly) * .005; lx = e.clientX; ly = e.clientY; G.input.touch.look = t;
+        this.#look(e.clientX - lx, e.clientY - ly); lx = e.clientX; ly = e.clientY;
       }
     });
     const up = e => {
@@ -51,7 +61,7 @@ export class Touch {
   #sprint(on) { if (on === this.far) return; this.far = on; this.stick.classList.toggle('far', on); if (on) G.input.press('dash', 'stick'); else G.input.release('dash', 'stick'); }
   update() {
     const on = G.input.device === 'touch' && G.mode === 'field';
-    if (on !== this.on) { this.on = on; this.el.classList.toggle('on', on); if (!on) { G.input.touch.move = null; this.#sprint(false); } }
+    if (on !== this.on) { this.on = on; this.el.classList.toggle('on', on); if (!on) this.#sprint(false); }   // a thumb still on the stick keeps its direction through a scene
     if (!on || G.time.frame % 6) return;
     const P = G.player, near = P.lock || G.zone?.entities.list.some(e => e.lockable && !e.removed && e.pos.distanceTo(P.position) < LOCK_RANGE);
     this.buttons.interact.classList.toggle('can', !!P.prompted); this.buttons.lock.classList.toggle('can', !!near); this.buttons.lock.classList.toggle('held', !!P.lock);

@@ -217,6 +217,13 @@ check('explore what happens when the runaway bell catches Bram', async page => {
   });
   assert(Math.abs(r.back - 156) < 3, `Bram came back ${r.back.toFixed(0)} units along the road`);
   assert(r.first < r.back - 8 && r.moved > 3 && r.chasing, 'the bell does not start again behind him');
+  page.doing = 'holding the stick through a fall';
+  const sure = await page.evaluate(async () => {
+    G.input.touch.move = { x: 0, y: 1 }; await G.sim(.2); G.player.rig.stick = { yaw: 1, x: 0, y: 1 };      // as it is just after the view has swung round
+    G.zone.bell.d = G.zone.place.d - 6; await D.until(() => G.zone.run.falls === 2 && D.calm(), 'a second fall', 20); const kept = !!G.player.rig.stick;
+    G.input.touch.move = null; await G.sim(.3); return { kept, gone: !G.player.rig.stick };
+  });
+  assert(sure.kept && sure.gone, 'a thumb held through a fall should keep its direction, and lose it when lifted');
 });
 
 check('explore springs and the Chimes page', async page => {
@@ -314,6 +321,8 @@ check('explore, talk and fight on an iPhone with fingers alone', async page => {
   const F = await fingers(page), at = () => page.evaluate(() => G.player.position.toArray()), fits = async what => { const bad = await awkward(page); assert(!bad.length, `on ${what}: ${bad.join('; ')}`); };
   await page.addInitScript(() => { if (!sessionStorage.seen) { sessionStorage.seen = 1; localStorage.setItem('bellfall.save.v1', JSON.stringify({ v: 1, party: [], glints: 5, quest: 'undercroft', zone: 'overworld', spawn: 'village_start', flags: { met_maren: true, marshal_defeated: true } })); } });
   await open(page); await simUntil(page, `document.querySelector('.titem')`, { what: 'the title menu' }); await sim(page, 1); await fits('the title');
+  page.doing = 'the title pages'; await F.tap('.titem', 'Controls'); await fits('the controls'); assert(await page.evaluate(() => document.querySelectorAll('.ctl .tbtn').length >= 6), 'the controls should show the buttons on the screen'); await F.tap('.btn', 'Got it');
+  await F.tap('.titem', 'About'); await F.tap('.btn', 'problem report'); await fits('About'); assert(await page.evaluate(() => /Graphics: .+/.test(document.querySelector('.atext').textContent)), 'the problem report is empty'); await F.tap('.btn', 'Done');
   await F.tap('.titem', 'Continue'); await simUntil(page, `G.mode === 'field' && !G.flow.busy`, { what: 'Continue to load the save' }); await sim(page, 1); await fits('the island');
   await page.evaluate(async () => { const P = await import('./src/data/party.js'); for (const id of ['bram', 'odile', 'sable']) P.joinParty(id); });
 
@@ -324,6 +333,9 @@ check('explore, talk and fight on an iPhone with fingers alone', async page => {
   assert(await page.evaluate(() => !G.input.held('dash') && !G.input.touch.move), 'lifting the finger should stop Bram');
   page.doing = 'turning the view'; const yaw = () => page.evaluate(() => Math.atan2(G.player.camera.matrixWorld.elements[8], G.player.camera.matrixWorld.elements[10])); const y0 = await yaw(); await F.press(1, 500, 150); await F.move(1, 620, 150); await sim(page, .5); await F.lift(1); assert(Math.abs(await yaw() - y0) > .1, 'dragging did not turn the view');
 
+  page.doing = 'turning the view while holding Jump'; const y1 = await yaw(); await F.press(2, jx, jy); await F.move(2, jx - 40, jy); await sim(page, .1); await F.move(2, jx - 120, jy); await sim(page, .3); await F.lift(2); assert(Math.abs(await yaw() - y1) > .1, 'dragging from the Jump button did not turn the view');
+  page.doing = 'the first lessons'; const lesson = () => page.evaluate(() => document.querySelector('.coach.on')?.textContent); await simUntil(page, `document.querySelector('.coach.on')`, { limit: 10, what: 'a line on how to play' }); const line = await lesson(); await simUntil(page, `G.state.flags.taught`, { limit: 90, what: 'the lessons to end' }); assert(line && !await lesson(), 'the lessons should go away');
+
   page.doing = 'talking'; await page.evaluate(async () => { const m = G.zone.entities.list.find(e => /maren/.test(e.id)).pos; await D.put(m.x + 1.3, m.y, m.z); });
   await F.tap('.tb.b5'); await simUntil(page, `G.mode === 'dialogue'`, { limit: 5, what: 'the Use button to start a talk' });
   for (let i = 0; i < 40 && await page.evaluate(() => G.mode !== 'field'); i++) await F.tapAt(437, 340);
@@ -332,9 +344,10 @@ check('explore, talk and fight on an iPhone with fingers alone', async page => {
   page.doing = 'the menu'; await F.tap('.hmenu'); await simUntil(page, `document.querySelector('.mtab')`, { limit: 5, what: 'the menu button to work' });
   for (const t of ['Gear', 'Chimes', 'Items', 'Strays', 'Quests', 'Map', 'Settings', 'Party']) { await F.tap('.mtab', t); await fits(`the ${t} page`); }
   const wide = await page.addStyleTag({ content: '*{font-family:"DejaVu Sans",Verdana,sans-serif!important}' }); await fits('the menu, in the wide lettering shown when the typefaces cannot load'); await wide.evaluate(e => e.remove());
+  page.doing = 'larger text'; await page.evaluate(() => G.ui.setSetting('text', 'large')); for (const t of ['Party', 'Gear', 'Strays', 'Settings']) { await F.tap('.mtab', t); await fits(`the ${t} page in large text`); }
   await F.tap('.mclose'); await simUntil(page, `G.mode === 'field'`, { limit: 5, what: 'the menu to close' });
 
-  page.doing = 'a fight'; await startFight(page, 'field_mixed'); await fits('the battle menu');
+  page.doing = 'a fight'; await startFight(page, 'field_mixed'); await fits('the battle menu in large text'); await page.evaluate(() => G.ui.setSetting('text', 'usual')); await sim(page, .2); await fits('the battle menu');
   await F.tap('.bt-i', 'Items'); await F.tap('.bt-back'); assert(await page.evaluate(() => G.battle.ui.stack.length === 1), 'Back should return to the first battle menu');
   await F.tap('.bt-i', 'Attack'); assert(await page.evaluate(() => !!G.battle.ui.top?.target), 'Attack should ask for a target');
   const foe = n => page.evaluate(n => { const B = G.battle, u = B.foes[n], p = u.root.position.clone(); p.y += u.height / 2; const q = B.ui.project(p, {}); return [q.x, q.y]; }, n);
@@ -355,6 +368,22 @@ check('look at the phone screens', async page => {
   page.doing = 'the party page'; await page.evaluate(() => { G.ui.openMenu('party'); }); await sim(page, 1); await keep('party'); await page.evaluate(() => { D.tap('cancel'); }); await sim(page, 1);
   await startFight(page, 'field_mixed'); await keep('battle');
 }, PHONE);
+
+check('battle that breaks off lets the player go on', async page => {
+  await intoZone(page, 'overworld'); const broken = [];
+  page.on('console', m => { if (/broke for the check/.test(m.text())) broken.push(m.text()); });
+  const before = await page.evaluate(() => JSON.stringify([G.state.party, G.state.items, G.state.glints]));
+  const over = async what => {
+    await simUntil(page, `window.fight && G.mode === 'field' && !G.flow.busy`, { what });
+    const r = await page.evaluate(() => ({ result: window.fight.result, state: JSON.stringify([G.state.party, G.state.items, G.state.glints]), field: G.scene === G.zone.scene, can: G.player.control }));
+    assert(r.result === 'broken' && r.field && r.can, `${what}: ${r.result}`); assert(r.state === before, `${what}: the party, items or glints changed`);
+  };
+  const fail = `throw new Error('broke for the check')`;
+  page.doing = 'breaking before it starts'; await page.evaluate(fail => { const B = G.battle; B.openShot = () => { delete B.openShot; new Function(fail)(); }; window.fight = null; G.flow.battle('field_murk', {}).then(r => { window.fight = r; }); }, fail); await over('a fight that cannot start');
+  page.doing = 'breaking in the middle'; await startFight(page, 'field_murk'); await page.evaluate(fail => { G.battle.perform = () => { delete G.battle.perform; new Function(fail)(); }; }, fail); await simUntil(page, `window.fight`, { press: 'confirm', what: 'the fight to stop' }); await over('a fight that stops half way');
+  page.doing = 'fighting again'; await startFight(page, 'field_murk'); await page.evaluate(() => { for (const f of G.battle.combat.foes) f.hp = 1; for (const h of G.battle.combat.heroes) h.hp = h.hpMax = 9999; }); await simUntil(page, `window.fight`, { press: 'confirm', limit: 200, what: 'the battle to end' });
+  assert(await page.evaluate(() => window.fight.result === 'win'), 'the next fight should work'); assert(await page.evaluate(() => JSON.parse(localStorage.getItem('bellfall.trouble.v1')).filter(f => /^battle/.test(f.where)).length === 2), 'both faults should be remembered');
+});
 
 const keepTime = page => page.evaluate(async () => {        // presses as each ring closes, as a player with good timing would
   for (let i = 0; i < 900 && !G.state.strays.length; i++) { const r = G.battle.ui.ringList.find(r => r.grade === null && !r.done); if (r && r.t > r.lead - .02) D.tap('confirm'); await G.sim(1 / 60); }
