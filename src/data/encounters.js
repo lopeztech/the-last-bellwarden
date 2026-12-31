@@ -64,4 +64,12 @@ export const ENCOUNTERS = {
   crypt_mixed: { foes: ['skel_rogue', 'skel_warrior', 'skel_mage'], level: 5, arena: 'undercroft', drops: [['potion', 1, .5], ['ether', 1, .25]] },
   crypt_elite: { foes: ['skel_minion', 'skel_warrior', 'skel_mage', 'skel_rogue'], level: 6, noFlee: true, arena: 'undercroft', drops: [['hi_potion', 1, 1], ['ether', 1, 1]] },
   warden: { foes: ['warden'], level: 7, noFlee: true, boss: true, final: true, arena: 'boss' },
+  // the night watch (data/watches.js). xp is a fixed sum, so that each hour readies the party for the next.
+  // Their levels are far above the party's because these foes were drawn for the first hours of the game; tools/test/battle.test.mjs holds them fair.
+  watch_1: { foes: ['skel_rogue', 'skel_warrior', 'skel_minion', 'skel_rogue'], level: 19, xp: 600, arena: 'meadow', drops: [['hi_potion', 1, 1]] },
+  watch_2: { foes: ['stormwick', 'dawnwick', 'frostwick', 'gloomwisp'], level: 29, xp: 1500, arena: 'meadow', drops: [['ether', 1, 1]] },
+  watch_3: { foes: ['skel_rogue', 'marshal', 'skel_rogue'], level: 22, xp: 2600, noFlee: true, boss: true, arena: 'sky' },
+  watch_4: { foes: ['thunderquill', 'emberback', 'mossback'], level: 33, xp: 4600, arena: 'meadow', drops: [['hi_potion', 2, 1]] },
+  watch_5: { foes: ['skel_mage', 'skel_warrior', 'skel_warrior', 'skel_mage'], level: 33, xp: 8000, arena: 'meadow', drops: [['ether', 2, 1]] },
+  watch_6: { foes: ['warden'], level: 23, xp: 25000, noFlee: true, boss: true, final: true, arena: 'boss' },
 };

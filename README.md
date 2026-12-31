@@ -5,6 +5,7 @@
 Every pull request runs these checks, and `Ready to merge` passes only if all of them do.
 
 - **Code**: unknown names, missing files and missing exports. It also runs the code that picks the graphics level against pretend fast, slow and capped machines
+- **Rules and balance**: plain Node tests in `tools/test`. A bot (`bot.mjs`) fights every battle many times over with good and bad timing, and fails a fight that has become too easy, too long or unfair
 - **Assets**: damaged models, props the code asks for that do not exist, and total size
 - **Playthrough**: a real browser starts a new game, walks, jumps, saves and continues, visits every entry point in both zones, and fights every battle with every enemy move
 - **Story**: plays the main story in order from the first morning to the credits, solving each dungeon puzzle on the way, and travels back and forth to see that memory does not pile up

@@ -1,5 +1,7 @@
 // OWNER: UI/story team. The main line, its objectives and where the compass should point.
 import { G } from '../core/ctx.js';
+import { WATCHES, watchesStood } from './watches.js';
+import { STRAY_IDS } from './strays.js';
 const f = k => !!G.state.flags[k];
 /** order matters: the log lists them top to bottom */
 export const QUEST_ORDER = ['wake', 'gate', 'skystair', 'undercroft', 'warden', 'ring', 'done'];
@@ -17,7 +19,9 @@ export const QUESTS = {
     { text: 'Face the Hollow Warden', done: () => f('warden_defeated'), at: { overworld: ['undercroft_door'], undercroft: ['warden_intro', 'boss_door'] } },
     { text: 'Take the Deep Shard', done: () => f('shard_deep'), at: { overworld: ['undercroft_door'], undercroft: ['shard_deep', 'boss_door'] } }] },
   ring: { title: 'Ring It', summary: 'Two shards, one bell, and something you ought to say out loud first.', goals: [{ text: 'Return to the bell tower and ring the Great Bell', at: { overworld: ['ring_bell', 'bell_tower'], undercroft: ['exit_portal', 'portal', 'exit', 'boss_door'] } }] },
-  done: { title: 'The Watch Is Kept', summary: 'The islands are up. The rota is on the door. Bram has Tuesdays off.', goals: [{ text: 'Look for echo feathers, or do nothing at all', at: {} }] },
+  done: { title: 'The Watch Is Kept', summary: 'The islands are up. The rota is on the door. Bram has Tuesdays off.', goals: [
+    { text: 'Stand the night watch with Gruff at the village gate', done: () => watchesStood() === WATCHES.length, at: { overworld: ['gruff'] } },
+    { text: 'Look for echo feathers and strays, or do nothing at all', at: {} }] },
 };
 /** The step the player is on right now: {id, title, text, index, total} */
 export function objective() {
@@ -33,6 +37,8 @@ export const FAVOURS = [
   { id: 'soup', title: 'Soup for the Hermit', from: 'Isolde', step: () => f('soup_done') ? { done: 1, text: 'The bowl came back empty. Isolde nearly smiled.' } : f('soup_eaten') ? { text: 'Return the empty bowl to Isolde.' } : f('soup_asked') ? { text: 'Carry Isolde\u2019s soup to Wick, out in the meadow.' } : null },
   { id: 'tab', title: 'An Old Tab', from: 'Ambrose', step: () => f('tab_done') ? { done: 1, text: 'Paid in full. Ambrose is lighter for it, if that is possible.' } : f('tab_paid') ? { text: 'Tell Ambrose, in the Undercroft, that he is square.' } : f('tab_asked') ? { text: 'Pay Ambrose\u2019s nine-glint tab at Isolde\u2019s inn.' } : null },
   { id: 'feathers', title: 'Echo Feathers', from: 'Wick', step: () => { if (!f('feathers_asked') && !featherCount()) return null; const n = featherCount(); return n >= 12 && f('feathers_12') ? { done: 1, text: 'All twelve. Wick has stopped speaking entirely.' } : { text: `${n} of 12 found. Wick trades for them at 3, 6 and 12.` }; } },
+  { id: 'strays', title: 'Pell\u2019s Book', from: 'Pell', step: () => { const n = G.state.strays.length, all = STRAY_IDS.length; return !n ? null : f('strays_' + all) ? { done: 1, text: 'Every stray is in the book. Some of the drawings are recognisable.' } : { text: `${n} of ${all} strays befriended. Pell has something for you at 4, 8 and ${all}.` }; } },
+  { id: 'watch', title: 'The Night Watch', from: 'Gruff', step: () => { const n = watchesStood(), all = WATCHES.length; return !f('t_watch_hello') ? null : n === all ? { done: 1, text: 'Six hours, six names on the rota. All of them are yours.' } : { text: `${n} of ${all} hours stood. Next is ${WATCHES[n].name}. Gruff keeps the rota at the village gate.` }; } },
 ];
 /** Feathers above ground are named ow_feather_*, those below uc_f_* */
 export const isFeather = id => /^(ow_feather|uc_f|feather)_/.test(id);

@@ -197,6 +197,50 @@ check('explore for all twelve echo feathers', async page => {
   assert(got.paid && got.gear === 1, 'Wick does not hand over the reward for twelve feathers');
 });
 
+check('explore the night watch and the prizes for strays', async page => {
+  await intoZone(page, 'overworld');
+  await page.evaluate(async () => {
+    const [{ setFlag, setQuest }, { WATCHES }, { STRAY_IDS, keepStray }, story, quests] = await Promise.all(['data/state', 'data/watches', 'data/strays', 'data/story', 'data/quests'].map(f => import(`/src/${f}.js`)));
+    setFlag('finished'); setFlag('t_gruff_done'); setQuest('done');
+    window.watch = { WATCHES, goal: () => quests.objective().text, favour: id => quests.FAVOURS.find(f => f.id === id).step(), strays: n => { for (const id of STRAY_IDS.slice(0, n)) if (!G.state.strays.some(s => s.id === id)) keepStray(id, 3); }, talk: who => { story.talkTo(who).catch(e => console.error(e)); return G.sim(.2); } };
+  });
+  page.doing = 'losing an hour';
+  await page.evaluate(() => watch.talk('gruff')); await simUntil(page, `G.battle.active && G.battle.ui.top`, { press: 'confirm', limit: 120, what: 'the first hour to begin' });
+  await page.evaluate(() => { const c = G.battle.combat; for (const h of c.heroes) h.hp = 1; for (const f of c.foes) f.str *= 50; }); await simUntil(page, `!G.battle.active && G.mode === 'field' && !G.flow.busy`, { press: 'confirm', limit: 200, what: 'the party to lose and wake up' });
+  assert(await page.evaluate(() => !G.state.flags.watch_1 && G.player.control && G.state.party.every(m => m.hp > 1)), 'a lost hour should count for nothing and cost nothing');
+  for (const id of await page.evaluate(() => watch.WATCHES.map(w => w.id))) {
+    page.doing = `standing ${id}`;
+    const r = await page.evaluate(async id => { const w = watch.WATCHES.find(w => w.id === id), had = G.state.equipment.length, goal = watch.goal(); await D.settle(); await watch.talk('gruff'); await D.until(() => G.state.flags[id] && D.calm(), 'the hour to be stood', 400); return { gear: G.state.equipment.length - had, want: w.prize.gear ? 1 : 0, goal }; }, id);
+    assert(r.gear === r.want, `${id} gave ${r.gear} pieces of gear instead of ${r.want}`); assert(/Gruff/.test(r.goal), 'the log should send the player to Gruff');
+  }
+  assert(await page.evaluate(() => watch.favour('watch').done && !/Gruff/.test(watch.goal())), 'six hours stood should close the night watch in the log');
+  page.doing = 'standing an hour again'; const again = await page.evaluate(async () => { const had = G.state.equipment.length, fights = G.state.stats.battles; await D.settle(); await watch.talk('gruff'); await D.until(() => G.state.stats.battles > fights && D.calm(), 'the hour to be stood again', 400); return G.state.equipment.length - had; });
+  assert(again === 0, 'a prize should be given only once');
+  page.doing = 'showing Pell the strays';
+  for (const [n, gear, chimes] of [[3, 0, 0], [4, 0, 1], [8, 1, 0], [12, 1, 0]]) {
+    const r = await page.evaluate(async n => { watch.strays(n); const g = G.state.equipment.length, c = G.state.chimes.length; for (let i = 0; i < 2; i++) { await D.settle(); await watch.talk('pell'); await D.settle('Pell to finish'); } return [G.state.equipment.length - g, G.state.chimes.length - c]; }, n);
+    assert(r[0] === gear && r[1] === chimes, `${n} strays earned ${r[0]} pieces of gear and ${r[1]} Chimes`);
+  }
+  assert(await page.evaluate(() => watch.favour('strays').done), 'all twelve strays should close the book in the log');
+});
+
+check('explore every talk with the speaker in view', async page => {
+  await intoZone(page, 'overworld');
+  await page.evaluate(async () => { const { setFlag, setQuest } = await import('/src/data/state.js'); setFlag('met_maren'); setQuest('skystair'); });
+  for (const id of ['maren', 'pell', 'isolde', 'gruff', 'wick']) {
+    page.doing = `talking to ${id}`;
+    const hidden = await page.evaluate(async id => {
+      const e = D.entity(id), r = e.radius + .8, bad = [], tried = [];
+      for (let i = 0; i < 8; i++) {
+        const a = i * Math.PI / 4; await D.put(e.pos.x + Math.sin(a) * r, e.pos.y + .3, e.pos.z + Math.cos(a) * r); if (G.player.focusE !== e) continue;
+        tried.push(i); D.tap('interact'); await G.sim(1.2); const cam = G.player.camera.position, face = e.pos.clone().setY(e.pos.y + 1.6 * (e.height / 2.2)), way = face.clone().sub(cam), hit = G.zone.physics.raycast(cam, way.clone().normalize(), way.length() - .3); if (hit) bad.push(i); await D.settle();
+      }
+      return { bad, tried: tried.length };
+    }, id);
+    assert(hidden.tried >= 2, `${id} can hardly be talked to`); assert(!hidden.bad.length, `a wall hides ${id} when Bram stands at side ${hidden.bad} of 8`);
+  }
+});
+
 check('explore the Tolling Road from the meadow to the finish', async page => {
   await intoZone(page, 'overworld');
   await page.evaluate(() => D.use('road_gate', () => G.zone.id === 'road', 'the gate to lead to the road'));
