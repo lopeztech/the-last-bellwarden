@@ -20,8 +20,8 @@ class SunShadow extends THREE.LightShadow {
   getViewportCount() { return this._faces ?? 2; }
   /** Called before each frame. The vista cascade is centred on the camera and holds only big scenery, so it is redrawn after moving a few units, not every frame. */
   plan(view, sunDir, tier) {
-    this._fr[0].min = tier.casterMin; this.split = tier.split; const c = _c.setFromMatrixPosition(view.matrixWorld), F = this._far ??= { c: new THREE.Vector3(1e9, 0, 0), d: new THREE.Vector3(), n: 0, w: 0 }; F.n++;
-    const redraw = !this.map || F.w !== this.mapSize.x || F.c.distanceToSquared(c) > 49 || F.d.distanceToSquared(sunDir) > 1e-5 || F.n > 600; if (redraw) { F.c.copy(c); F.d.copy(sunDir); F.w = this.mapSize.x; F.n = 0; } this._faces = redraw ? 2 : 1; this._redraw = redraw;
+    this._fr[0].min = tier.casterMin; this._fr[1].min = tier.farMin ?? 2.2; const step = tier.farStep ?? 7; this.split = tier.split; const c = _c.setFromMatrixPosition(view.matrixWorld), F = this._far ??= { c: new THREE.Vector3(1e9, 0, 0), d: new THREE.Vector3(), n: 0, w: 0 }; F.n++;
+    const redraw = !this.map || F.w !== this.mapSize.x || F.c.distanceToSquared(c) > step * step || F.d.distanceToSquared(sunDir) > 1e-5 || F.n > 600; if (redraw) { F.c.copy(c); F.d.copy(sunDir); F.w = this.mapSize.x; F.n = 0; } this._faces = redraw ? 2 : 1; this._redraw = redraw;
   }
   invalidate() { this._far = null; }
   getCamera(i = 0) { return this._cams[i]; } getMatrix(i = 0) { return this._mats[i]; } getFrustum(i = 0) { return this._fr[i]; }

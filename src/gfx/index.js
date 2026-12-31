@@ -9,7 +9,7 @@ import { SKY, createSky } from './sky.js';
 import { Post } from './post.js';
 import { WATER } from './water.js';
 import { tickFoliage, releaseFoliage } from './foliage.js';
-import { Pacer, guessTier } from './adapt.js';
+import { Pacer, guessTier, holdFirst } from './adapt.js';
 export { createSky, createMurk, createDistantIslands, createClouds } from './sky.js';
 
 /** What each tier really buys. mp = megapixel cap for the 3D view. dofDiv = how much smaller the background blur is drawn. lite = cheaper rock and brush shading.
@@ -17,8 +17,8 @@ export { createSky, createMurk, createDistantIslands, createClouds } from './sky
 export const TIERS = {
   high: { mp: 2.3, dpr: 1.5, split: 26, casterMin: .42, detail: .008, charD: 60, shadowEvery: 1, shadow: 1536, ao: true, aoSamples: 16, bloomLevels: 6, shafts: true, dof: true, smaa: 2, edges: true },
   medium: { mp: 1.45, dpr: 1.25, split: 20, casterMin: .6, detail: .014, charD: 42, shadowEvery: 2, shadow: 1024, ao: true, aoSamples: 8, bloomLevels: 5, shafts: true, dof: true, smaa: 1, edges: true },
-  light: { mp: 1.15, dpr: 1, split: 18, casterMin: .8, detail: .017, charD: 38, shadowEvery: 2, shadow: 1024, ao: false, bloomLevels: 5, shafts: true, dof: true, dofDiv: 4, smaa: 1, edges: true, lite: true },
-  low: { mp: .72, dpr: 1, split: 15, casterMin: 1.1, detail: .024, charD: 30, shadowEvery: 3, shadow: 640, ao: false, bloomLevels: 4, shafts: false, dof: false, smaa: 0, edges: false, lite: true },
+  light: { mp: 1.15, dpr: 1, split: 18, casterMin: .8, detail: .017, charD: 38, shadowEvery: 2, shadow: 1024, farMin: 3.4, farStep: 14, ao: false, bloomLevels: 5, shafts: true, dof: true, dofDiv: 4, smaa: 1, edges: true, lite: true },
+  low: { mp: .72, dpr: 1, split: 15, casterMin: 1.1, detail: .024, charD: 30, shadowEvery: 3, shadow: 640, farMin: 3.4, farStep: 14, ao: false, bloomLevels: 4, shafts: false, dof: false, smaa: 0, edges: false, lite: true },
 };
 const isCol = k => /^(sun|hemiSky|hemiGround|rim|fog|fogSun|low|skyTop|skyMid|skyLow|skyBelow|skySun|cloudLit|cloudShade|auroraC|shadowTint|highTint)$/.test(k);
 const parse = name => { const s = PRESETS[name] ?? (console.warn('no lighting preset', name), PRESETS.meadow), o = { name }; for (const k in s) o[k] = isCol(k) ? new THREE.Color(s[k]) : Array.isArray(s[k]) ? new THREE.Vector3(...s[k]).normalize() : s[k]; return o; };
@@ -35,7 +35,7 @@ export class Gfx {
   get card() { if (this._card === undefined) { const gl = this.renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); this._card = String((x && gl.getParameter(x.UNMASKED_RENDERER_WEBGL)) || gl.getParameter(gl.RENDERER) || ''); } return this._card; }
   get renderScale() { return this.pacer.scale; }
   /** what the player picked: 'auto' or a tier. Auto starts from a guess and moves between tiers; a picked tier stays, and only its resolution may ease down. */
-  setQuality(q) { const auto = !TIERS[q]; this.picked = auto ? 'auto' : q; this.pacer.set(auto ? guessTier(this.card, navigator.hardwareConcurrency) : q, auto); this.#useTier(); }
+  setQuality(q) { const auto = !TIERS[q]; this.picked = auto ? 'auto' : q; this.pacer.set(auto ? guessTier(this.card, navigator.hardwareConcurrency) : q, auto, holdFirst(this.card, navigator.hardwareConcurrency)); this.#useTier(); }
   #useTier() { const q = G.quality = this.pacer.tier; this.q = TIERS[q]; U.uLite.value = this.q.lite ? 1 : 0; document.body.dataset.gfx = q; if (!this._baked && G.assets?.props.size) { this._baked = true; for (const p of G.assets.props.values()) bakeBase(p); } for (const e of this.env.values()) this.#shadowSize(e); this.resize(); G.bus.emit('quality', q); }
   #shadowSize(e) { e.sun.shadow.mapSize.set(this.q.shadow, this.q.shadow); }
   resize() {
@@ -82,7 +82,7 @@ export class Gfx {
     const S = this._shake, sk = 1 - clamp((G.time.now - S.t) / S.d); let shook = false; if (S.a > 0 && sk > 0) { shook = true; _p.copy(c.position); _q.copy(c.quaternion); const a = S.a * sk * sk, t = G.time.now * 34 + S.s, n = (k, f) => Math.sin(t * f + k * 2.1) * .6 + Math.sin(t * f * 1.73 + k) * .4; _e.set(n(1, 1) * a * .035, n(2, .9) * a * .035, n(3, 1.1) * a * .05); c.quaternion.multiply(_qs.setFromEuler(_e)); c.position.x += n(4, 1) * a * .22; c.position.y += n(5, 1.1) * a * .22; c.updateMatrixWorld(true); }
     if ((this._n30 = ((this._n30 ?? 0) + 1) % 30) === 1 || G.manual) this.#adopt(G.scene); tickFoliage(G.scene); this.#detail(G.scene, c); c.updateMatrixWorld(); 
     // lower tiers refresh the shadow map every 2nd or 3rd frame; a camera jump or a new view always refreshes it
-    const cut = this._cut(c), sh = e.sun.shadow, due = cut || this._shE !== e || !sh.map || sh.map.width !== sh.mapSize.x * 2 || (this._shN = (this._shN ?? 0) + 1) >= this.q.shadowEvery; if (due) { this._shN = 0; this._shE = e; sh.plan(c, p.sunDir, this.q); } r.shadowMap.autoUpdate = due; this.post.setAO(G.scene, c, this.q.ao); this.#world(c); r.shadowMap.autoUpdate = true; if (WATER.seen) { if (cut) this.post.histValid = false; if (!this.post.histValid) { this.#history(c); r.shadowMap.autoUpdate = false; this.#world(c); r.shadowMap.autoUpdate = true; } this.#history(c); WATER.seen = false; } else this.post.histValid = false;
+    const cut = this._cut(c), sh = e.sun.shadow, due = cut || this._shE !== e || !sh.map || sh.map.width !== sh.mapSize.x * 2 || (this._shN = (this._shN ?? 0) + 1) >= (this.pacer.held ? 1 : this.q.shadowEvery); if (due) { this._shN = 0; this._shE = e; sh.plan(c, p.sunDir, this.q); } r.shadowMap.autoUpdate = due; this.post.setAO(G.scene, c, this.q.ao); this.#world(c); r.shadowMap.autoUpdate = true; if (WATER.seen) { if (cut) this.post.histValid = false; if (!this.post.histValid) { this.#history(c); r.shadowMap.autoUpdate = false; this.#world(c); r.shadowMap.autoUpdate = true; } this.#history(c); WATER.seen = false; } else this.post.histValid = false;
     this.post.finish(p, c, D, F.v, 0); if (shook) { c.position.copy(_p); c.quaternion.copy(_q); c.updateMatrixWorld(true); }
     this.stats.calls = r.info.render.calls; this.stats.triangles = r.info.render.triangles; if (w.active) { if (w.need) w.grab(r, this.w, this.h); w.render(r, this.w, this.h); }
   }
@@ -97,10 +97,13 @@ export class Gfx {
   #adopt(scene) { scene.traverse(o => { if (!o.isSkinnedMesh || o.frustumCulled || seen.has(o)) return; seen.add(o); const b = o.skeleton?.bones[0]; if (!b) return; o.updateWorldMatrix(true, false); b.updateWorldMatrix(true, false); const k = b.matrixWorld.getMaxScaleOnAxis(); _p.setFromMatrixPosition(b.matrixWorld); _p.y += k; o.boundingSphere = new THREE.Sphere(_p.clone(), 2.6 * k).applyMatrix4(_im.copy(o.matrixWorld).invert()); o.frustumCulled = true; }); }
   #world(c) { const r = this.renderer; r.setRenderTarget(this.post.scene); r.clear(); r.render(G.scene, c); }
   #history(c) { this.post.keepHistory(c); WATER.uHistC.value = this.post.histC.texture; WATER.uHistD.value = this.post.histD.texture; WATER.uHistVP.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); WATER.uHistOn.value = 1; }
+  /** the 0 key shows how the game is running, to read out or photograph when it stutters */
+  toggleMeter() { if (this.meter) { this.meter.remove(); this.meter = null; return; } this.meter = document.createElement('div'); this.meter.className = 'meter'; document.body.append(this.meter); this._mt = this._mn = this._mw = 0; }
+  #measure(sec) { this._mt += sec; this._mn++; this._mw = Math.max(this._mw, sec); if (this._mt < 1) return; this.meter.textContent = `${Math.round(this._mn / this._mt)} fps, longest frame ${Math.round(this._mw * 1000)} ms. ${G.quality}${this.pacer.held ? ', steady 30' : ''}, ${this.w} x ${this.h}, ${this.stats.calls} draws`; this._mt = this._mn = this._mw = 0; }
   /** hand the length of each ordinary frame to the pacer, and follow what it decides */
   #watch() {
     const now = performance.now(), sec = (now - (this._last ?? now)) / 1000; this._last = now; if (!(sec > 0)) return;          // the loop's own dt is capped, so measure
-    this.stats.ms = damp(this.stats.ms, Math.min(1.5, sec) * 1000, 2, Math.min(1.5, sec)); if (!this.auto || document.hidden || this.covered || !(G.mode === 'field' || G.mode === 'battle')) { this.pacer.pause(); return; }
+    if (this.meter) this.#measure(sec); this.stats.ms = damp(this.stats.ms, Math.min(1.5, sec) * 1000, 2, Math.min(1.5, sec)); if (!this.auto || document.hidden || this.covered || !(G.mode === 'field' || G.mode === 'battle')) { this.pacer.pause(); return; }
     if (!this.pacer.frame(sec)) return; if (this.pacer.tier !== G.quality) this.#useTier(); else this.resize();
   }
 }

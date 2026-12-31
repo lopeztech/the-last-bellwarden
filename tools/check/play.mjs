@@ -155,6 +155,8 @@ check('a save keeps its Graphics choice, and Auto suits the machine', async page
   for (const [what, settings, want] of [['a new player', null, 'auto/light'], ['an older save on the old default', { quality: 'high' }, 'auto/light'], ['an older save set to low', { quality: 'low' }, 'low/low'], ['a player who picked high', { quality: 'high', graphics: 'high' }, 'high/high']]) {
     const got = await start(settings); assert(got === want, `${what} got ${got}, expected ${want}`);
   }
+  await start(null); assert(await page.evaluate(() => G.gfx.pacer.held), 'a 2018 MacBook Air should start at a steady 30 frames a second');
+  await page.keyboard.press('0'); assert(await page.evaluate(() => !!document.querySelector('.meter')), 'the 0 key should show the frame rate'); await page.keyboard.press('0');
   // what Auto learnt has to outlive walking into another zone
   const kept = await page.evaluate(() => { G.ui.setSetting('graphics', 'auto'); G.gfx.pacer.step = 2; G.gfx.resize(); G.bus.emit('zone', 'overworld'); return `${G.quality} at ${G.gfx.renderScale}`; });
   assert(kept === 'light at 0.76', `after a zone change Auto was ${kept}`);
