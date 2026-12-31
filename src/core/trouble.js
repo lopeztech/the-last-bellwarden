@@ -1,6 +1,8 @@
 // What happens when something breaks: remember it, and tell the player plainly instead of freezing.
 import { G } from './ctx.js';
 import { VERSION } from '../version.js';
+import { save } from '../data/state.js';
+import { askResume, calm } from './device.js';
 const LOG = 'bellfall.trouble.v1', KEEP = 10;
 let shown = false, streak = 0;
 
@@ -17,7 +19,7 @@ export function notice(title, text) {
   const el = document.createElement('div'); el.className = 'trouble'; el.setAttribute('role', 'alertdialog');
   el.innerHTML = '<div class="cbox metal"><h2></h2><p></p><div class="cbs"><button class="btn main">Reload the game</button></div></div>';
   el.querySelector('h2').textContent = title; el.querySelector('p').textContent = text;
-  const b = el.querySelector('button'); b.onclick = () => location.reload(); document.body.append(el); b.focus();
+  const b = el.querySelector('button'); b.onclick = () => { askResume(); location.reload(); }; document.body.append(el); b.focus();
 }
 
 /** Wraps one frame. One bad frame is logged and play goes on; sixty in a row bring up the notice. */
@@ -33,7 +35,7 @@ export function guard(frame) {
 }
 
 export function watch(canvas) {
-  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); note('graphics context lost', G.zone?.id); notice('The graphics have stopped', 'The computer took the graphics back, often because it was low on memory. Your last save is safe.'); });
+  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); if (calm()) save(true); note('graphics context lost', G.zone?.id); notice('The graphics have stopped', 'The computer took the graphics back, often because it was low on memory. Your game is safe.'); });
   addEventListener('unhandledrejection', e => note(e.reason, 'promise'));
   addEventListener('error', e => note(e.error ?? e.message, 'script'));
 }

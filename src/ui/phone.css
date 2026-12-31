@@ -1,0 +1,52 @@
+/* The game on a phone. Held sideways it uses the full layout at a smaller scale; held upright it asks to be turned.
+   --sl and --sr are the strips beside the notch, --sb the home bar. */
+:root{--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-bottom,0px)}
+html,body{overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
+button{touch-action:manipulation}
+.hparty,.hobj,.tcol,.tfoot,.bt-cmd,.bt-order{margin-left:var(--sl)}
+.hglint,.htoasts,.bt-party,#ui .hmenu,#ui .tb{margin-right:var(--sr)}
+.mframe{padding-left:max(1rem,var(--sl));padding-right:max(1rem,var(--sr))}
+.dbox{margin-bottom:var(--sb)}
+
+/* touch buttons: the thumb rests on Jump; the rest sit round it */
+.touch .tb{width:56px;height:56px;transition:opacity .15s,transform .1s}.tb.dn{transform:scale(.92)}.tb svg{width:28px;height:28px}
+.touch .b2{right:22px;bottom:34px;width:78px!important;height:78px!important}.touch .b2 svg{width:36px;height:36px}
+.touch .b1{right:112px;bottom:24px;width:64px!important;height:64px!important}
+.touch .b3{right:98px;bottom:98px}.touch .b4{right:26px;bottom:124px}
+.touch .b5{right:186px;bottom:30px;width:64px!important;height:64px!important;background:#e9b44c!important;color:#1a1204!important;opacity:0;pointer-events:none!important;transform:scale(.7)}
+.touch .b5.can{opacity:1;pointer-events:auto!important;transform:none}
+.touch .b6{right:166px;bottom:104px;opacity:0;pointer-events:none!important}.touch .b6.can{opacity:1;pointer-events:auto!important}.touch .b6.held{background:#ff6b57d9!important}
+.tstick.far i{background:#ffe2a0;box-shadow:0 0 0 6px #ffe2a055}
+.tguide{position:absolute;left:calc(74px + var(--sl));bottom:74px;width:0;height:0;opacity:.75;transition:opacity .4s}.tguide::before{content:"";position:absolute;inset:-56px;border-radius:50%;border:2px dashed #fff4dc77}.tguide i{position:absolute;inset:-22px;border-radius:50%;background:#fff4dc44}.touch.used .tguide{opacity:0}
+body[data-device=touch] .mhints,body[data-device=touch] .mq,body[data-device=touch] .chint,body[data-device=touch] .tfoot>.hint{display:none}
+body[data-device=touch] .hprompt{pointer-events:auto}
+
+@media (max-height:500px) and (orientation:landscape){
+  html{font-size:13px}
+  .hparty,body[data-device=touch] .hparty{left:1rem;top:5.6rem;bottom:auto;flex-direction:column;gap:.3rem;transform-origin:0 0;transform:scale(.88)}
+  .hud.calm .hparty{transform:scale(.88) translateX(-1rem)}
+  body[data-device=touch] .hmenu{top:1rem;right:1rem;width:44px;height:44px}.hglint{right:calc(1.6rem + 48px)}.htoasts{top:4.6rem}
+  .dbox{padding-left:13.4rem}
+  .hprompt{bottom:auto;top:62%}.hmark{margin-top:1.4rem}
+  .tcol{gap:1.1rem;width:min(34rem,50vw)}.titem{min-height:44px;font-size:1.6rem!important;padding-top:.3rem!important;padding-bottom:.3rem!important}
+  .mtab,.mclose{min-height:40px;min-width:40px}.mframe{padding-top:.5rem;padding-bottom:max(.5rem,var(--sb))}.mfoot{padding-top:.3rem}.mbody{padding:.6rem 0;gap:1rem}
+  .mbody[data-tab=party]{grid-template-columns:14rem minmax(0,1fr) 25rem}.mcard{gap:.45rem;padding:1rem 1.2rem}.cap h2{font-size:1.9rem}
+  .row{padding:.5rem .9rem;min-height:36px}.btn,.cbtn{min-height:42px}.dbox{min-height:7rem}
+  .runcard{padding:1rem 2rem}.runcard .medal{width:4.6rem;height:4.6rem}.runlines{margin:.5rem auto .7rem}
+}
+.turnme{display:none}
+@media (orientation:portrait) and (max-width:560px) and (pointer:coarse){
+  .turnme{position:fixed;inset:0;z-index:98;display:grid;place-items:center;align-content:center;gap:1.4rem;background:#0b1428;color:#fff4dc;text-align:center;font-size:1.4rem;padding:2rem}
+  .turnme i{width:5.4rem;height:9rem;border:.3rem solid #e9b44c;border-radius:1rem;animation:turnme 2.4s ease-in-out infinite}@keyframes turnme{0%,25%{transform:none}60%,100%{transform:rotate(-90deg)}}
+}
+@media (prefers-reduced-motion:reduce){.turnme i{animation:none;transform:rotate(-90deg)}}
+
+/* fingers have no Back key, so battle menus show one */
+#ui .bt-back{display:none;position:absolute;left:calc(1.3rem + var(--sl));top:4.4rem;align-items:center;gap:.5rem;min-height:44px;padding:0 1.2rem;background:#0d1b2ee6;box-shadow:inset 0 0 0 .1rem #e9b44caa;border-radius:.4rem;font-weight:700;font-size:1.1rem;pointer-events:auto;z-index:3}
+#ui .bt-back .tap{display:none}
+body[data-device=touch] #ui .bt:has(.bt-cmd:is(.d2,.d3,.aiming):not(.sus) .bt-menu) .bt-back{display:flex}
+.onroad .hparty{display:none}
+#ui .dialogue.out{pointer-events:none}   /* a closing talk must not swallow the next touch */
+/* in a phone's browser, its own bars take a fifth of the height */
+@media (max-height:350px) and (orientation:landscape){html{font-size:11px}.tfoot,.mfoot{display:none}.titem{min-height:38px}}
+@media (max-height:500px) and (orientation:landscape){html #ui .bt-i{min-height:38px}html .bt-mt{margin-bottom:.2rem}html .bt-menu{padding:.5rem .7rem .55rem}}   /* battle.css loads later, so these need the extra word to win */

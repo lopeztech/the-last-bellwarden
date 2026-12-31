@@ -2,9 +2,10 @@
 // Nothing here touches three.js or the page, so tools/check/adapt.mjs can test it against pretend machines.
 
 /** The tier to start on. gpu is the name the browser gives; some browsers hide it, so the core count is the fallback. */
-export function guessTier(gpu = '', cores = 8) {
+export function guessTier(gpu = '', cores = 8, phone = false) {
   const s = gpu.toLowerCase();
   if (/swiftshader|llvmpipe|software|basic render/.test(s)) return 'low';
+  if (phone) return 'light';                                                // fast chips, but little memory: a phone stops a page that takes too much
   if (/\barc\b/.test(s)) return 'high';
   if (/intel/.test(s)) return 'light';                                      // HD, UHD and Iris: built into the processor, sharing its memory and heat
   if (/apple gpu/.test(s) || !s) return cores <= 4 ? 'light' : 'high';      // Safari says this on every Mac, old Intel ones included

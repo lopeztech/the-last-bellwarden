@@ -7,16 +7,20 @@ const PAD = { 0: ['jump', 'confirm'], 1: ['pound', 'cancel'], 2: ['attack'], 3: 
 export class Input {
   constructor(canvas) {
     this.canvas = canvas; this.down = new Set(); this.hit = new Set(); this.queue = []; this.move = { x: 0, y: 0 }; this.look = { x: 0, y: 0 }; this.acc = { x: 0, y: 0 }; this.wheel = 0; this._w = 0;
-    this.pad = new Set(); this.device = 'keyboard'; this.touch = { move: null, look: null }; this.virtual = new Set(); this.sens = 1; this.invertY = false; this.dragging = false;
+    this.pad = new Set(); this.device = matchMedia('(pointer: coarse)').matches ? 'touch' : 'keyboard'; this.touch = { move: null, look: null }; this.virtual = new Set(); this.sens = 1; this.invertY = false; this.dragging = false;
     addEventListener('keydown', e => { if (e.code === 'Digit0' && !e.repeat && !(e.target instanceof HTMLInputElement)) G.gfx?.toggleMeter(); const a = KEYS[e.code]; if (!a) return; if (!(e.target instanceof HTMLInputElement)) e.preventDefault(); this.device = 'keyboard'; if (!e.repeat) this.press(a, e.code); if (e.code === 'Space') this.press('confirm', e.code, e.repeat); if (e.code === 'KeyE' && !e.repeat) this.press('confirm', e.code); });
     addEventListener('keyup', e => { const a = KEYS[e.code]; if (a) this.release(a, e.code); if (e.code === 'Space' || e.code === 'KeyE') this.release('confirm', e.code); });
-    addEventListener('blur', () => { this.down.clear(); this.virtual.clear(); });
-    canvas.addEventListener('mousedown', e => { canvas.focus(); this.device = 'keyboard'; if (G.mode === 'field') { if (e.button === 0) { if (document.pointerLockElement === canvas) this.press('attack', 'm0'); else this.lockPointer(); } if (e.button === 2) this.press('lock', 'm2'); } this.dragging = true; });
+    addEventListener('blur', () => this.letGo());
+    canvas.addEventListener('mousedown', e => { if (this.tapped) return; canvas.focus(); this.device = 'keyboard'; if (G.mode === 'field') { if (e.button === 0) { if (document.pointerLockElement === canvas) this.press('attack', 'm0'); else this.lockPointer(); } if (e.button === 2) this.press('lock', 'm2'); } this.dragging = true; });
     addEventListener('mouseup', () => { this.dragging = false; this.release('attack', 'm0'); this.release('lock', 'm2'); });
-    addEventListener('mousemove', e => { if (document.pointerLockElement === canvas || (this.dragging && G.mode === 'field')) { this.acc.x -= e.movementX * .0026; this.acc.y -= e.movementY * .0022; } });
+    addEventListener('mousemove', e => { if (document.pointerLockElement === canvas || (this.dragging && G.mode === 'field' && !this.tapped)) { this.acc.x -= e.movementX * .0026; this.acc.y -= e.movementY * .0022; } });
     canvas.addEventListener('contextmenu', e => e.preventDefault());
     canvas.addEventListener('wheel', e => { this._w += Math.sign(e.deltaY); e.preventDefault(); }, { passive: false });
   }
+  /** Forget everything held down: the keys or fingers may be gone when the player comes back */
+  letGo() { this.down.clear(); this.virtual.clear(); this.touch.move = null; this.touch.look = null; }
+  /** A tap is followed by a pretend mouse click. True if that is what this is. */
+  get tapped() { return performance.now() - (this.lastTouch ?? -1e4) < 900; }
   lockPointer() { try { const p = this.canvas.requestPointerLock?.(); p?.catch?.(() => { }); } catch { } }        // refusal is fine: dragging also looks
   freePointer() { try { document.exitPointerLock?.(); } catch { } }
   press(a, src = 'v', repeat) { if (!repeat) this.down.add(a + '|' + src); if (!repeat) this.queue.push(a); }
