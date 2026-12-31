@@ -32,6 +32,6 @@ export async function fingers(page) {
 export const awkward = page => page.evaluate(() => [...document.querySelectorAll('#ui button')].map(e => {
   const r = e.getBoundingClientRect(), s = getComputedStyle(e); if (!r.width || s.visibility === 'hidden' || s.pointerEvents === 'none' || !e.checkVisibility({ opacityProperty: true })) return null;
   let box = e.parentElement; while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
-  const out = !box && (r.left < 40 || r.right > innerWidth - 40 || r.top < 0 || r.bottom > innerHeight), small = Math.min(r.width, r.height) < 30;
+  const out = !box && (r.left < 40 || r.right > innerWidth - 40 || r.top < 0 || r.bottom > innerHeight), small = Math.min(r.width, r.height) < 34;
   return out || small ? `${e.textContent.trim() || e.className} (${out ? 'off the edge' : 'too small'}: ${[r.x, r.y, r.width, r.height].map(Math.round)})` : null;
 }).filter(Boolean));
