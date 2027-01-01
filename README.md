@@ -41,7 +41,7 @@ A one-thumb running level for a phone held upright (`src/world/dash.js`): Leo ru
 
 ## Releases
 
-`npm run build` packs the Sky Run alone into `dist/`, with nothing fetched from anywhere else. That is what goes into the iPhone app and the desktop download. `npm run build:page` packs both games into `dist-page/` for the game's web page.
+`npm run build` packs the Sky Run alone into `dist/`, with nothing fetched from anywhere else. That is what goes into the iPhone app and the desktop download. `npm run build:page` packs both games into `dist-page/` for the game's web page. `npm run build:itch` packs the Sky Run into `dist-itch.zip`, ready to upload to itch.io as a browser game. There the game runs inside itch.io's page, where an iPhone may forget progress, so its title offers to open the game on its own page.
 
 The packer leaves out every prop and animation that the packed code does not name (`tools/art.mjs`), so write those names out in full. The repo keeps whole art kits, and a new prop needs no other step. The playthrough uses the trimmed art too, so a missing prop fails it.
 

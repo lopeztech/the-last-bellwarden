@@ -63,6 +63,12 @@ export async function runTitle(ui) {
       ADVENTURE
         ? item('Sky Run', 'New. Hold your phone upright', () => end('run'), '.trun')
         : item('Play', null, () => end('run'), '.trun'),
+      // inside another site's page (itch.io shows games that way), an iPhone forgets what the game keeps once the browser closes
+      !ADVENTURE &&
+        window.top !== window &&
+        item('Open on its own page', 'So your progress is kept', () =>
+          window.open(location.href, '_blank', 'noopener'),
+        ),
       old
         ? item('Earlier game', `${QUESTS[old.quest]?.title ?? ''}, ${clock(old.playtime)}`, async () => {
             const c = await confirmBox(

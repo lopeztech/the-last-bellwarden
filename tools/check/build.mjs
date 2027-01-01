@@ -2,6 +2,7 @@
 //   dist/       the release: the running level alone, on a phone held upright
 //   dist-page/  the web page: the adventure as well
 import { existsSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { ROOT } from '../page.mjs';
@@ -110,6 +111,80 @@ async function packed(folder, device, files, play) {
     console.error(`The game packed in ${folder} is broken:\n  ` + [...new Set(wrong)].slice(0, 15).join('\n  '));
   } else console.log(`The game packed in ${folder} plays offline: ${asked} requests, all its own.`);
 }
+/** The release inside another site's page and in a folder of it, as itch.io shows browser games */
+async function framed() {
+  const server = await serve(ROOT),
+    context = await browser.newContext(UPRIGHT),
+    page = await context.newPage(),
+    wrong = [],
+    outer = createServer((_, res) =>
+      res
+        .writeHead(200, { 'content-type': 'text/html' })
+        .end(
+          `<!DOCTYPE html><meta name="viewport" content="width=device-width"><body style="margin:0"><iframe allow="autoplay; fullscreen" style="border:0;width:100vw;height:100vh;display:block" src="${server.url}dist/index.html?q=low"></iframe>`,
+        ),
+    );
+  await new Promise(r => outer.listen(0, '127.0.0.1', r));
+  page.on('pageerror', e => wrong.push(`page error: ${e.message}`));
+  page.on('response', r => {
+    if (r.status() >= 400) wrong.push(`${r.status()} for ${r.url()}`);
+  });
+  await page.addInitScript(() => {
+    let g;
+    Object.defineProperty(window, 'G', {
+      get: () => g,
+      set(v) {
+        g = v;
+        g.manual = true;
+      },
+    });
+  });
+  try {
+    await page.goto(`http://localhost:${outer.address().port}/`); // another site, as far as a browser can tell
+    const game = page.frames().find(f => f.url().includes('/dist/')),
+      until = async (what, limit = 60) => {
+        for (let t = 0; t < limit; t++) {
+          if (await game.evaluate(w => new Function(`return ${w}`)(), what)) return;
+          await game.evaluate(() => G.sim(0.5));
+        }
+        throw new Error(`waited for ${what}`);
+      };
+    await game.waitForFunction(() => window.G?.ready || window.G?.failed, null, { timeout: 90_000 });
+    await until(`document.querySelector('.titem')`);
+    await game.evaluate(() => G.sim(2));
+    const [own] = await Promise.all([
+      context.waitForEvent('page', { timeout: 15_000 }),
+      game.locator('.titem', { hasText: 'Open on its own page' }).tap(),
+    ]);
+    if (own.url() !== game.url() && (await own.waitForURL(game.url(), { waitUntil: 'commit' })))
+      wrong.push(`its own page is ${own.url()}`);
+    await own.close();
+    await game.locator('.trun').tap();
+    await until(`G.zone?.id === 'dash' && G.mode === 'field' && !G.flow.busy`);
+    const F = await fingers(page, UPRIGHT_NOTCH),
+      step = s => game.evaluate(s => G.sim(s), s);
+    await F.press(9, 200, 600);
+    await step(0.1);
+    await F.lift(9);
+    await step(0.3);
+    if (await game.evaluate(() => G.zone.run.state !== 'running')) wrong.push('a tap did not start the run');
+    await F.press(9, 200, 600);
+    for (const x of [218, 242, 260]) await F.move(9, x, 604);
+    await F.lift(9);
+    await step(0.05);
+    if (await game.evaluate(() => G.zone.run.lane !== 2)) wrong.push('a swipe did not change lane');
+    await game.evaluate(() => G.draw());
+  } catch (e) {
+    wrong.push(e.message);
+  }
+  await context.close();
+  server.close();
+  outer.close();
+  if (wrong.length) {
+    failed = true;
+    console.error("The release does not play inside another site's page:\n  " + [...new Set(wrong)].join('\n  '));
+  } else console.log("The release plays inside another site's page, and opens on its own.");
+}
 const chimes = page =>
   page.evaluate(() => {
     G.audio.play('glint');
@@ -126,6 +201,7 @@ await packed('dist', UPRIGHT, 30, async ({ page, is, until, start }) => {
   is(/Music/.test(rows) && !/Battle speed|Guiding light/.test(rows), 'Settings should hold only what the run uses');
   await F.tap('.stc .btn', 'Done');
   await until(`!document.querySelector('.stc')`);
+  is(!/its own page/.test(words), 'the game offers its own page when it is on it');
   is(!/Kay Lousberg/.test(words), 'the art credit belongs in About, not on the title');
   await F.tap('.titem', 'About');
   is(
@@ -184,5 +260,6 @@ await packed('dist-page', { ...PHONE, hasTouch: false, isMobile: false }, 45, as
   });
   is(await page.evaluate(() => !!localStorage.getItem('bellfall.save.v1')), 'the save was not kept');
 });
+await framed();
 await browser.close();
 if (failed) process.exit(1);
