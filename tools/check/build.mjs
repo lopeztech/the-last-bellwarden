@@ -235,10 +235,21 @@ await packed('dist', UPRIGHT, 22, async ({ page, is, until, start }) => {
     await page.evaluate(() => /Kay Lousberg/.test(document.querySelector('.about').textContent)),
     'About names no artist',
   );
+  await F.tap('.about .btn', 'Copy my progress');
+  const mine = await page.evaluate(() => document.querySelector('.atext').textContent);
+  is(/Days played: 0/.test(mine) && /Furthest road: none yet/.test(mine), `progress before the first run: "${mine}"`);
+  await F.tap('.about .btn', 'Privacy');
+  await page
+    .waitForFunction(() => /collects nothing/.test(document.querySelector('.atext').textContent))
+    .catch(() => is(false, 'About does not show the privacy policy'));
   await F.tap('.about .btn', 'Done');
   await until(`!document.querySelector('.about')`);
   await F.tap('.titem', 'Play');
   await until(`G.zone?.id === 'dash' && G.mode === 'field' && !G.flow.busy`);
+  is(
+    await page.evaluate(() => JSON.parse(localStorage.getItem('bellfall.days.v1'))?.days === 1),
+    'the day was not counted',
+  );
   await F.tapAt(200, 600);
   is(await page.evaluate(() => G.zone.run.state === 'running'), 'a tap did not start the run');
   await F.swipe(200, 600, 60, 8);

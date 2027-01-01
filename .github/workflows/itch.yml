@@ -1,0 +1,51 @@
+name: itch.io
+
+# Puts the game on itch.io after every merge to main whose checks all passed. It sends the very package those checks played.
+# It does nothing until the repository has the variable ITCH_GAME (such as someone/leos-egg) and the secret BUTLER_API_KEY. README.md says how.
+on:
+  workflow_run:
+    workflows: [Checks]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency: itch
+
+permissions:
+  actions: read
+
+jobs:
+  upload:
+    name: Upload to itch.io
+    if: >-
+      vars.ITCH_GAME != '' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      # By hand, it takes the newest merge that passed
+      - name: Find the package
+        id: run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.event.workflow_run.id }}
+        run: |
+          RUN=${RUN:-$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/checks.yml/runs?branch=main&event=push&status=success&per_page=1" --jq '.workflow_runs[0].id')}
+          echo "id=$RUN" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: leo-and-the-dragons-egg
+          run-id: ${{ steps.run.outputs.id }}
+          github-token: ${{ github.token }}
+      # butler is itch.io's own upload tool: https://itch.io/docs/butler/
+      - name: Get butler
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/butler.zip" https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default
+          unzip -q "$RUNNER_TEMP/butler.zip" -d "$RUNNER_TEMP/butler"
+          chmod +x "$RUNNER_TEMP/butler/butler"
+      - name: Upload
+        env:
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+          GAME: ${{ vars.ITCH_GAME }}
+        run: |
+          "$RUNNER_TEMP/butler/butler" push dist "$GAME:web" --userversion "$(ls dist/app)" --if-changed

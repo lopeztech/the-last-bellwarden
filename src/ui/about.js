@@ -3,6 +3,9 @@ import { GAME } from '../data/names.js';
 import { G } from '../core/ctx.js';
 import { h } from './dom.js';
 import { report } from '../core/trouble.js';
+import { daysPlayed } from '../core/days.js';
+import { load } from '../world/dash/growth.js';
+import { ROADS } from '../world/dash/course.js';
 import { VERSION } from '../version.js';
 import { sells, restore } from '../core/edition.js';
 
@@ -16,6 +19,16 @@ const PAID = {
   failed: 'The store could not be reached. Try again in a while.',
 };
 
+/** The whole policy travels with the packed game too, as the App Store asks */
+async function privacy() {
+  try {
+    const r = await fetch('./privacy.txt');
+    if (r.ok) return await r.text();
+  } catch {
+    /* not packed */
+  }
+  return PRIVACY;
+}
 /** The licenses travel with the packed game. From source they are in vendor/licenses. */
 async function licenses() {
   try {
@@ -35,6 +48,20 @@ async function copy(text) {
   } // some browsers refuse; the text is on the screen to select
 }
 
+/** What somebody trying the game out can send to whoever asked them to: whether they came back, and how far they came */
+function progress() {
+  const d = daysPlayed(),
+    s = load(),
+    far = ROADS.filter(r => s.tries[r.id]).pop();
+  return [
+    `${GAME} ${VERSION}`,
+    `Days played: ${d.days}${d.days ? ` (first ${d.first}, last ${d.last})` : ''}`,
+    `Runs: ${s.runs}, finished: ${s.finished}`,
+    `Furthest road: ${far?.name ?? 'none yet'}`,
+    `Days of Today's Road finished: ${s.stamps}`,
+  ].join('\n');
+}
+
 export function aboutCard(ui) {
   return new Promise(done => {
     const text = h('pre.atext', { hidden: true }),
@@ -44,6 +71,12 @@ export function aboutCard(ui) {
       text.hidden = false;
       text.scrollTop = 0;
       el.classList.add('reading');
+    };
+    const share = async t => {
+      show(t);
+      said.textContent = (await copy(t))
+        ? 'Copied. Paste it into a message to whoever gave you the game.'
+        : 'Select the text above to copy it.';
     };
     const button = (label, onclick, cls = '') => h('button.btn' + cls, { nav: true, onclick }, label);
     const el = h(
@@ -59,18 +92,17 @@ export function aboutCard(ui) {
         h(
           'div.cbs',
           button('Done', () => end(), '.main'),
-          button('Copy a problem report', async () => {
-            const t = report();
-            show(t);
-            said.textContent = (await copy(t))
-              ? 'Copied. Paste it into a message to whoever gave you the game.'
-              : 'Select the text above to copy it.';
-          }),
+          button('Copy my progress', () => share(progress())),
+          button('Copy a problem report', () => share(report())),
           sells() &&
             button('I have paid before', async () => {
               said.textContent = 'Asking the store\u2026';
               said.textContent = PAID[await restore()];
             }),
+          button('Privacy', async () => {
+            said.textContent = '';
+            show(await privacy());
+          }),
           button('Licenses', async () => {
             said.textContent = '';
             show(await licenses());
