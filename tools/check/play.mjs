@@ -310,6 +310,47 @@ check(
   PHONE,
 );
 
+check(
+  'story talk can be skipped with one tap, and nothing it gives is lost',
+  async page => {
+    await intoZone(page, 'overworld');
+    const r = await page.evaluate(async () => {
+      let taps = 0;
+      const pass = async until => {
+        for (let t = 0; t < 40 && !until(); t += 0.2) {
+          const b = document.querySelector('.dialogue:not([hidden]) .dskip:not([hidden])');
+          if (b && G.mode !== 'field' && !G.ui.dlg.skip) {
+            b.click();
+            taps++;
+          } else if (!G.ui.dlg.active && G.mode !== 'field') D.tap('confirm'); // the card that says Odile has joined
+          await G.sim(0.2);
+        }
+      };
+      const { talkTo } = await import('/src/data/story.js');
+      talkTo('maren');
+      await G.sim(0.5);
+      await pass(() => G.state.quest === 'gate' && G.mode === 'field');
+      const met = { taps, quest: G.state.quest, odile: !!G.state.flags.odile_joined, mode: G.mode };
+      // a choice is never passed over
+      G.state.flags.t_isolde_gate = true;
+      talkTo('isolde');
+      await G.sim(0.4);
+      document.querySelector('.dskip:not([hidden])')?.click();
+      await G.sim(2);
+      met.choices = document.querySelectorAll('.dchoices .cbtn').length;
+      met.button = !document.querySelector('.dskip').hidden;
+      return met;
+    });
+    assert(
+      r.quest === 'gate' && r.mode === 'field' && r.odile,
+      `skipping lost part of the story: ${JSON.stringify(r)}`,
+    );
+    assert(r.taps <= 3, `one scene took ${r.taps} taps to skip`);
+    assert(r.choices === 2 && !r.button, 'a choice was passed over, or can be');
+  },
+  PHONE,
+);
+
 check('explore every door in the village and get an answer', async page => {
   await intoZone(page, 'overworld');
   const silent = await page.evaluate(async () => {
@@ -1113,6 +1154,58 @@ check('look at every hour of the day', async page => {
   await simUntil(page, `G.battle.active && G.battle.ui.top`, { limit: 90, what: 'the first turn' });
   judge('battle-night', await photograph(page), OUT, LIGHT_BUDGET);
 });
+check('look at Toast, the egg and the Ashmother', async page => {
+  await intoZone(page, 'overworld', 'high');
+  const r = await page.evaluate(async () => {
+    const { createActor } = await import('/src/actors/character.js'),
+      { Egg } = await import('/src/actors/dragons.js'),
+      at = G.player.position.clone().setY(G.player.position.y + 60), // up in the open, where nothing stands in the way
+      bad = [],
+      add = (o, x, y, z, yaw) => {
+        o.root.position.set(at.x + x, at.y + y, at.z + z);
+        o.root.rotation.y = yaw;
+        G.scene.add(o.root);
+        return o;
+      },
+      mother = add(createActor('mother_dragon'), -3, 1, -12, 0.55),
+      toast = add(createActor('baby_dragon'), -1.3, 0, 1.6, 0.4),
+      grown = add(createActor('baby_dragon', { growth: 1 }), 1.5, 0, 1.2, -0.4),
+      egg = add(new Egg(), -2.3, 0, 0.6, 0);
+    // every clip plays, ends if it should, and never tears the shape apart
+    for (const a of [mother, toast]) {
+      let n = 0;
+      a.root.traverse(m => {
+        if (m.isMesh) n += (m.geometry.index?.count ?? m.geometry.attributes.position.count) / 3;
+        if (m.isMesh && m.geometry.attributes.position.array.some(Number.isNaN)) bad.push(`${a.id} has a hole`);
+        const d = m.isSkinnedMesh && m.geometry.attributes.normal;
+        for (let i = 0; d && i < d.count; i++)
+          if (!(Math.hypot(d.getX(i), d.getY(i), d.getZ(i)) > 0.1)) return bad.push(`${a.id} has a spark`);
+      });
+      if (n > 25000) bad.push(`${a.id} has ${n} triangles`);
+      for (const clip of [...a.LOOPS, 'Roar', 'Fire']) {
+        let ended = false;
+        a.play(clip, { loop: a.LOOPS.includes(clip), onEnd: () => (ended = true) });
+        for (let i = 0; i < 90; i++) a.update(1 / 30);
+        if (a.currentName !== clip) bad.push(`${a.id} has no ${clip}`);
+        if (!a.LOOPS.includes(clip) && !ended) bad.push(`${a.id} never ends ${clip}`);
+      }
+    }
+    mother.play('Roar', { loop: false });
+    toast.play('Cheer', { loop: false });
+    for (let i = 0; i < 40; i++) [mother, toast, grown, egg].forEach(a => a.update(1 / 30));
+    G.player.shot({
+      pos: at.clone().set(at.x, at.y + 1.9, at.z + 7),
+      look: at.clone().set(at.x, at.y + 2.2, at.z),
+      fov: 46,
+      dur: 0,
+    });
+    await G.sim(0.1);
+    return bad;
+  });
+  assert(!r.length, r.join('; '));
+  judge('dragons', await photograph(page), OUT);
+});
+
 check('look at every arena', async page => {
   await open(page, '&dev=1&zone=none', 'high');
   for (const [arena, id] of Object.entries(ARENAS)) {

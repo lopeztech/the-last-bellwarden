@@ -67,16 +67,19 @@ export class Dialogue {
       html: '<svg viewBox="0 0 24 26"><path d="M12 2c-4 0-5.300 3-5.500 7C6.300 14 5 16 3 18.500h18C19 16 17.700 14 17.500 9 17.300 5 16 2 12 2z" fill="currentColor"/><circle cx="12" cy="21.500" r="2.400" fill="currentColor"/></svg>',
     });
     this.choices = h('div.dchoices');
+    this.skip = false; // the rest of this scene is being passed over, up to the next choice
+    this.skipB = h('button.dskip', { html: `Skip ${gl('menu')}`, onclick: () => this.#skip() });
     this.box = h('div.dbox.metal', this.name, h('div.dportrait', this.pt), h('div.dbody', this.txt), this.more);
     this.el = h(
       'div.dialogue',
       {
         hidden: true,
         onpointerdown: e => {
-          if (!e.target.closest('.dchoices')) this.tap = true;
+          if (!e.target.closest('.dchoices, .dskip')) this.tap = true;
         },
       },
       this.choices,
+      this.skipB,
       this.box,
     );
     ui.root.append(this.el);
@@ -90,7 +93,7 @@ export class Dialogue {
     if (typeof lines === 'string') lines = [lines];
     if (!Array.isArray(lines)) lines = [lines];
     lines = lines.filter(Boolean).map(parseLine);
-    if (!lines.length) return 0;
+    if (!lines.length || (this.skip && !lines.some(l => l.choices))) return 0;
     const prev = G.mode;
     if (prev !== 'title' && prev !== 'ending') G.mode = 'dialogue';
     G.input.freePointer();
@@ -128,7 +131,19 @@ export class Dialogue {
     }
     return r;
   }
+  /** Passes over what is left of the scene. The story still runs, so nothing it gives or changes is lost, and a choice still waits for an answer. */
+  #skip() {
+    const L = this.line;
+    if (!L || L.l.choices) return;
+    this.skip = true;
+    G.audio.play('ui_confirm');
+    this.line = null;
+    L.done(0);
+  }
   #line(l) {
+    if (this.skip && !l.choices) return Promise.resolve(0);
+    this.skip = false;
+    this.skipB.hidden = !!l.choices;
     const id = castId(l.who),
       C = CAST[id] ?? { name: l.who ?? '', pitch: 1, color: '#fff4dc' };
     const nar = !C.name;
@@ -200,11 +215,16 @@ export class Dialogue {
   update(dt) {
     const L = this.line,
       i = G.input;
+    if (!this.active && G.mode !== 'cutscene' && G.mode !== 'dialogue') this.skip = false;
     if (!L) return;
     if (L.frame === G.time.frame) return;
     if (L.nav) {
       this.tap = false;
       this.nav.update(dt);
+      return;
+    }
+    if (i.consume('menu') && !L.l.choices) {
+      this.#skip();
       return;
     }
     const go = i.consume('confirm') | i.consume('attack') | (this.tap ? 1 : 0);

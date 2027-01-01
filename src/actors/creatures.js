@@ -18,6 +18,7 @@ import {
   bump,
 } from './creatures_lib.js';
 import { dress } from './creature_looks.js';
+import { BabyDragon, MotherDragon } from './dragons.js';
 import { HollowWarden } from './creatures_warden.js';
 
 // ------------------------------------------------------------------ Murkling: a bell-shaped blob of Murk, its mouth a bell-shaped crack of light
@@ -1274,6 +1275,8 @@ export const CREATURES = {
   gloomwisp: o => new Gloomwisp(o),
   thornback: o => new Thornback(o),
   hollow_warden: o => new HollowWarden(o),
+  baby_dragon: o => new BabyDragon(o),
+  mother_dragon: o => new MotherDragon(o),
 }; // id -> builder
 export function createCreature(id, o) {
   const c = CREATURES[id](o);
