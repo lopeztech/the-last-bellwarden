@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { ROOT } from '../page.mjs';
 import { serve } from './serve.mjs';
+import { VERSION } from '../../src/version.js';
 
 const dist = join(ROOT, 'dist');
 if (!existsSync(join(dist, 'index.html'))) {
@@ -70,6 +71,10 @@ try {
   await page.waitForFunction(() => window.G?.ready || window.G?.failed, null, { timeout: 90_000 });
   is(await page.evaluate(() => !G.failed), 'the game did not start');
   const before = asked;
+  is(
+    await page.evaluate(v => document.querySelector('script[type=module]').src.includes(`/app/${v}/`), VERSION),
+    'the script is not in a folder named for its version, so browsers could keep an old one',
+  );
   await until(`document.querySelector('.titem')`);
   await until(`document.querySelector('.intro')`, 'confirm');
   await until(`G.zone && !document.querySelector('.intro:not(.leaving)')`, 'cancel');
