@@ -23,7 +23,7 @@ export function helm(run, { chase = true } = {}) {
             : run.lesson,
     );
   if (to !== run.lane) run.act(to < run.lane ? 'left' : 'right');
-  const gap = run.course.road.gaps.find(g => g.a > run.d - 0.1),
+  const gap = run.course.gaps.find(g => g.a > run.d - 0.1),
     there = Math.abs(run.off - (run.lane - 1) * LANE) < 0.9;
   if (gap && gap.a - run.d < 1.1 && run.grounded) run.act('jump');
   if (!next || !there || !run.grounded) return;

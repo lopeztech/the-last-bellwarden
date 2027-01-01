@@ -255,6 +255,27 @@ export const SHAPES = {
       stoneBlock(1.3, 0.8, 0.9, -0.1, 2.48, 0, 0.14, 0x372f58, 0x7a6ea0, 13, 0.14),
     ]),
 };
+/** Planks over every gap. show(open): takes them away where a run has its gaps. */
+export function planks(zone, road) {
+  const all = road.gaps.map((g, i) => {
+    const gs = [],
+      n = Math.round((g.b - g.a) / 0.62),
+      step = (g.b - g.a) / n;
+    for (let k = 0; k < n; k++) {
+      const d = g.a + (k + 0.5) * step;
+      gs.push(
+        stoneBlock(HALF * 2 + 0.3, 0.2, step - 0.07, 0, -0.1, 0, 0, C.wood, C.woodHi, i * 9 + k, 0.03).applyMatrix4(
+          placing(road).stand(d),
+        ),
+      );
+    }
+    const m = new THREE.Mesh(merge(gs), paint());
+    m.receiveShadow = true;
+    zone.root.add(m);
+    return m;
+  });
+  return { all, show: open => all.forEach((m, i) => (m.visible = !open.includes(road.gaps[i]))) };
+}
 /** shapes: {kind: a function that builds it}. The place may have its own look for each kind. */
 /** paints: materials for the kinds that are not plainly painted */
 export function hurdles(zone, road, shapes = SHAPES, paints = {}) {

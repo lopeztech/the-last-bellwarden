@@ -74,7 +74,7 @@ export class Dash {
     return this.h <= 0 && this.vy <= 0 && !this.#gap();
   }
   #gap(d = this.d) {
-    return this.course.road.gap(d);
+    return this.course.gaps.find(g => d > g.a && d < g.b);
   }
   go() {
     if (this.state === 'ready') this.state = 'running';
