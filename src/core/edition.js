@@ -7,7 +7,10 @@
 import { note } from './trouble.js';
 
 const KEY = 'bellfall.owned.v1'; // so the game opens without a network
-const PAID = new Set(['undercroft']); // the Undercroft and the ending that follows it
+const PAID = new Set([
+  'undercroft', // and the ending that follows it
+  'dash:vault', // the roads of the Sky Run above the meadow
+]);
 /** Where someone wakes if their save is in a part they do not own, as after a refund */
 export const FREE_SPOT = { zone: 'overworld', spawn: 'undercroft_door' };
 
@@ -58,7 +61,7 @@ export async function checkOwned(wait = 4000) {
 }
 /** Is there anything to buy here at all? */
 export const sells = () => !!shop();
-export const locked = zone => !!shop() && !paid && PAID.has(zone);
+export const locked = place => !!shop() && !paid && PAID.has(place);
 
 /** The price in the store's own words, or null if the store cannot be reached */
 export async function price() {

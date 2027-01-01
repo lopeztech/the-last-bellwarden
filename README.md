@@ -37,7 +37,7 @@ To run them yourself: `npm ci`, `npx playwright install chromium`, then `npm run
 
 ### The Sky Run
 
-A one-thumb running level for a phone held upright (`src/world/dash.js`): Leo runs with Toast, a baby dragon, on his helmet and the mother behind them (`src/world/dash/dragons.js`). Its rules are plain code with no drawing (`src/world/dash/rules.js`), so `tools/test/dashbot.mjs` can play 60 different layouts in the plain tests and fail any that cannot be finished without a knock. It keeps its own record under `bellfall.dash.v1` and never touches the adventure's save.
+A one-thumb running level for a phone held upright (`src/world/dash.js`): Leo runs with Toast, a baby dragon, on his helmet and the mother behind them (`src/world/dash/dragons.js`). Its rules are plain code with no drawing (`src/world/dash/rules.js`), so `tools/test/dashbot.mjs` can play 60 different layouts of each road in the plain tests and fail any that cannot be finished without a knock. The roads are data (`ROADS` in `src/world/dash/course.js`), each with a hurdle of its own; what a road looks like is in `src/world/dash/places.js`. Reaching the end of a road three times opens the next, and every road gets faster and fuller over its first fifteen runs. It keeps its own record under `bellfall.dash.v1` and never touches the adventure's save.
 
 ## Releases
 

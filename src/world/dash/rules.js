@@ -1,6 +1,6 @@
 // The rules of the Sky Run: lanes, jumping, rolling, knocks, the dragon behind and the strays ahead. Pure state, no drawing.
 import { clamp, damp } from '../../core/ctx.js';
-import { LANE, FINISH, START, GAPS, GIFTS, giftOf, pace } from './course.js';
+import { LANE, FINISH, START, GIFTS, giftOf, offOf, pace } from './course.js';
 
 const JUMP = 9.8,
   FALL = 30,
@@ -14,6 +14,10 @@ const JUMP = 9.8,
 export const BEHIND = { far: 17, near: 3.2 };
 const BREATH = 5;
 const NEAR = 9; // seconds she stays close after a knock
+const HEED = 4.6, // a lesson is given this far before what it is about, and the run stands still here until it is done
+  HALT = 1.8;
+/** What each kind of hurdle teaches */
+const TEACHES = { wall: 'side', low: 'jump', bar: 'roll', log: 'log', blade: 'blade' };
 
 /** What the player may choose after a run, and what each step of it does */
 export const UPGRADES = {
@@ -24,40 +28,49 @@ export const UPGRADES = {
 };
 
 export class Dash {
-  /** course from layOut, ranks {upgrade: steps}, learned {side, jump, roll} */
-  constructor(course, ranks = {}, learned = {}) {
+  /** course from layOut, ranks {upgrade: steps}, learned {side, jump, roll, log}. gift: knocks forgiven on top of those earned */
+  constructor(course, ranks = {}, learned = {}, gift = 0) {
     Object.assign(this, { course, learned });
     this.ranks = { hands: 0, ear: 0, heart: 0, friends: 0, ...ranks };
     Object.assign(this, { state: 'ready', time: 0, d: START, lane: 1, off: 0, h: 0, vy: 0, roll: 0, slow: 0 });
-    Object.assign(this, { near: 0, safe: 0, hearts: this.ranks.heart, ward: false, magnet: 0, ram: 0 });
-    Object.assign(this, { glints: 0, knocks: 0, caught: [], lesson: null, wish: null, wishT: 0, behind: BEHIND.far });
+    Object.assign(this, { near: 0, safe: 0, hearts: this.ranks.heart + gift, ward: false, magnet: 0, ram: 0 });
+    Object.assign(this, {
+      glints: 0,
+      knocks: 0,
+      caught: [],
+      lesson: null,
+      about: null,
+      wish: null,
+      wishT: 0,
+      behind: BEHIND.far,
+    });
     this.left = course.glints.map(g => ({ ...g, taken: false }));
     this.rows = course.rows.map(r => ({ ...r, broken: [false, false, false], met: false }));
     this.strays = course.strays.map(s => ({ ...s, state: 'waiting', off: (s.lane - 1) * LANE, hop: 0, turn: 0 }));
     this.news = [];
   }
   get speed() {
-    return this.state === 'running'
-      ? pace(this.d, this.course.run) * (this.slow > 0 ? 0.62 : 1) * (this.lesson ? 0.3 : 1)
-      : 0;
+    if (this.state !== 'running') return 0;
+    const v = pace(this.d, this.course.run, this.course.road) * (this.slow > 0 ? 0.62 : 1);
+    if (!this.lesson) return v;
+    return v * 0.3 * clamp((this.about.d - this.d - HALT) * 2);
   }
   get grounded() {
     return this.h <= 0 && this.vy <= 0 && !this.#gap();
   }
   #gap(d = this.d) {
-    return GAPS.find(g => d > g.a && d < g.b);
+    return this.course.road.gap(d);
   }
   go() {
     if (this.state === 'ready') this.state = 'running';
   }
   /** 'left' | 'right' | 'jump' | 'roll'. Returns whether it was taken at once. */
   act(a) {
-    if (this.state !== 'running') return false;
+    if (this.state !== 'running' || (this.lesson && !this.#heeds(a))) return false;
     if (a === 'left' || a === 'right') {
       const to = clamp(this.lane + (a === 'left' ? -1 : 1), 0, 2);
       if (to === this.lane) return false;
       this.lane = to;
-      this.#learn('side');
       this.#tell('side');
       return true;
     }
@@ -65,12 +78,10 @@ export class Dash {
       this.vy = JUMP;
       this.h = Math.max(this.h, 0.01);
       this.roll = 0;
-      this.#learn('jump');
       this.#tell('jump');
       return true;
     }
     if (a === 'roll') {
-      this.#learn('roll');
       if (this.grounded) {
         this.roll = ROLL;
         this.#tell('roll');
@@ -82,9 +93,27 @@ export class Dash {
     this.wishT = a === 'roll' ? 0.5 : BUFFER;
     return false;
   }
-  #learn(what) {
-    this.learned[what] = true;
-    if (this.lesson === what) this.lesson = null;
+  /** During a lesson only what it asks for counts. Returns whether that was it. */
+  #heeds(a) {
+    const r = this.about,
+      to = this.lane + (a === 'left' ? -1 : a === 'right' ? 1 : 0);
+    if (this.lesson !== 'side') {
+      const step = to !== this.lane && to >= 0 && to < 3,
+        also = (this.lesson === 'log' && (step || a === 'jump')) || (this.lesson === 'blade' && step);
+      if (a !== this.lesson && !also) return false;
+    } else if (to === this.lane || to < 0 || to > 2) return false;
+    else if (r.kinds[to] === 'wall') return Math.abs(r.lane - to) < Math.abs(r.lane - this.lane); // one lane nearer to the way through
+    this.lesson = null;
+    return true;
+  }
+  /** Stops for whoever has yet to learn what the row ahead needs, and is not already doing it */
+  #teach(r, ahead) {
+    const what = TEACHES[r.kinds[this.lane]];
+    if (this.lesson || !what || this.learned[what] || ahead < HALT - 0.1 || ahead > HEED) return;
+    if (!this.grounded || this.roll > 0 || this.safe > 0 || this.ram > 0) return;
+    this.lesson = what;
+    this.about = r;
+    this.#tell('lesson', { act: what, to: what === 'side' ? Math.sign(r.lane - this.lane) : 0 });
   }
   #tell(what, more) {
     this.news.push({ what, ...more });
@@ -102,7 +131,7 @@ export class Dash {
     const to = (this.lane - 1) * LANE,
       most = SLIDE * dt;
     this.off += clamp(to - this.off, -most, most);
-    this.#air(this.lesson ? dt * 0.3 : dt);
+    this.#air(dt);
     if (this.wish && this.wishT > 0 && this.grounded) {
       const w = this.wish;
       this.wish = null;
@@ -146,16 +175,20 @@ export class Dash {
     for (const r of this.rows) {
       const ahead = r.d - this.d;
       if (ahead > 14) break;
-      if (r.teach && !this.learned[r.teach] && ahead > 0.9 && ahead < 4.6 && !this.lesson) {
-        this.lesson = r.teach;
-        this.#tell('lesson', { act: r.teach });
+      this.#teach(r, ahead);
+      if (ahead < -0.45 && !r.met) {
+        r.met = true;
+        // getting past unhurt is what shows that it is understood
+        const what =
+          TEACHES[r.kinds[this.lane]] ??
+          (r.kinds.includes('log') ? 'log' : r.kinds.includes('blade') ? 'blade' : r.kinds.includes('wall') && 'side');
+        if (what && this.safe <= 0 && !r.broken.some(Boolean)) this.learned[what] = true;
       }
-      if (ahead < 0 && this.lesson === r.teach) this.lesson = null;
       // Toast's fire reaches a little way ahead
       if (ahead < -0.45 || ahead > (this.ram > 0 ? BREATH : 0.45)) continue;
       r.kinds.forEach((k, i) => {
-        if (!k || r.broken[i] || Math.abs(this.off - (i - 1) * LANE) > WIDE) return;
-        if (k === 'low' && this.h > LOW) return;
+        if (!k || r.broken[i] || Math.abs(this.off - offOf(r, i, ahead)) > WIDE) return;
+        if ((k === 'low' || k === 'log') && this.h > LOW) return;
         if (k === 'bar' && this.roll > 0 && this.h < 0.4) return;
         if (this.safe > 0 && !this.ram) return;
         r.broken[i] = true;

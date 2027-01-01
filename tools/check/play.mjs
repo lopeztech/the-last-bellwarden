@@ -881,6 +881,7 @@ check(
     await sim(page, 1);
     await still(page, 'run-ready');
     assert(await page.evaluate(() => G.zone.run.state === 'ready'), 'the run should wait for a tap');
+    assert(!/null|undefined/.test(await page.evaluate(() => G.ui.root.textContent)), 'the screen shows a word of code');
     await F.tapAt(200, 600);
     assert(await page.evaluate(() => G.zone.run.state === 'running'), 'a tap did not start the run');
 
@@ -890,6 +891,14 @@ check(
     assert((await did())[0] === 2, 'a swipe to the right did not change lane');
     await F.swipe(200, 600, -60, 8);
     assert((await did())[0] === 1, 'a swipe to the left did not change lane');
+    await F.swipe(200, 600, 60, 8);
+    for (const far of [80, 200]) {
+      await F.swipe(300, 600, -far, 8);
+      assert((await did())[0] === 1, `a swipe of ${far} points should be one lane`);
+      await F.swipe(100, 600, far, 8);
+      assert((await did())[0] === 2, `a swipe of ${far} points should be one lane`);
+    }
+    await F.swipe(200, 600, -60, 8);
     assert(
       await page.evaluate(() => {
         const P = G.player;
@@ -911,9 +920,14 @@ check(
     const at = await page.evaluate(() => G.zone.run.d);
     await sim(page, 1);
     await reach('the pause card');
-    assert(await page.evaluate(d => G.mode === 'menu' && G.zone.run.d === d, at), 'the run goes on while paused');
+    const paused = await page.evaluate(() => [G.mode, G.zone.run.d, G.zone.run.state]);
+    assert(paused[0] === 'menu' && paused[1] === at, `the run goes on while paused: from ${at} to ${paused}`);
     await F.tap('.dcard .btn', 'Keep running');
     assert(await page.evaluate(() => G.mode === 'field'), 'the run did not go on');
+    await page.evaluate(() => dispatchEvent(new Event('blur'))); // a call comes in
+    await sim(page, 0.3);
+    assert(await page.evaluate(() => G.mode === 'menu'), 'an interruption should pause the run');
+    await F.tap('.dcard .btn', 'Keep running');
 
     page.doing = 'running to the end';
     await runOn(page, `R.strays[0].state === 'running' && R.strays[0].d - R.d < 9`);
@@ -970,6 +984,103 @@ check(
   },
   UPRIGHT,
 );
+check(
+  'explore the roads of the Sky Run: opening the morning meadow, and running it',
+  async page => {
+    await page.addInitScript(() => {
+      if (!localStorage.getItem('bellfall.dash.v1'))
+        localStorage.setItem(
+          'bellfall.dash.v1',
+          JSON.stringify({ v: 1, runs: 4, finished: 2, learned: { side: true, jump: true, roll: true } }), // as 0.23.0 kept it
+        );
+    });
+    await intoZone(page, 'dash', 'light');
+    const F = await fingers(page, UPRIGHT_NOTCH);
+    const kept = () => page.evaluate(() => JSON.parse(localStorage.getItem('bellfall.dash.v1')));
+    const memory = () => page.evaluate(() => (G.draw(), G.gfx.renderer.info.memory.geometries));
+    await sim(page, 1);
+    assert(await page.evaluate(() => G.zone.way.id === 'sunset'), 'the first road should be the sunset bridge');
+
+    page.doing = 'a road that is still shut';
+    await F.tap('.dmap');
+    await sim(page, 0.4);
+    assert(await page.evaluate(() => document.querySelector('.droad.meadow').disabled), 'the meadow should be shut');
+    await F.tap('.dcard .btn', 'Back');
+    assert(await page.evaluate(() => G.zone.run.state === 'ready'), 'looking at the map should not start the run');
+
+    page.doing = 'opening the meadow';
+    await F.tapAt(200, 300);
+    await page.evaluate(() => (G.zone.run.d = 640));
+    await runOn(page, `R.state !== 'running'`);
+    await simUntil(page, `document.querySelector('.dcard')`, { limit: 8, what: 'the card' });
+    await sim(page, 0.5);
+    if (await page.evaluate(() => !!document.querySelector('.dpick'))) await F.tap('.dpick');
+    await sim(page, 0.2);
+    await still(page, 'roads-opened');
+    await F.tap('.dcard .btn', 'Go to Morning Meadow');
+    await sim(page, 0.5);
+    await still(page, 'roads-map');
+    await F.tap('.droad.meadow');
+    await simUntil(page, `G.zone?.way?.id === 'meadow' && G.mode === 'field' && !G.flow.busy`, { what: 'the meadow' });
+    await sim(page, 1);
+    await still(page, 'roads-meadow');
+    assert((await kept()).road === 'meadow', 'the road picked was not kept');
+    const first = await memory();
+
+    page.doing = 'running through the meadow';
+    await F.tapAt(200, 300);
+    await simUntil(page, `G.zone.run.lesson === 'log'`, { limit: 20, what: 'the lesson on logs' });
+    await sim(page, 1);
+    await still(page, 'roads-log');
+    await runOn(page, `R.state !== 'running'`);
+    assert(await page.evaluate(() => G.zone.run.state === 'done'), 'the steady player should reach the end');
+    await simUntil(page, `document.querySelector('.dcard')`, { limit: 8, what: 'the card' });
+    await sim(page, 0.5);
+    if (await page.evaluate(() => !!document.querySelector('.dpick'))) await F.tap('.dpick');
+    const now = await kept();
+    assert(now.ends.sunset === 3 && now.ends.meadow === 1, `the finishes were kept as ${JSON.stringify(now.ends)}`);
+    assert(now.learned.log, 'the log lesson should be over');
+
+    page.doing = 'going back and forth between the roads';
+    const go = async id => {
+      await page.evaluate(async () => {
+        const b = document.querySelector('.dmap');
+        if (!document.querySelector('.dcard')) b.click();
+        else [...document.querySelectorAll('.dcard .btn')].find(x => x.textContent === 'Roads').click();
+        await G.sim(0.3);
+      });
+      await F.tap(`.droad.${id}`);
+      await simUntil(page, `G.zone?.way?.id === '${id}' && G.mode === 'field' && !G.flow.busy`, { what: id });
+      await sim(page, 0.5);
+    };
+    await go('sunset');
+    await go('meadow');
+    const last = await memory();
+    assert(last <= first * 1.1 + 5, `geometries on the meadow: ${first}, and after coming back ${last}`);
+  },
+  UPRIGHT,
+);
+check('explore the old vault of the Sky Run from end to end', async page => {
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      'bellfall.dash.v1',
+      JSON.stringify({
+        v: 1,
+        runs: 9,
+        road: 'vault',
+        learned: { side: true, jump: true, roll: true },
+        ends: { sunset: 3, meadow: 3 },
+      }),
+    ),
+  );
+  await intoZone(page, 'dash');
+  assert(await page.evaluate(() => G.zone.way.id === 'vault'), 'this should be the vault');
+  await page.evaluate(() => (G.zone.run.go(), G.zone.hud.go()));
+  await simUntil(page, `G.zone.run.lesson === 'blade'`, { limit: 20, what: 'the lesson on blades' });
+  await runOn(page, `R.state !== 'running'`);
+  const end = await page.evaluate(() => [G.zone.run.state, G.zone.run.knocks, !!G.zone.run.learned.blade].join());
+  assert(end === 'done,0,true', `the run through the vault ended ${end}`);
+});
 check('explore the Sky Run with keys, over and over, without piling up memory', async page => {
   await intoZone(page, 'dash');
   const tap = key =>
@@ -995,7 +1106,7 @@ check('explore the Sky Run with keys, over and over, without piling up memory', 
       await page.evaluate(async () => {
         document.querySelector('.dpick')?.click();
         await G.sim(0.3);
-        document.querySelector('.dcard .btn.main').click();
+        [...document.querySelectorAll('.dcard .btn')].find(b => b.textContent === 'Run again').click();
         await G.sim(1.5);
         G.draw();
         G.zone.run.go();
@@ -1203,19 +1314,29 @@ check('look at the light tier', async page => {
 });
 check('look at the Sky Run', async page => {
   await intoZone(page, 'dash', 'light');
-  for (const d of [60, 380, 700]) {
-    page.doing = `${d} units along`;
-    await page.evaluate(d => {
-      const R = G.zone.run;
-      R.go();
-      R.d = d;
-      R.safe = 9;
-      R.time = 5;
-      G.zone.view.cut = true;
-      G.zone.hud.go();
-      return G.sim(0.1);
-    }, d);
-    judge(`dash-${d}`, await photograph(page), OUT, LIGHT_BUDGET);
+  for (const road of ['sunset', 'meadow', 'vault']) {
+    await page.evaluate(road => {
+      localStorage.setItem(
+        'bellfall.dash.v1',
+        JSON.stringify({ v: 1, runs: 9, road, tries: {}, ends: { sunset: 9, meadow: 9 } }),
+      );
+      if (G.zone.way.id !== road) G.flow.goto('dash').catch(e => console.error(e));
+    }, road);
+    await simUntil(page, `G.zone?.way?.id === '${road}' && G.mode === 'field' && !G.flow.busy`, { what: road });
+    for (const d of [60, 380, 700]) {
+      page.doing = `${road}, ${d} units along`;
+      await page.evaluate(d => {
+        const R = G.zone.run;
+        R.go();
+        R.d = d;
+        R.safe = 9;
+        R.time = 5;
+        G.zone.view.cut = true;
+        G.zone.hud.go();
+        return G.sim(0.1);
+      }, d);
+      judge(`dash-${road === 'sunset' ? '' : `${road}-`}${d}`, await photograph(page), OUT, LIGHT_BUDGET);
+    }
   }
 });
 
@@ -1709,8 +1830,9 @@ check(
   PHONE,
 );
 
-check('explore up to the end of the free part, then pay', async page => {
-  await page.addInitScript(() => {
+/** A make-believe shop */
+const openTill = page =>
+  page.addInitScript(() => {
     const T = (window.till = { asked: 0, has: false, down: false, next: 'cancelled' });
     window.bramShop = {
       price: async () => {
@@ -1726,6 +1848,58 @@ check('explore up to the end of the free part, then pay', async page => {
       restore: async () => T.has,
     };
   });
+check('explore the Sky Run up to its free end, then pay', async page => {
+  await openTill(page);
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('bellfall.dash.v1'))
+      localStorage.setItem(
+        'bellfall.dash.v1',
+        JSON.stringify({ v: 1, runs: 9, road: 'meadow', ends: { sunset: 3, meadow: 3 } }),
+      );
+  });
+  await intoZone(page, 'dash');
+  await page.setViewportSize(UPRIGHT.viewport);
+  const ask = async () => {
+    await page.evaluate(async () => {
+      document.querySelector('.dmap').click();
+      await G.sim(0.3);
+      document.querySelector('.confirm:not(.leaving) .droad.vault').click();
+    });
+    await simUntil(
+      page,
+      `document.querySelector('.confirm:not(.leaving) .offer .btn.main')?.textContent.includes('US$')`,
+      {
+        limit: 5,
+        what: 'the offer',
+      },
+    );
+    await sim(page, 0.3);
+  };
+  const press = t =>
+    page.evaluate(async t => {
+      [...document.querySelectorAll('.confirm:not(.leaving) .offer .btn')].find(b => b.textContent.includes(t)).click();
+      await G.sim(0.4);
+    }, t);
+  await ask();
+  await page.waitForTimeout(400); // the map before it fades by the clock
+  await page.screenshot({ path: `${OUT}/offer-roads.png` });
+  await press('Not now');
+  assert(
+    await page.evaluate(() => G.zone.way.id === 'meadow' && G.mode === 'field' && G.zone.run.state === 'ready'),
+    'somebody who would rather not should be back at the start of their road',
+  );
+  page.doing = 'paying';
+  await ask();
+  await page.evaluate(() => (window.till.next = 'bought'));
+  await press('US$4.99');
+  await simUntil(page, `G.zone.way.id === 'vault' && G.mode === 'field' && !G.flow.busy`, { what: 'the vault' });
+  page.doing = 'after a refund';
+  await intoZone(page, 'dash'); // this shop has forgotten the payment
+  assert(await page.evaluate(() => G.zone.way.id === 'meadow'), 'after a refund the last free road should be there');
+});
+
+check('explore up to the end of the free part, then pay', async page => {
+  await openTill(page);
   await intoZone(page, 'overworld');
   await page.evaluate(() => {
     G.player.surfaced = true;

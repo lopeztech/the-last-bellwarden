@@ -1,10 +1,40 @@
 // One beat of story after each run, of three lines at most. It is on the card that is shown anyway, so it never holds the next run up.
-const BEATS = [
-  ['Toast', 'Mama!', 'Leo', "I'm not your mama. That's your mama."],
-  ['Pell', "He's the colour of toast. He's called Toast.", 'Leo', "We're not keeping him."],
-  ['Odile', "One dragon's egg, stolen. You are holding the evidence.", 'Leo', "It's asleep."],
-  ['Sable', "Who'd steal an egg? Terrible person, probably.", 'Odile', 'You have gone red.'],
-  ['Leo', 'She had us. Right there. And she missed.', 'Maren', "Dragons don't miss, love."],
+const BEATS = {
+  sunset: [
+    ['Toast', 'Mama!', 'Leo', "I'm not your mama. That's your mama."],
+    ['Pell', "He's the colour of toast. He's called Toast.", 'Leo', "We're not keeping him."],
+    ['Leo', 'She had us. Right there. And she missed.', 'Maren', "Dragons don't miss, love."],
+    ['Odile', "One dragon's egg, stolen. You are holding the evidence.", 'Leo', "It's asleep."],
+    ['Sable', "Who'd steal an egg? Terrible person, probably.", 'Odile', 'You have gone red.'],
+  ],
+  // why her fire misses comes out here, before anything is asked of the player's purse
+  meadow: [
+    ['Pell', 'Toast ate a scarecrow.', 'Leo', 'Was it on fire?', 'Pell', 'It is now.'],
+    ['Maren', 'Odd. Every side path is burnt shut. Only the road up is left.'],
+    ['Leo', "She could have caught us ten times. She isn't hunting us.", 'Maren', 'No, love. She is walking you home.'],
+    [
+      'Sable',
+      'If someone dropped an egg, hypothetically, would they be in trouble?',
+      'Odile',
+      'Hypothetically, hold out your hands.',
+    ],
+    ['Odile', 'Something is following the dragon.', 'Leo', 'Another dragon?', 'Odile', 'No. Something with no shadow.'],
+  ],
+  vault: [
+    ['Pell', 'Who leaves axes swinging in a cellar?', 'Odile', 'Someone who has lost a key and his temper.'],
+    ['Sable', 'All right. It was me. I took the egg. Then I dropped it on Leo.', 'Leo', 'From how high?'],
+    ['Toast', 'Dark man.', 'Leo', 'What dark man?', 'Maren', 'He has no shadow, and he wants yours, small one.'],
+    ['Maren', 'Her fire kept him off the road. We ran indoors, where she cannot reach.', 'Leo', 'Ah.'],
+    ['Pell', 'She has torn the roof open.', 'Leo', 'For us?', 'Maren', 'For him.'],
+  ],
+};
+const LOST = [
+  ['Leo', 'Ow.', 'Toast', 'Mama!', 'Leo', "Don't cheer for her."],
+  ['Maren', 'Sit still. It is only your eyebrows.'],
+  ['Leo', 'She had me. Then she put me down.', 'Pell', 'Maybe you taste bad.'],
+  ['Odile', 'One singed cape. That is the third this week.'],
+  ['Pell', 'You were winning until you were not.', 'Leo', 'Thank you, Pell.'],
+  ['Maren', 'Not a scratch on you. Funny sort of hunt.'],
 ];
 const LATER = [
   ['Toast', 'Mama?', 'Leo', 'Still no.'],
@@ -12,5 +42,5 @@ const LATER = [
   ['Maren', 'She never singes the road, you know. Only the edges.'],
   ['Odile', 'I have listed him as luggage.', 'Toast', 'Mama!'],
 ];
-/** [who, what they say, ...] for the card after run number `run`, counted from 1 */
-export const tale = run => BEATS[run - 1] ?? LATER[(run - 1 - BEATS.length) % LATER.length];
+/** [who, what they say, ...] for the card after a run: the story goes on with the `n`th finish of a road, and a lost run, the `n`th try, has lines of its own */
+export const tale = (road, n, won) => (won ? (BEATS[road]?.[n - 1] ?? LATER[n % LATER.length]) : LOST[n % LOST.length]);

@@ -218,11 +218,23 @@ await packed('dist', UPRIGHT, 30, async ({ page, is, until, start }) => {
   is(await page.evaluate(() => G.zone.run.lane === 2), 'a swipe did not change lane');
   await page.evaluate(() => G.draw());
   is(await chimes(page), 'sound failed');
-  // with nobody steering, she soon catches up
+  // with nobody steering, and no lesson left to wait for, she soon catches up
+  await page.evaluate(() => Object.assign(G.zone.run.learned, { side: true, jump: true, roll: true }));
   await until(`document.querySelector('.dcard .btn, .dpick')`);
   const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('bellfall.dash.v1')));
   is(kept?.runs === 1, `the run was kept as ${JSON.stringify(kept)}`);
   is(await page.evaluate(() => !localStorage.getItem('bellfall.save.v1')), 'the run wrote an adventure save');
+  // every road finds its art in the package
+  for (const road of ['meadow', 'vault']) {
+    await page.evaluate(road => {
+      const ends = { sunset: 3, meadow: 3 };
+      localStorage.setItem('bellfall.dash.v1', JSON.stringify({ v: 1, runs: 9, road, ends }));
+      document.querySelector('.dpick')?.click();
+      G.flow.goto('dash').catch(e => console.error(e));
+    }, road);
+    await until(`G.zone?.way?.id === '${road}' && !G.flow.busy`);
+    await page.evaluate(() => G.draw());
+  }
 });
 
 await packed('dist-page', { ...PHONE, hasTouch: false, isMobile: false }, 45, async ({ page, is, until, start }) => {

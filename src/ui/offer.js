@@ -1,17 +1,31 @@
-// Shown at the door where the free part ends. It says what is left, what it costs and that nothing else is for sale, and it takes no for an answer.
+// Shown where the free part ends. It says what is left, what it costs and that nothing else is for sale, and it takes no for an answer.
 import { G } from '../core/ctx.js';
 import { h } from './dom.js';
 import { price, buy, restore } from '../core/edition.js';
 
 const SAID = {
-  waiting: 'The request has been sent. Come back to this door once it is approved.',
+  waiting: 'The request has been sent. Come back here once it is approved.',
   failed: 'The store could not be reached. Nothing was paid. Try again in a while.',
   none: 'No earlier payment was found on this account.',
   cancelled: 'Nothing was paid.',
 };
 
+const WORDS = {
+  adventure: [
+    'The way down',
+    'This is where the free part ends. Below are the Undercroft, the Hollow Warden and the end of the story.',
+    'One payment opens all of it, for good. There are no adverts and nothing else to buy. Your game carries on from here.',
+  ],
+  roads: [
+    'The way up',
+    'This is where the free roads end. The Old Vault is next, and the dragon\u2019s nest is somewhere above it.',
+    'One payment opens every road from here up, for good. There are no adverts and nothing else to buy. Toast keeps all he has learned.',
+  ],
+};
+
 /** Resolves true once the rest of the game is the player's, false if they would rather not */
-export function runOffer(ui) {
+export function runOffer(ui, what = 'adventure') {
+  const [title, where, terms] = WORDS[what];
   return new Promise(done => {
     const mode = G.mode;
     G.mode = 'menu';
@@ -24,20 +38,7 @@ export function runOffer(ui) {
     ];
     const el = h(
       'div.confirm',
-      h(
-        'div.cbox.metal.offer',
-        h('h2', 'The way down'),
-        h(
-          'p',
-          'This is where the free part ends. Below are the Undercroft, the Hollow Warden and the end of the story.',
-        ),
-        h(
-          'p',
-          'One payment opens all of it, for good. There are no adverts and nothing else to buy. Your game carries on from here.',
-        ),
-        said,
-        h('div.cbs', ...buttons),
-      ),
+      h('div.cbox.metal.offer', h('h2', title), h('p', where), h('p', terms), said, h('div.cbs', ...buttons)),
     );
     let busy = true,
       over = false;

@@ -4,11 +4,11 @@ import * as THREE from 'three';
 import { G, clamp, damp, lerp, smooth } from '../../core/ctx.js';
 import { createActor } from '../../actors/character.js';
 import { snd, fx, shake } from '../../actors/field/common.js';
-import { at, heading, START, FINISH } from './course.js';
+import { START, FINISH } from './course.js';
 
 const V = () => new THREE.Vector3(),
-  spot = (d, off, up, out) => {
-    const p = at(d, off, up);
+  spot = (road, d, off, up, out) => {
+    const p = road.at(d, off, up);
     return out.set(p.x, p.y, p.z);
   };
 /** She is drawn larger where she has the sky to herself, and smaller over the road, so that the lanes stay in sight */
@@ -18,6 +18,7 @@ const SIZE = { sky: 0.62, road: 0.4 },
 
 export class Chaser {
   constructor(zone) {
+    this.road = zone.way;
     this.actor = createActor('mother_dragon');
     this.root = new THREE.Group();
     this.root.add(this.actor.root);
@@ -95,8 +96,8 @@ export class Chaser {
     this.size = dt ? damp(this.size, size, 2.2, dt) : size;
     this.off = damp(this.off, R.state === 'running' ? R.off * 0.5 : 0, 3, dt);
     const mid = this.nose - NOSE * this.size;
-    spot(mid, this.off, this.up, this.root.position);
-    this.root.rotation.set(0, heading(mid), clamp((R.off - this.off) * -0.06, -0.3, 0.3));
+    spot(this.road, mid, this.off, this.up, this.root.position);
+    this.root.rotation.set(0, this.road.heading(mid), clamp((R.off - this.off) * -0.06, -0.3, 0.3));
     this.root.scale.setScalar(this.size);
     // close behind him she holds her wings level, because raised they would hide the lanes at the sides
     if (this.busy > 0) this.busy -= dt;
@@ -120,10 +121,10 @@ export class Chaser {
       here = d + 1.5 + Math.sin(this.t * 0.5) * 2.5;
     s.visible = k > 0.01;
     if (!s.visible) return;
-    spot(here, Math.sin(this.t * 0.37) * 0.9, 0.07, s.position);
-    const ahead = at(here + 2, 0, 0),
-      back = at(here - 2, 0, 0);
-    s.rotation.set(-Math.atan2(ahead.y - back.y, 4), heading(here), 0, 'YXZ');
+    spot(this.road, here, Math.sin(this.t * 0.37) * 0.9, 0.07, s.position);
+    const ahead = this.road.at(here + 2, 0, 0),
+      back = this.road.at(here - 2, 0, 0);
+    s.rotation.set(-Math.atan2(ahead.y - back.y, 4), this.road.heading(here), 0, 'YXZ');
     s.scale.set(0.78 + 0.22 * Math.cos(this.t * 4.4), 1, 1);
     s.material.opacity = 0.5 * k;
   }
@@ -134,7 +135,7 @@ export class Chaser {
       this.side = -this.side;
       this.ball = 0;
       this.from.copy(this.root.position).y += R.near > 0 ? 1 : 7;
-      spot(Math.min(d + 17, FINISH + 6), this.side * 4.7, 0.2, this.to);
+      spot(this.road, Math.min(d + 17, FINISH + 6), this.side * 4.7, 0.2, this.to);
       if (R.near > 0) this.act('Fire');
       snd('dragon_fire', this.root.position);
     }

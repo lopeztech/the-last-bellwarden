@@ -10,25 +10,22 @@ import { strayName } from '../data/strays.js';
 import { createActor } from '../actors/character.js';
 import { snd, fx, shake, solidBox, sys, V } from '../actors/field/common.js';
 import { Zone } from './zone.js';
-import { DashHud, pauseCard, resultCard } from '../ui/dash.js';
+import { DashHud, pauseCard, resultCard, mapCard } from '../ui/dash.js';
 import { Swipes } from '../ui/swipes.js';
-import { at, heading, layOut, GAPS, FINISH, START, GIFTS } from './dash/course.js';
+import { checkOwned, locked } from '../core/edition.js';
+import { layOut, roadOf, ROADS, FINISH, START, GIFTS } from './dash/course.js';
 import { Dash } from './dash/rules.js';
 import { load, keep, settle, offers, choose } from './dash/growth.js';
-import { buildRoad, hurdles, glintSwarm } from './dash/build.js';
+import { hurdles, glintSwarm } from './dash/build.js';
+import { PLACES } from './dash/places.js';
 import { Chaser, Toast } from './dash/dragons.js';
 
 const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24]; // the climb of a chain of glints
-const spot = (d, off = 0, up = 0, out = V()) => {
-  const p = at(d, off, up);
-  return out.set(p.x, p.y, p.z);
-};
 const _a = V(),
   _b = V();
 
 export class SkyRun extends Zone {
   id = 'dash';
-  preset = 'title';
   music = 'skystair';
   title = '';
   /** Nothing here belongs to the adventure: the game is not saved while in this place */
@@ -37,22 +34,44 @@ export class SkyRun extends Zone {
   noToast = true;
   async build() {
     this.kept = load();
-    this.road = buildRoad(this);
-    solidBox(this, spot(START, 0, -0.5), V(12, 1, 12));
-    this.hurdles = hurdles(this);
-    this.glints = glintSwarm(this);
+    // a road that is no longer theirs, as after a refund, is left for the last free one
+    while (locked(`dash:${this.kept.road}`)) this.kept.road = ROADS[ROADS.indexOf(roadOf(this.kept.road)) - 1].id;
+    const way = (this.way = roadOf(this.kept.road)),
+      place = PLACES[way.id];
+    this.preset = place.preset;
+    place.build(this, way);
+    solidBox(this, this.#at(START, 0, -0.5), V(12, 1, 12));
+    this.hurdles = hurdles(this, way, place.shapes);
+    this.glints = glintSwarm(this, way);
     this.mother = new Chaser(this);
     this.toast = new Toast(this);
-    this.spawns = { start: { pos: spot(START), yaw: heading(START) } };
+    this.spawns = { start: { pos: this.#at(START), yaw: this.way.heading(START) } };
     this.view = { pos: V(), look: V(), cut: true };
     this.pals = [];
-    this.hud = new DashHud({ onPause: () => this.pause() });
+    this.hud = new DashHud({ way, onPause: () => this.pause(), onMap: () => this.map() });
     this.swipes = new Swipes(a => this.#act(a));
+    // a call, a message or another app: nobody should come back to a knock
+    this.away = () => this.run.state === 'running' && this.pause().catch(e => slip(e, 'the pause'));
+    addEventListener('blur', this.away);
+    document.addEventListener('visibilitychange', this.away);
     this.#fresh();
+  }
+  /** How much of the music plays: all of it with her at his heels */
+  get heat() {
+    return this.run?.near > 0 || this.run?.state === 'done' ? 1 : this.run?.state === 'running' ? 0.55 : 0.2;
+  }
+  #at(d, off = 0, up = 0, out = V()) {
+    const p = this.way.at(d, off, up);
+    return out.set(p.x, p.y, p.z);
   }
   /** Sets out the next run and waits for a tap */
   #fresh() {
-    this.run = new Dash(layOut(this.kept.runs), this.kept.ranks, this.kept.learned);
+    this.run = new Dash(
+      layOut(this.kept.tries[this.way.id] ?? 0, this.way),
+      this.kept.ranks,
+      this.kept.learned,
+      this.kept.runs ? 0 : 1,
+    );
     for (const p of this.pals) this.#sendOff(p);
     this.pals = [];
     this.hurdles.lay(this.run.rows);
@@ -62,7 +81,7 @@ export class SkyRun extends Zone {
     this.view.cut = true;
     this.after = 0;
     this.easeIn = 1;
-    this.pose = { lean: 0, yaw: heading(START) };
+    this.pose = { lean: 0, yaw: this.way.heading(START) };
     this.ending = false;
     this.hud.start(this.run, this.kept);
   }
@@ -97,6 +116,23 @@ export class SkyRun extends Zone {
     this.easeIn = 0; // the run comes back up to speed, so nobody is thrown straight into a hurdle
     this.swipes.letGo();
   }
+  /** The map, before a run. Nothing happens if the same road is picked. */
+  async map() {
+    if (G.mode !== 'field' || this.run.state !== 'ready' || G.flow.busy) return;
+    await this.#travel();
+    this.swipes.letGo();
+  }
+  /** Shows the map and goes where the player points. Returns whether that was somewhere else. */
+  async #travel(fresh) {
+    const to = await mapCard({ kept: this.kept, here: this.way, fresh });
+    if (!to || to === this.way.id) return false;
+    if (locked(`dash:${to}`)) await checkOwned(1500); // a parent may have said yes since the game started
+    if (locked(`dash:${to}`) && !(await G.ui.offer('roads'))) return false;
+    this.kept.road = to;
+    keep(this.kept);
+    await G.flow.goto('dash', 'start', { cover: 'iris' });
+    return true;
+  }
   leave() {
     location.reload();
   }
@@ -114,7 +150,12 @@ export class SkyRun extends Zone {
     for (const n of R.step(dt * k)) this.#on(n, P);
     if (R.state === 'done' || R.state === 'caught') {
       this.after += dt;
-      if (!this.ending) this.#end().catch(e => slip(e, 'the end of a run'));
+      if (!this.ending)
+        this.#end().catch(e => {
+          slip(e, 'the end of a run');
+          G.mode = 'field';
+          this.#fresh(); // whatever broke, he can run again
+        });
     }
     this.#show(P, dt);
     this.hud.update(R, dt);
@@ -141,7 +182,7 @@ export class SkyRun extends Zone {
         c = this.chain;
       c.n = now - c.t < 0.9 ? Math.min(c.n + 1, SCALE.length - 1) : 0;
       c.t = now;
-      spot(n.glint.d, n.glint.off, n.glint.h, _a);
+      this.#at(n.glint.d, n.glint.off, n.glint.h, _a);
       snd('glint', _a, { pitch: 2 ** (SCALE[c.n] / 12), volume: 0.7 });
       fx('glint', _a, { color: 0xffd25e });
     }
@@ -159,7 +200,7 @@ export class SkyRun extends Zone {
       this.#smash(n, 'ember');
       shake(0.16, 0.15);
     }
-    if (n.what === 'lesson') this.hud.lesson(n.act);
+    if (n.what === 'lesson') this.hud.lesson(n.act, n.to);
     if (n.what === 'stray') this.#meet(n.stray);
     if (n.what === 'strayhop') snd('bounce', this.#pal(n.stray)?.pos, { volume: 0.5, pitch: 1.3 });
     if (n.what === 'catch') {
@@ -193,7 +234,7 @@ export class SkyRun extends Zone {
   }
   #smash(n, how = 'break_wood') {
     if (!n.row) return;
-    spot(n.row.d, (n.lane - 1) * 2.3, 0.7, _a);
+    this.#at(n.row.d, (n.lane - 1) * 2.3, 0.7, _a);
     snd(n.row.kinds[n.lane] === 'bar' ? 'break_wood' : 'crumble_fall', _a);
     fx(how, _a, { scale: 1.3 });
     fx('dust', _a, { scale: 1.4 });
@@ -229,29 +270,34 @@ export class SkyRun extends Zone {
       p.t += dt;
       if (s.state === 'running') {
         const hop = Math.sin((1 - s.hop / 0.34) * Math.PI) * (s.hop > 0 ? 1.1 : 0) + Math.abs(Math.sin(p.t * 9)) * 0.28;
-        spot(s.d, s.off, hop, p.pos);
-        p.root.rotation.y = heading(s.d);
+        this.#at(s.d, s.off, hop, p.pos);
+        p.root.rotation.y = this.way.heading(s.d);
       } else if (s.state === 'caught') {
-        // at his heels, one behind the other
-        const back = 1.9 + 1.5 * n++,
+        // at his sides and small, so that none of them comes between him and the camera
+        const back = 0.7 + 1.1 * n++,
           side = n % 2 ? 1 : -1;
-        spot(R.d - back, R.off + side * 0.9, Math.max(0, R.h) * 0.8 + Math.abs(Math.sin(p.t * 9 + n)) * 0.3, _a);
+        this.#at(
+          R.d - back,
+          R.off + side * (1.15 + 0.1 * n),
+          Math.max(0, R.h) * 0.8 + Math.abs(Math.sin(p.t * 9 + n)) * 0.3,
+          _a,
+        );
         p.pos.lerp(_a, 1 - Math.exp(-14 * dt));
-        p.root.rotation.y = heading(R.d);
-        p.root.scale.setScalar(damp(p.root.scale.x, 0.62, 5, dt));
+        p.root.rotation.y = this.way.heading(R.d);
+        p.root.scale.setScalar(damp(p.root.scale.x, 0.42, 5, dt));
         if (p.actor.currentName !== 'Running_A' && p.t > 1) p.actor.play('Running_A');
       } else {
         // missed: it hops off the road and away
         p.gone = (p.gone ?? 0) + dt;
         const side = s.off < 0 || (s.off === 0 && s.lane < 1) ? -1 : 1;
-        spot(s.d + p.gone * 6, s.off + side * p.gone * 8, Math.sin(Math.min(1, p.gone) * Math.PI) * 2.5, p.pos);
+        this.#at(s.d + p.gone * 6, s.off + side * p.gone * 8, Math.sin(Math.min(1, p.gone) * Math.PI) * 2.5, p.pos);
         if (p.gone > 1) {
           this.pals.splice(this.pals.indexOf(p), 1);
           this.#sendOff(p);
           continue;
         }
       }
-      p.blob.pos.copy(p.pos).y = at(s.state === 'running' ? s.d : R.d - 2).y + 0.02;
+      p.blob.pos.copy(p.pos).y = this.way.at(s.state === 'running' ? s.d : R.d - 2).y + 0.02;
       p.actor.update(dt);
     }
   }
@@ -262,12 +308,12 @@ export class SkyRun extends Zone {
       o = this.pose,
       over = R.state === 'done' ? Math.min(13, this.after * 7) : 0,
       d = R.d + over;
-    const p = spot(d, R.off, R.h, P.body.position);
+    const p = this.#at(d, R.off, R.h, P.body.position);
     P.speed = R.speed;
     const slide = clamp((R.lane - 1) * 2.3 - R.off, -1, 1);
     // off is to the runner's right, and a yaw turns him to his left
-    const yaw = heading(d) - slide * 0.45;
-    P.yaw = o.yaw = dt ? dampAngle(o.yaw, R.state === 'ready' ? heading(d) : yaw, 16, dt) : yaw;
+    const yaw = this.way.heading(d) - slide * 0.45;
+    P.yaw = o.yaw = dt ? dampAngle(o.yaw, R.state === 'ready' ? this.way.heading(d) : yaw, 16, dt) : yaw;
     o.lean = damp(o.lean, slide * 0.28, 14, dt);
     this.#clip(P, over);
     P.squashG.scale.set(1, 1, 1);
@@ -276,8 +322,8 @@ export class SkyRun extends Zone {
     P.root.rotation.y = P.yaw;
     P.char.update(dt);
     P.char.root.visible = !(R.safe > 0 && R.state === 'running' && Math.sin(G.time.now * 44) > 0.3);
-    P.blob.pos.copy(p).y = at(d).y + 0.02;
-    P.blob.visible = !GAPS.some(g => d > g.a && d < g.b);
+    P.blob.pos.copy(p).y = this.way.at(d).y + 0.02;
+    P.blob.visible = !this.way.gap(d);
     P.blob.r = 0.8;
     P.ringM.visible = false;
     if (R.ram > 0 && G.time.frame % 4 === 0) fx('dust', p, { scale: 1.2 });
@@ -310,20 +356,20 @@ export class SkyRun extends Zone {
     let pos, look, fov, k;
     if (R.state === 'ready') {
       // in front of him, looking back at who is coming
-      pos = spot(d + (tall ? 6.4 : 5.4), tall ? -1.1 : -2.4, 1.5, _a);
-      look = spot(d - 3, tall ? 0.3 : 1.4, tall ? 1.9 : 1.6, _b);
+      pos = this.#at(d + (tall ? 6.4 : 5.4), tall ? -1.1 : -2.4, 1.5, _a);
+      look = this.#at(d - 3, tall ? 0.3 : 1.4, tall ? 1.9 : 1.6, _b);
       fov = tall ? 58 : 46;
       k = 30;
     } else if (R.state === 'done') {
-      pos = spot(FINISH + 21, R.off * 0.7 + (tall ? -1.2 : -3.4), 2.6, _a);
-      look = spot(FINISH + 5, R.off * 0.8, 1.9, _b);
+      pos = this.#at(FINISH + 21, R.off * 0.7 + (tall ? -1.2 : -3.4), 2.6, _a);
+      look = this.#at(FINISH + 5, R.off * 0.8, 1.9, _b);
       fov = tall ? 56 : 46;
       k = 3.2;
     } else {
       const back = tall ? lerp(7.4, 11.6, near) : lerp(7.6, 11, near),
         up = tall ? lerp(5, 7.8, near) : lerp(4, 6.4, near);
-      pos = spot(d - back, R.off * 0.62, up + Math.max(0, R.h) * 0.18, _a);
-      look = spot(d + (tall ? 6.5 : 7), R.off * 0.7, tall ? 0.6 : 0.9, _b);
+      pos = this.#at(d - back, R.off * 0.62, up + Math.max(0, R.h) * 0.18, _a);
+      look = this.#at(d + (tall ? 6.5 : 7), R.off * 0.7, tall ? 0.6 : 0.9, _b);
       fov = (tall ? 70 : 58) + (calmMotion() ? 0 : (R.speed / 15) * 4);
       k = R.time < 1.1 ? 5 : 14;
     }
@@ -368,12 +414,13 @@ export class SkyRun extends Zone {
     }
     const s = this.kept,
       news = settle(s, R);
-    keep(s);
+    const unsaved = !keep(s);
     await wait(won ? 3 : 1.3);
     const pick = await resultCard({
       run: R,
       kept: s,
       ...news,
+      unsaved,
       offers: offers(s),
       choose: k => {
         choose(s, k);
@@ -384,6 +431,7 @@ export class SkyRun extends Zone {
       },
     });
     if (pick === 'leave') return this.leave();
+    if (pick === 'map' && (await this.#travel(news.opened))) return null;
     await G.gfx.cover('iris', 0.25);
     this.#fresh();
     await wait(0.05);
@@ -391,6 +439,8 @@ export class SkyRun extends Zone {
     return null;
   }
   dispose() {
+    removeEventListener('blur', this.away);
+    document.removeEventListener('visibilitychange', this.away);
     this.swipes.dispose();
     this.hud.dispose();
     this.mother.dispose();

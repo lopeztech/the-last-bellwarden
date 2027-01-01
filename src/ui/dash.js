@@ -1,26 +1,39 @@
-// What the Sky Run shows: glints, the way left and friends' gifts while running, lessons on the first run, and the cards between runs.
+// What the Sky Run shows: glints, the way left and friends' gifts while running, lessons until they are learned, and the cards between runs.
 import { G } from '../core/ctx.js';
 import { h, device } from './dom.js';
 import { icon } from './icons.js';
+import { locked } from '../core/edition.js';
 import { strayEl } from './stage.js';
 import { strayName } from '../data/strays.js';
-import { FINISH, START, MEETINGS, GIFTS } from '../world/dash/course.js';
+import { FINISH, START, GIFTS, ROADS } from '../world/dash/course.js';
 import { UPGRADES } from '../world/dash/rules.js';
+import { isOpen, wanting, TO_OPEN } from '../world/dash/growth.js';
 import { tale } from '../world/dash/tales.js';
 
 const LESSONS = {
   side: ['left right', 'Swipe left or right', 'Press ← or →'],
   jump: ['up', 'Swipe up to jump', 'Press ↑ to jump'],
   roll: ['down', 'Swipe down to roll', 'Press ↓ to roll'],
+  log: ['left up right', 'Jump the log, or dodge it', 'Jump the log, or dodge it'],
+  blade: ['left right', 'Step away from the blade', 'Step away from the blade'],
 };
 const MARKS = { hands: 'fist', ear: 'run', heart: 'heart', friends: 'feather' };
+const times = n => (n === 1 ? 'once more' : `${n} more times`);
+/** One line on what to run for: the next road, if there is one still shut */
+const next = (kept, way) => {
+  const to = ROADS[ROADS.indexOf(way) + 1],
+    n = to ? wanting(kept, to.id) : 0;
+  return n ? `Reach the end ${times(n)} to open ${to.name}` : `Run ${(kept.tries[way.id] ?? 0) + 1}`;
+};
 const hand = () => device() === 'touch';
 
 export class DashHud {
-  constructor({ onPause }) {
+  constructor({ way, onPause, onMap }) {
+    this.way = way;
+    this.onMap = onMap;
     this.count = h('b', '0');
     this.fill = h('i');
-    this.stars = MEETINGS.map(m => h('u', { style: `left:${(m.a / FINISH) * 100}%` }));
+    this.stars = way.meetings.map(m => h('u', { style: `left:${(m.a / FINISH) * 100}%` }));
     this.gifts = h('div.dgifts');
     this.line = h('div.dsay');
     this.teach = h('div.dteach');
@@ -29,7 +42,8 @@ export class DashHud {
       'div.dtop',
       h('div.dcount', h('span', { html: icon('glint') }), this.count),
       h('div.dway', this.fill, ...this.stars),
-      h('button.dpause', { 'aria-label': 'Pause', onclick: onPause }, h('i')),
+      // at the first touch: a click comes late, and a phone may swallow one that follows a swipe
+      h('button.dpause', { 'aria-label': 'Pause', onpointerdown: onPause, onclick: onPause }, h('i')),
     );
     this.el = h('div.dash', h('div.dedge'), this.top, this.gifts, this.line, this.teach, this.open);
     G.ui.root.prepend(this.el);
@@ -43,9 +57,10 @@ export class DashHud {
     this.teach.classList.remove('on');
     for (const s of this.stars) s.className = '';
     this.open.replaceChildren(
-      h('h2', 'Sky Run'),
-      h('p', kept.runs ? `Run ${kept.runs + 1}` : 'There is a baby dragon on your head. Here comes its mother.'),
+      h('h2', kept.runs ? this.way.name : 'Sky Run'),
+      h('p', kept.runs ? next(kept, this.way) : 'There is a baby dragon on your head. Here comes its mother.'),
       h('b', hand() ? 'Tap to run' : 'Press Space to run'),
+      kept.runs ? h('button.dmap', { onclick: this.onMap }, h('span', { html: icon('map') }), 'Roads') : '',
     );
     this.open.classList.add('on');
     this.count.textContent = '0';
@@ -54,8 +69,10 @@ export class DashHud {
     this.open.classList.remove('on');
     this.el.classList.add('running');
   }
-  lesson(act) {
-    const [mark, touch, keys] = LESSONS[act];
+  /** to: the one side that is right, if only one is */
+  lesson(act, to) {
+    let [mark, touch, keys] = LESSONS[act];
+    if (to) [mark, touch, keys] = to < 0 ? ['left', 'Swipe left', 'Press ←'] : ['right', 'Swipe right', 'Press →'];
     this.teach.replaceChildren(
       h('div.dhand.' + act, ...mark.split(' ').map(m => h('i', { html: icon(m) }))),
       h('b', hand() ? touch : keys),
@@ -129,7 +146,7 @@ function card(build, { back } = {}) {
     const box = h('div.cbox.metal.dcard'),
       el = h('div.confirm', box);
     build(box, end, () => L?.nav.first());
-    L = G.ui.push(el, { onCancel: back && (() => end(back)) });
+    L = G.ui.push(el, { onCancel: back !== undefined && (() => end(back)) });
     L.nav.first();
   });
 }
@@ -156,7 +173,7 @@ export const pauseCard = () =>
   );
 
 /** After a run: how it went, who was caught, and one upgrade to choose if Toast has grown enough */
-export const resultCard = ({ run, kept, firsts, further, offers, choose }) =>
+export const resultCard = ({ run, kept, firsts, further, opened, unsaved, offers, choose }) =>
   card((box, end, focus) => {
     const won = run.state === 'done',
       grown = h('i'),
@@ -164,14 +181,17 @@ export const resultCard = ({ run, kept, firsts, further, offers, choose }) =>
     const seen = [...new Set(run.caught)].map(id =>
       h('div.dpal', strayEl(id), h('span', strayName(id)), firsts.includes(id) ? h('em', 'New') : null),
     );
-    const lines = tale(kept.runs),
+    const lines = tale(run.course.road.id, won ? kept.ends[run.course.road.id] : kept.tries[run.course.road.id], won),
       said = [];
     for (let i = 0; i < lines.length; i += 2) said.push(h('p', h('b', lines[i]), lines[i + 1]));
     const again = () => {
       foot.replaceChildren(
         h(
           'div.cbs',
-          button('Run again', () => end('again'), '.main'),
+          opened
+            ? button(`Go to ${opened.name}`, () => end('map'), '.main')
+            : button('Run again', () => end('again'), '.main'),
+          button(opened ? 'Run again' : 'Roads', () => end(opened ? 'again' : 'map')),
           button('Leave', () => end('leave')),
         ),
       );
@@ -192,6 +212,9 @@ export const resultCard = ({ run, kept, firsts, further, offers, choose }) =>
       ),
       seen.length ? h('div.dpals', ...seen) : '',
       h('div.dgrow', h('span', 'Toast'), h('div', grown)),
+      unsaved
+        ? h('p.dwarn', 'This run could not be saved. The device may be full, or not letting the game keep anything.')
+        : '',
       foot,
     );
     const show = () => (grown.style.width = `${Math.min(1, kept.growth) * 100}%`);
@@ -221,3 +244,50 @@ export const resultCard = ({ run, kept, firsts, further, offers, choose }) =>
       ),
     );
   });
+
+const LOOKS = {
+  sunset: 'A stone bridge at the end of the day',
+  meadow: 'Windmills, hay and runaway logs',
+  vault: 'Torchlight, deep water and long blades',
+};
+/** The roads, highest last. Resolves to the id of the one picked, or null. fresh: a road that has only just opened */
+export const mapCard = ({ kept, here, fresh }) =>
+  card(
+    (box, end) => {
+      box.append(
+        h('h2', fresh ? 'A new road is open' : 'Roads'),
+        h(
+          'div.droads',
+          ...[...ROADS].reverse().map(r => {
+            const open = isOpen(kept, r.id),
+              ends = kept.ends[r.id] ?? 0,
+              before = ROADS[ROADS.indexOf(r) - 1];
+            return h(
+              `button.droad.${r.id}` + (r === here ? '.here' : '') + (r === fresh ? '.fresh' : ''),
+              { nav: open, disabled: !open, onclick: () => open && end(r.id) },
+              h('span.dmark', { html: icon(open && !locked(`dash:${r.id}`) ? 'run' : 'lock') }),
+              h(
+                'span',
+                h('b', r.name),
+                h(
+                  'small',
+                  open
+                    ? locked(`dash:${r.id}`)
+                      ? 'In the full game'
+                      : LOOKS[r.id]
+                    : `Reach the end of ${before.name} ${times(wanting(kept, r.id))}`,
+                ),
+              ),
+              h('span.dpips', ...Array.from({ length: TO_OPEN }, (_, i) => h(i < ends ? 'i.on' : 'i'))),
+            );
+          }),
+        ),
+        h('p', 'The dragon\u2019s nest is further up. More roads are on the way.'),
+        h(
+          'div.cbs',
+          button('Back', () => end(null)),
+        ),
+      );
+    },
+    { back: null },
+  );

@@ -5,10 +5,13 @@ import * as C from '../../src/world/dash/course.js';
 import { Dash, UPGRADES } from '../../src/world/dash/rules.js';
 import * as S from '../../src/world/dash/growth.js';
 import { STRAYS } from '../../src/data/strays.js';
+import { wayOf } from '../../src/ui/swipes.js';
+import { tale } from '../../src/world/dash/tales.js';
 import { helm } from './dashbot.mjs';
 
-const play = (n, { ranks, steer = helm, learned = { side: true, jump: true, roll: true } } = {}) => {
-  const run = new Dash(C.layOut(n), ranks, learned),
+const KNOWS = { side: true, jump: true, roll: true, log: true, blade: true };
+const play = (n, { road, ranks, steer = helm, learned = { ...KNOWS } } = {}) => {
+  const run = new Dash(C.layOut(n, road), ranks, learned),
     saw = [];
   run.go();
   for (let i = 0; i < 60 * 150 && run.state === 'running'; i++) {
@@ -18,11 +21,12 @@ const play = (n, { ranks, steer = helm, learned = { side: true, jump: true, roll
   return { run, saw };
 };
 test('a steady runner gets through every layout without a knock, in about a minute', () => {
-  for (let n = 0; n < 60; n++) {
-    const { run } = play(n);
+  for (let m = 0; m < 60 * C.ROADS.length; m++) {
+    const n = m % 60,
+      { run } = play(n, { road: C.ROADS[Math.floor(m / 60)] });
     assert.equal(run.state, 'done', `run ${n} ended ${run.state} at ${run.d.toFixed(0)}`);
     assert.equal(run.knocks, 0, `run ${n} had ${run.knocks} knocks`);
-    assert.ok(run.time > 50 && run.time < 75, `run ${n} took ${run.time.toFixed(0)} s`);
+    assert.ok(run.time > 44 && run.time < 75, `run ${n} took ${run.time.toFixed(0)} s`);
     assert.equal(run.caught.length, 3, `run ${n}: ${run.caught.length} strays could be caught`);
     assert.ok(run.glints > run.left.length * 0.6, `run ${n}: ${run.glints} of ${run.left.length} glints`);
   }
@@ -35,34 +39,65 @@ test('doing nothing is caught, and soon', () => {
   }
 });
 test('nothing stands on or next to a gap, and every row leaves a way past', () => {
-  for (let n = 0; n < 60; n++)
-    for (const r of C.layOut(n).rows) {
-      assert.ok(C.solid(r.d - 6) && C.solid(r.d + 6), `run ${n}: a row at ${r.d.toFixed(0)} crowds a gap`);
-      assert.notEqual(r.kinds[r.lane], 'wall');
+  for (let m = 0; m < 60 * C.ROADS.length; m++) {
+    const n = m % 60,
+      road = C.ROADS[Math.floor(m / 60)];
+    for (const r of C.layOut(n, road).rows) {
+      assert.ok(road.solid(r.d - 6) && road.solid(r.d + 6), `run ${n}: a row at ${r.d.toFixed(0)} crowds a gap`);
+      assert.ok(!['wall', 'log', 'blade'].includes(r.kinds[r.lane]));
     }
+  }
 });
-test('the first run waits for each lesson, and not again once it is learned', () => {
+test('each lesson waits for the right move, comes back until it is understood, and then never again', () => {
   const learned = {},
-    // somebody who has never played: acts only when told to
-    steer = run => {
-      if (Object.keys(learned).length > 2) helm(run);
-      else if (run.lesson) run.act(run.lesson === 'side' ? 'right' : run.lesson);
+    wrong = { side: ['jump', 'roll'], jump: ['roll', 'left', 'right'], roll: ['jump', 'left', 'right'] };
+  let stood = 0;
+  // somebody who has never played: waits a while, tries everything else first, then does as told
+  const steer = run => {
+      if (!run.lesson) return Object.keys(learned).length > 2 ? helm(run) : null;
+      if (run.speed > 0.01) return null;
+      for (const a of wrong[run.lesson]) assert.equal(run.act(a), false, `${a} should not count as ${run.lesson}`);
+      return stood++ % 120 < 119 ? null : run.act(run.lesson === 'side' ? 'right' : run.lesson);
     },
     { run, saw } = play(0, { learned, steer });
   assert.deepEqual(
     saw.filter(n => n.what === 'lesson').map(n => n.act),
     ['side', 'jump', 'roll'],
   );
+  assert.ok(stood >= 360, 'the run should stand still for as long as it takes');
   assert.deepEqual(learned, { side: true, jump: true, roll: true });
   assert.equal(run.knocks, 0);
   assert.ok(!play(0).saw.some(n => n.what === 'lesson'));
+  // swiping at nothing teaches nothing, and a lesson missed in the first run is given in a later one
+  const idle = new Dash(C.layOut(5), {}, {});
+  idle.go();
+  for (const a of ['left', 'jump', 'roll', 'right']) idle.act(a);
+  assert.deepEqual(idle.learned, {});
+  for (let i = 0; i < 900 && !idle.lesson; i++) idle.step(1 / 60);
+  assert.ok(idle.lesson);
+});
+test('every layout can be learned from, whatever road and run it is', () => {
+  for (const road of C.ROADS)
+    for (let n = 0; n < 12; n++) {
+      const { run } = play(n, { road, learned: {} });
+      assert.deepEqual([run.state, run.knocks], ['done', 0], `${road.id} ${n} ended at ${run.d.toFixed(0)}`);
+    }
+});
+test('runs get harder for as long as they are played, and the first knock of all is forgiven', () => {
+  const rows = n => [0, 1, 2, 3].reduce((a, i) => a + C.layOut(n + i).rows.length, 0) / 4;
+  assert.ok(C.pace(300, 15) > C.pace(300, 1) + 1.5 && C.pace(300, 1) > C.pace(300, 0));
+  assert.ok(rows(20) > rows(1), `${rows(1)} rows early on and ${rows(20)} later`);
+  const run = new Dash(C.layOut(0), {}, { ...KNOWS }, 1);
+  run.go();
+  for (let i = 0; i < 900 && run.hearts; i++) run.step(1 / 60);
+  assert.deepEqual([run.hearts, run.knocks, run.near], [0, 0, 0]);
 });
 test('one knock brings the dragon close, a second ends it, and waiting shakes it off', () => {
-  const run = new Dash(C.layOut(3), {}, {});
+  const run = new Dash(C.layOut(3), {}, { ...KNOWS });
   run.go();
   while (!run.knocks) run.step(1 / 60);
   assert.ok(run.near > 8 && run.state === 'running');
-  const sure = new Dash(C.layOut(3), { heart: 1, ear: 3 }, {});
+  const sure = new Dash(C.layOut(3), { heart: 1, ear: 3 }, { ...KNOWS });
   sure.go();
   while (sure.hearts) sure.step(1 / 60);
   assert.equal(sure.knocks, 0, 'a stout heart should take the first knock');
@@ -92,7 +127,7 @@ test('a finished run always earns a choice, choices run out, and a broken record
 });
 
 test("Toast's hot breath burns a hurdle before Leo reaches it, and only in his lane", () => {
-  const run = new Dash(C.layOut(3));
+  const run = new Dash(C.layOut(3), {}, { ...KNOWS });
   run.go();
   run.ram = 6;
   const row = run.rows.find(r => r.kinds[1]),
@@ -102,4 +137,83 @@ test("Toast's hot breath burns a hurdle before Leo reaches it, and only in his l
   assert.ok(row.broken[1], 'the hurdle ahead should have burned');
   assert.ok(!others.some((k, i) => k && row.broken[i]), 'the lanes beside him should be left standing');
   assert.equal(run.knocks, 0);
+});
+
+test('a log hits whoever stands where it arrives, and is jumped or dodged', () => {
+  const at = (lane, jump) => {
+    const run = new Dash(C.layOut(0, C.ROADS[1]), {}, { log: true });
+    run.go();
+    run.d = 40;
+    if (lane !== 1) run.act(lane ? 'right' : 'left');
+    while (run.d < 47.5) {
+      if (jump && run.d > 43.4 && run.d < 43.8) run.act('jump');
+      run.step(1 / 60);
+    }
+    return run.knocks;
+  };
+  assert.equal(at(1), 1, 'standing still should be a knock');
+  assert.equal(at(1, true), 0, 'a jump should clear it');
+  assert.equal(at(0) + at(2), 0, 'the other lanes should be safe');
+});
+test('a blade is over its own lane when the runner arrives, and nowhere near the others', () => {
+  for (const way of [-1, 1])
+    for (const hit of [0, 1, 2]) {
+      const kinds = [null, null, null];
+      kinds[hit] = 'blade';
+      for (const lane of [0, 1, 2]) {
+        const run = new Dash({ ...C.layOut(3, C.ROADS[2]), rows: [{ d: 20, kinds, way, lane: 0 }] }, {}, { ...KNOWS });
+        run.go();
+        if (lane !== 1) run.act(lane ? 'right' : 'left');
+        while (run.d < 22) run.step(1 / 60);
+        assert.equal(run.knocks, lane === hit ? 1 : 0, `a blade for lane ${hit}, standing in ${lane}`);
+      }
+    }
+});
+test('a swipe is told by its longer side, and winning and losing have lines of their own', () => {
+  assert.deepEqual(
+    [wayOf(30, 9), wayOf(-30, 9), wayOf(5, -40), wayOf(5, 40), wayOf(9, 9)],
+    ['right', 'left', 'jump', 'roll', null],
+  );
+  for (const r of C.ROADS) for (let n = 1; n < 9; n++) assert.notDeepEqual(tale(r.id, n, true), tale(r.id, n, false));
+});
+test('a record is backed up, a newer one is left alone, and a failed write is told', () => {
+  const box = {},
+    was = globalThis.localStorage,
+    put = v => Object.defineProperty(globalThis, 'localStorage', { value: v, configurable: true, writable: true });
+  put({ getItem: k => box[k] ?? null, setItem: (k, v) => (box[k] = v) });
+  const s = S.load();
+  s.runs = 4;
+  assert.ok(S.keep(s));
+  s.runs = 5;
+  assert.ok(S.keep(s));
+  box['bellfall.dash.v1'] = '{"v":1,"ru';
+  assert.equal(S.load().runs, 4, 'the one before should be used');
+  assert.equal(box['bellfall.dash.v1.damaged'], '{"v":1,"ru');
+  box['bellfall.dash.v1'] = '{"v":2}';
+  assert.ok(!S.keep(s));
+  assert.equal(box['bellfall.dash.v1'], '{"v":2}');
+  put({
+    getItem: () => null,
+    setItem() {
+      throw new Error('full');
+    },
+  });
+  assert.ok(!S.keep(s));
+  put(was);
+});
+test('the next road opens after three finishes, and old records keep what they earned', () => {
+  const s = S.parse(null),
+    [one, two] = C.ROADS;
+  assert.ok(S.isOpen(s, one.id) && !S.isOpen(s, two.id));
+  assert.deepEqual(
+    [0, 1, 2].map(n => S.settle(s, play(n).run).opened?.id ?? null),
+    [null, null, two.id],
+  );
+  assert.equal(S.settle(s, play(3).run).opened, null, 'it opens only once');
+  s.road = two.id;
+  assert.equal(S.parse(JSON.stringify(s)).road, two.id);
+  const old = S.parse('{"v":1,"runs":9,"finished":4,"ranks":{"ear":2}}');
+  assert.ok(S.isOpen(old, two.id));
+  assert.deepEqual([old.tries.sunset, old.ranks.ear, old.road], [9, 2, 'sunset']);
+  assert.equal(S.parse('{"v":1,"road":"meadow","ends":{}}').road, 'sunset', 'a shut road cannot be stood on');
 });
