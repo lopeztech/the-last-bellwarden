@@ -4,10 +4,24 @@ Six judges score the game out of 10 with the rubric in [council.md](council.md).
 
 | Commit | Play | Role-playing | Look and sound | Software engineering | Speed and cost | Release and business |
 |---|---|---|---|---|---|---|
+| `f88523f` | 6.5 | 6.5 | 6.5 | 7.5 | 7 | 5 |
 | `4cf7367` | 5.5 | 5 | 6.5 | 6.5 | 6.5 | 4.5 |
 | `9ff1fd7` | 7 | 7 | 7 | 7.5 | 7.5 | 6 |
 | `2baa329` | 6 | 6.5 | 7 | 6 | 6.5 | 5 |
 | `0c22d83` | 5 | 5 | 6 | 5 | 6 | 3 |
+
+## `f88523f`, version 0.28.0
+
+The same rules as the round before, so the two compare. Since then: five roads and an ending, stages of growth, an album, a wardrobe, lessons that wait, one move per swipe, and a release that packs the run alone. What holds each score down most:
+
+- **Play**: difficulty starts again on each road, upgrades remove the danger, nothing to master after the last road, gaps and creature stretches never move, a short sideways flick counts as a jump.
+- **Story, growth and collecting**: no reason to come back tomorrow, key story lines sit in finishes the main path skips, about 15 clean runs to the ending, a best friend gives only glints, the cast have no faces.
+- **Look and sound**: the vault, the storm and the nest play the meadow's birdsong because `audio/ambience.js` does not know their presets, one song for every road, the nest looks least finished, the title crops Leo, little for screen readers.
+- **Software engineering**: values inside the run's record are not checked and the backup does not help there, the run still stands on the adventure's player and files with no check on imports, a new road touches many tables, no type checks.
+- **Speed and cost**: about half the download is adventure art the run never shows, all of it loads before the title, no upright or size limits near today's numbers.
+- **Release and business**: no iPhone project and no real shop behind the offer, a missing shop opens everything, paid roads not marked as paid until they are reached, thin content for US$4.99, no support address.
+
+Not checked, and waiting for a person: how the swipes and jumps feel, sound, camera comfort, and frame rate and heat on the iPhone. Shares of runs finished come from a simulated player, not people.
 
 ## `4cf7367`, version 0.23.0, the first round on the Sky Run
 
