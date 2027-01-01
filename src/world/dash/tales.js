@@ -27,6 +27,13 @@ const BEATS = {
     ['Maren', 'Her fire kept him off the road. We ran indoors, where she cannot reach.', 'Leo', 'Ah.'],
     ['Pell', 'She has torn the roof open.', 'Leo', 'For us?', 'Maren', 'For him.'],
   ],
+  storm: [
+    ['Pell', 'The lightning is aiming at you.', 'Leo', 'I had noticed.'],
+    ['Odile', 'That is no weather. Somebody is throwing it.', 'Leo', 'Who throws weather?'],
+    ['Maren', 'The Hollow Warden. He ran out of fire an age ago. He wants Toast to light him again.', 'Toast', 'No.'],
+    ['Sable', 'He paid me for the egg. I am giving the money back.', 'Odile', 'To whom?', 'Sable', 'You are no help.'],
+    ['Leo', 'She put her wing over us. In the worst of it.', 'Toast', 'Mama.', 'Leo', 'Yes. That one is.'],
+  ],
 };
 const LOST = [
   ['Leo', 'Ow.', 'Toast', 'Mama!', 'Leo', "Don't cheer for her."],

@@ -16,7 +16,7 @@ export function helm(run, { chase = true } = {}) {
           : 'right'
         : run.lesson === 'log'
           ? 'jump'
-          : run.lesson === 'blade'
+          : ['blade', 'strike'].includes(run.lesson)
             ? next.lane < run.lane
               ? 'left'
               : 'right'

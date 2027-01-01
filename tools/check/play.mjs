@@ -1060,27 +1060,33 @@ check(
   },
   UPRIGHT,
 );
-check('explore the old vault of the Sky Run from end to end', async page => {
-  await page.addInitScript(() =>
-    localStorage.setItem(
-      'bellfall.dash.v1',
-      JSON.stringify({
-        v: 1,
-        runs: 9,
-        road: 'vault',
-        learned: { side: true, jump: true, roll: true },
-        ends: { sunset: 3, meadow: 3 },
-      }),
-    ),
-  );
-  await intoZone(page, 'dash');
-  assert(await page.evaluate(() => G.zone.way.id === 'vault'), 'this should be the vault');
-  await page.evaluate(() => (G.zone.run.go(), G.zone.hud.go()));
-  await simUntil(page, `G.zone.run.lesson === 'blade'`, { limit: 20, what: 'the lesson on blades' });
-  await runOn(page, `R.state !== 'running'`);
-  const end = await page.evaluate(() => [G.zone.run.state, G.zone.run.knocks, !!G.zone.run.learned.blade].join());
-  assert(end === 'done,0,true', `the run through the vault ended ${end}`);
-});
+for (const [road, extra, title] of [
+  ['vault', 'blade', 'the old vault'],
+  ['storm', 'strike', 'the night storm'],
+])
+  check(`explore ${title} of the Sky Run from end to end`, async page => {
+    await page.addInitScript(
+      road =>
+        localStorage.setItem(
+          'bellfall.dash.v1',
+          JSON.stringify({
+            v: 1,
+            runs: 9,
+            road,
+            learned: { side: true, jump: true, roll: true },
+            ends: { sunset: 3, meadow: 3, vault: 3 },
+          }),
+        ),
+      road,
+    );
+    await intoZone(page, 'dash');
+    assert((await page.evaluate(() => G.zone.way.id)) === road, `this should be ${title}`);
+    await page.evaluate(() => (G.zone.run.go(), G.zone.hud.go()));
+    await simUntil(page, `G.zone.run.lesson === '${extra}'`, { limit: 20, what: 'the lesson of this road' });
+    await runOn(page, `R.state !== 'running'`);
+    const end = await page.evaluate(k => [G.zone.run.state, G.zone.run.knocks, !!G.zone.run.learned[k]].join(), extra);
+    assert(end === 'done,0,true', `the run through ${title} ended ${end}`);
+  });
 check('explore the Sky Run with keys, over and over, without piling up memory', async page => {
   await intoZone(page, 'dash');
   const tap = key =>
@@ -1314,11 +1320,11 @@ check('look at the light tier', async page => {
 });
 check('look at the Sky Run', async page => {
   await intoZone(page, 'dash', 'light');
-  for (const road of ['sunset', 'meadow', 'vault']) {
+  for (const road of ['sunset', 'meadow', 'vault', 'storm']) {
     await page.evaluate(road => {
       localStorage.setItem(
         'bellfall.dash.v1',
-        JSON.stringify({ v: 1, runs: 9, road, tries: {}, ends: { sunset: 9, meadow: 9 } }),
+        JSON.stringify({ v: 1, runs: 9, road, tries: {}, ends: { sunset: 9, meadow: 9, vault: 9 } }),
       );
       if (G.zone.way.id !== road) G.flow.goto('dash').catch(e => console.error(e));
     }, road);

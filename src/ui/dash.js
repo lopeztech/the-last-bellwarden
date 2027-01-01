@@ -16,6 +16,7 @@ const LESSONS = {
   roll: ['down', 'Swipe down to roll', 'Press ↓ to roll'],
   log: ['left up right', 'Jump the log, or dodge it', 'Jump the log, or dodge it'],
   blade: ['left right', 'Step away from the blade', 'Step away from the blade'],
+  strike: ['left right', 'Lightning! Leave the ring', 'Lightning! Leave the ring'],
 };
 const MARKS = { hands: 'fist', ear: 'run', heart: 'heart', friends: 'feather' };
 const times = n => (n === 1 ? 'once more' : `${n} more times`);
@@ -249,6 +250,7 @@ const LOOKS = {
   sunset: 'A stone bridge at the end of the day',
   meadow: 'Windmills, hay and runaway logs',
   vault: 'Torchlight, deep water and long blades',
+  storm: 'Rain, wind and lightning that takes aim',
 };
 /** The roads, highest last. Resolves to the id of the one picked, or null. fresh: a road that has only just opened */
 export const mapCard = ({ kept, here, fresh }) =>

@@ -13,7 +13,7 @@ import { Zone } from './zone.js';
 import { DashHud, pauseCard, resultCard, mapCard } from '../ui/dash.js';
 import { Swipes } from '../ui/swipes.js';
 import { checkOwned, locked } from '../core/edition.js';
-import { layOut, roadOf, ROADS, FINISH, START, GIFTS } from './dash/course.js';
+import { layOut, roadOf, ROADS, LANE, FINISH, START, GIFTS } from './dash/course.js';
 import { Dash } from './dash/rules.js';
 import { load, keep, settle, offers, choose } from './dash/growth.js';
 import { hurdles, glintSwarm } from './dash/build.js';
@@ -41,7 +41,7 @@ export class SkyRun extends Zone {
     this.preset = place.preset;
     place.build(this, way);
     solidBox(this, this.#at(START, 0, -0.5), V(12, 1, 12));
-    this.hurdles = hurdles(this, way, place.shapes);
+    this.hurdles = hurdles(this, way, place.shapes, place.paints);
     this.glints = glintSwarm(this, way);
     this.mother = new Chaser(this);
     this.toast = new Toast(this);
@@ -200,6 +200,11 @@ export class SkyRun extends Zone {
       this.#smash(n, 'ember');
       shake(0.16, 0.15);
     }
+    if (n.what === 'mark') {
+      this.#at(n.row.d, (n.row.kinds.indexOf('strike') - 1) * LANE, 0.3, _a);
+      snd('lumen_bolt', _a, { volume: 0.5, pitch: 0.7 });
+    }
+    if (n.what === 'strike') this.#strike(n.row);
     if (n.what === 'lesson') this.hud.lesson(n.act, n.to);
     if (n.what === 'stray') this.#meet(n.stray);
     if (n.what === 'strayhop') snd('bounce', this.#pal(n.stray)?.pos, { volume: 0.5, pitch: 1.3 });
@@ -231,6 +236,26 @@ export class SkyRun extends Zone {
     this.toast.do('Hit_A', 0.5);
     snd('dragon_roar', this.mother.root.position, { volume: 0.7, pitch: 1.15 });
     this.hud.say('She is right behind you! Stay on your feet');
+  }
+  /** Lightning comes down in every lane it has marked */
+  #strike(row) {
+    row.kinds.forEach((k, i) => {
+      if (k !== 'strike') return;
+      const p = this.#at(row.d, (i - 1) * LANE, 0.1);
+      G.vfx.bolt(p.x, p.y + 30, p.z, p.x, p.y, p.z, {
+        width: 0.3,
+        life: 0.3,
+        jag: 0.28,
+        branches: 3,
+        glow: 2,
+        points: 15,
+      });
+      fx('ember', p, { scale: 1.1 });
+      snd('volt', p, { volume: 0.9 });
+    });
+    snd('thunder', null, { volume: 0.7 });
+    shake(0.18, 0.25);
+    G.gfx.flash(0xcfe0ff, 0.14, calmMotion() ? 0.05 : 0.14);
   }
   #smash(n, how = 'break_wood') {
     if (!n.row) return;
