@@ -1935,6 +1935,41 @@ export const BEDS = {
       return a;
     },
   },
+  rain: {
+    sr: 32000,
+    L: -27,
+    make: (R, sr) => {
+      const ch = bed(
+        R,
+        sr,
+        f => (f < 250 ? 0 : 1 / (1 + (f / 5200) ** 2) - 0.5 * Math.exp(-(((f - 900) / 500) ** 2))),
+        [
+          [1, 0.16],
+          [3, 0.1],
+        ],
+      );
+      patter(ch, R, sr, { a: 70, f: [1500, 5200], long: 0.008, amp: 2.2 });
+      return ch;
+    },
+  },
+  blaze: {
+    sr: 22050,
+    L: -26,
+    make: (R, sr) => {
+      const ch = bed(
+        R,
+        sr,
+        f => (f < 30 ? 0 : 1 / (1 + (f / 170) ** 2) + 0.05 * Math.exp(-(((f - 1400) / 900) ** 2))),
+        [
+          [2, 0.35],
+          [5, 0.25],
+          [13, 0.15],
+        ],
+      );
+      patter(ch, R, sr, { a: 9, f: [700, 3400], long: 0.014, amp: 5 });
+      return ch;
+    },
+  },
   murk: {
     sr: 16000,
     L: -26,
@@ -1968,6 +2003,25 @@ const bed = (R, sr, mag, lfo) => {
     }
   }
   return ch;
+};
+/** Drops or crackles laid over a bed: `a` of them a second, each a short ring that dies in about `long` seconds. They wrap round, so the loop has no seam. */
+const patter = (ch, R, sr, { a, f, long, amp }) => {
+  const N = ch[0].length;
+  let rms = 0;
+  for (const v of ch[0]) rms += v * v;
+  rms = Math.sqrt(rms / N);
+  for (let k = 0; k < (a * N) / sr; k++) {
+    const at = Math.floor(R() * N),
+      w = (TAU * R.r(...f)) / sr,
+      loud = amp * rms * R() ** 2,
+      side = R(),
+      n = Math.floor(long * sr * 5);
+    for (let i = 0; i < n; i++) {
+      const v = loud * Math.sin(w * i) * Math.exp(-i / (long * sr));
+      ch[0][(at + i) % N] += v * (1 - side);
+      if (ch[1]) ch[1][(at + i) % N] += v * side;
+    }
+  }
 };
 /** Small one-shots the ambience layer scatters around the listener */
 export const SPOTS = {

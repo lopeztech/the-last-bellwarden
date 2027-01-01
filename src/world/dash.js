@@ -16,14 +16,18 @@ import { Swipes } from '../ui/swipes.js';
 import { checkOwned, locked } from '../core/edition.js';
 import { layOut, roadOf, ROADS, LANE, FINISH, START, GIFTS } from './dash/course.js';
 import { Dash } from './dash/rules.js';
-import { load, keep, settle, offers, choose } from './dash/growth.js';
+import { load, keep, friendship, settle, offers, choose } from './dash/growth.js';
 import { CAPES, SHELVES, worn } from './dash/wardrobe.js';
+import { today, dayOf, dayCourse, stretch, stretchRoad, PRESENT } from './dash/extras.js';
 import { ADVENTURE } from '../adventure.js';
 import { hurdles, glintSwarm } from './dash/build.js';
 import { PLACES } from './dash/places.js';
 import { Chaser, Toast } from './dash/dragons.js';
 
 const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24]; // the climb of a chain of glints
+const shut = id => locked(`dash:${id}`);
+/** Set while a run from extras.js is on, because each of its stretches is built afresh: {kind: 'long', turn, n, last} or {kind: 'day', day} */
+let extra = null;
 const _a = V(),
   _b = V();
 
@@ -38,10 +42,16 @@ export class SkyRun extends Zone {
   async build() {
     this.kept = load();
     // a road that is no longer theirs, as after a refund, is left for the last free one
-    while (locked(`dash:${this.kept.road}`)) this.kept.road = ROADS[ROADS.indexOf(roadOf(this.kept.road)) - 1].id;
-    const way = (this.way = roadOf(this.kept.road)),
+    while (shut(this.kept.road)) this.kept.road = ROADS[ROADS.indexOf(roadOf(this.kept.road)) - 1].id;
+    const way = (this.way =
+        extra?.kind === 'long'
+          ? stretchRoad(this.kept, shut, extra.turn, extra.n)
+          : extra
+            ? extra.day.road
+            : roadOf(this.kept.road)),
       place = PLACES[way.id];
     this.preset = place.preset;
+    this.music = place.music ?? this.music;
     place.build(this, way);
     solidBox(this, this.#at(START, 0, -0.5), V(12, 1, 12));
     this.hurdles = hurdles(this, way, place.shapes, place.paints);
@@ -78,11 +88,18 @@ export class SkyRun extends Zone {
   }
   /** Sets out the next run and waits for a tap */
   #fresh() {
+    const last = extra?.last;
+    if (last) extra.last = null;
     this.run = new Dash(
-      layOut(this.kept.tries[this.way.id] ?? 0, this.way),
+      extra?.kind === 'long'
+        ? stretch(this.way, extra.turn, extra.n)
+        : extra
+          ? dayCourse(extra.day)
+          : layOut(this.kept.tries[this.way.id] ?? 0, this.way),
       this.kept.ranks,
       this.kept.learned,
       this.kept.runs ? 0 : 1,
+      Object.fromEntries(Object.keys(this.kept.strays).map(id => [id, friendship(this.kept, id)])),
     );
     for (const p of this.pals) this.#sendOff(p);
     this.pals = [];
@@ -90,6 +107,7 @@ export class SkyRun extends Zone {
     this.mother.fresh();
     this.home?.fresh();
     this.toast.grow(this.kept.ranks);
+    G.audio.music(this.music); // the nest ends on another song
     this.#dress();
     this.chain = { n: 0, t: -9 };
     this.view.cut = true;
@@ -98,6 +116,15 @@ export class SkyRun extends Zone {
     this.pose = { lean: 0, yaw: this.way.heading(START) };
     this.ending = false;
     this.hud.start(this.run, this.kept);
+    if (!last) return;
+    this.run.follow(last);
+    this.hud.go();
+    this.hud.say(`${Math.round(this.run.total)} so far. Now faster!`);
+  }
+  /** The end of a stretch: through the arch and out onto another road, still running */
+  async #through() {
+    extra = { ...extra, n: extra.n + 1, last: this.run };
+    await G.flow.goto('dash', 'start', { cover: 'iris' });
   }
   #act(a) {
     if (G.mode !== 'field' || G.flow.busy) return;
@@ -170,18 +197,27 @@ export class SkyRun extends Zone {
   }
   /** Shows the map and goes where the player points. Returns whether that was somewhere else. */
   async #travel(fresh) {
+    const here = extra ? null : this.way,
+      day = today(this.kept, shut);
     // the release has no such button: it is for whoever tries the game on its page
-    let to = await mapCard({ kept: this.kept, here: this.way, fresh, openAll: ADVENTURE });
+    let to = await mapCard({ kept: this.kept, here, day, fresh, openAll: ADVENTURE });
     if (to === 'all') {
       this.kept.all = 1;
       keep(this.kept);
-      to = await mapCard({ kept: this.kept, here: this.way });
+      to = await mapCard({ kept: this.kept, here, day: today(this.kept, shut) });
     }
-    if (!to || to === this.way.id) return false;
-    if (locked(`dash:${to}`)) await checkOwned(1500); // a parent may have said yes since the game started
-    if (locked(`dash:${to}`) && !(await G.ui.offer('roads'))) return false;
+    if (to === 'long' || to === 'day') return this.#extra(to);
+    if (!to || (to === this.way.id && !extra)) return false;
+    if (shut(to)) await checkOwned(1500); // a parent may have said yes since the game started
+    if (shut(to) && !(await G.ui.offer('roads'))) return false;
+    extra = null;
     this.kept.road = to;
     keep(this.kept);
+    await G.flow.goto('dash', 'start', { cover: 'iris' });
+    return true;
+  }
+  async #extra(kind) {
+    extra = kind === 'long' ? { kind, turn: this.kept.long.tries ?? 0, n: 0 } : { kind, day: today(this.kept, shut) };
     await G.flow.goto('dash', 'start', { cover: 'iris' });
     return true;
   }
@@ -199,7 +235,8 @@ export class SkyRun extends Zone {
     const R = this.run;
     this.easeIn = Math.min(1, this.easeIn + dt * 0.9);
     const k = lerp(0.25, 1, this.easeIn);
-    for (const n of R.step(dt * k)) this.#on(n, P);
+    // nothing moves while a place is being changed, but he does run on through an arch
+    if (!G.flow.busy || R.passed) for (const n of R.step(dt * k)) this.#on(n, P);
     if (R.state === 'done' || R.state === 'caught') {
       this.after += dt;
       if (!this.ending)
@@ -245,6 +282,14 @@ export class SkyRun extends Zone {
       shake(0.2, 0.2);
       this.#smash(n);
       this.hud.say('Saved!');
+    }
+    if (n.what === 'through') {
+      snd('puzzle_solved');
+      this.#through().catch(e => slip(e, 'the next stretch'));
+    }
+    if (n.what === 'mended') {
+      snd('toast_cheep', p);
+      this.hud.say('His shell has mended');
     }
     if (n.what === 'smash') {
       this.toast.do('Fire', 0.9);
@@ -504,12 +549,13 @@ export class SkyRun extends Zone {
       won = R.state === 'done',
       P = G.player;
     if (won) {
+      if (this.home) G.audio.music('ending', { fade: 1.5 });
       snd('puzzle_solved');
       fx('levelup', P.position);
       this.toast.do('Cheer', 2.4);
     }
     const s = this.kept,
-      news = settle(s, R);
+      news = settle(s, R, PRESENT);
     const unsaved = !keep(s);
     await wait(won ? (this.home ? 5.6 : 3) : 1.3);
     const pick = await resultCard({
@@ -528,6 +574,8 @@ export class SkyRun extends Zone {
     });
     if (pick === 'leave') return this.leave();
     if (pick === 'map' && (await this.#travel(news.opened))) return null;
+    // another Long Run starts on another road, and Today's Road may have become tomorrow's
+    if (extra && (extra.kind === 'long' || extra.day.date !== dayOf())) return this.#extra(extra.kind);
     await G.gfx.cover('iris', 0.25);
     this.#fresh();
     await wait(0.05);

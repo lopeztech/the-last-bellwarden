@@ -4,6 +4,7 @@ import { h, device } from './dom.js';
 import { icon } from './icons.js';
 import { locked } from '../core/edition.js';
 import { strayEl, thingEl } from './stage.js';
+import { FACES } from './faces.js';
 import { createActor } from '../actors/character.js';
 import { hat } from '../actors/hats.js';
 import { strayName } from '../data/strays.js';
@@ -11,7 +12,8 @@ import { FINISH, START, GIFTS, ROADS } from '../world/dash/course.js';
 import { UPGRADES } from '../world/dash/rules.js';
 import { isOpen, wanting, cost, TO_OPEN } from '../world/dash/growth.js';
 import { canBuy, stageOf, sizeOf, worn } from '../world/dash/wardrobe.js';
-import { tale } from '../world/dash/tales.js';
+import { extrasOpen, TWISTS } from '../world/dash/extras.js';
+import { tale, longTale } from '../world/dash/tales.js';
 
 const LESSONS = {
   side: ['left right', 'Swipe left or right', 'Press ← or →'],
@@ -24,8 +26,11 @@ const LESSONS = {
 };
 const MARKS = { hands: 'fist', ear: 'run', heart: 'heart', friends: 'feather', eyes: 'glint', nose: 'needle' };
 const times = n => (n === 1 ? 'once more' : `${n} more times`);
+const far = n => Math.floor(n).toLocaleString('en');
 /** One line on what to run for: the next road, if there is one still shut */
-const next = (kept, way) => {
+const next = (kept, way, { kind, twist, date }) => {
+  if (kind === 'long') return kept.long.best ? `Your furthest is ${far(kept.long.best)}` : 'Run until you are caught';
+  if (kind) return kept.day.date === date && kept.day.done ? 'Done for today. Run it for fun' : TWISTS[twist].text;
   const to = ROADS[ROADS.indexOf(way) + 1],
     n = to && !isOpen(kept, to.id) ? wanting(kept, to.id) : 0;
   return n ? `Reach the end ${times(n)} to open ${to.name}` : `Run ${(kept.tries[way.id] ?? 0) + 1}`;
@@ -39,6 +44,7 @@ export class DashHud {
     this.pages = pages;
     this.count = h('b', '0');
     this.fill = h('i');
+    this.total = h('em.dfar');
     this.stars = way.meetings.map(m => h('u', { style: `left:${(m.a / FINISH) * 100}%` }));
     this.gifts = h('div.dgifts');
     this.line = h('div.dsay');
@@ -51,7 +57,7 @@ export class DashHud {
       // at the first touch: a click comes late, and a phone may swallow one that follows a swipe
       h('button.dpause', { 'aria-label': 'Pause', onpointerdown: onPause, onclick: onPause }, h('i')),
     );
-    this.el = h('div.dash', h('div.dedge'), this.top, this.gifts, this.line, this.teach, this.open);
+    this.el = h('div.dash', h('div.dedge'), this.top, this.total, this.gifts, this.line, this.teach, this.open);
     G.ui.root.prepend(this.el);
     document.body.classList.add('dashing', 'upright');
   }
@@ -63,8 +69,14 @@ export class DashHud {
     this.teach.classList.remove('on');
     for (const s of this.stars) s.className = '';
     this.open.replaceChildren(
-      h('h2', kept.runs ? this.way.name : 'Sky Run'),
-      h('p', kept.runs ? next(kept, this.way) : 'There is a baby dragon on your head. Here comes its mother.'),
+      h(
+        'h2',
+        { long: 'The Long Run', day: "Today's Road" }[run.course.kind] ?? (kept.runs ? this.way.name : 'Sky Run'),
+      ),
+      h(
+        'p',
+        kept.runs ? next(kept, this.way, run.course) : 'There is a baby dragon on your head. Here comes its mother.',
+      ),
       h('b', hand() ? 'Tap to run' : 'Press Space to run'),
       kept.runs
         ? h(
@@ -123,6 +135,7 @@ export class DashHud {
       Math.round(Math.min(1, (run.d - START) / (FINISH - START)) * 200) / 2,
       v => (this.fill.style.width = `${v}%`),
     );
+    if (run.course.kind === 'long') set('far', Math.floor(run.total / 10) * 10, v => (this.total.textContent = far(v)));
     set('near', run.near > 0, v => this.el.classList.toggle('near', v));
     set('over', run.state === 'done' || run.state === 'caught', v => v && this.el.classList.remove('running', 'near'));
     if (!run.lesson) this.teach.classList.remove('on');
@@ -130,7 +143,7 @@ export class DashHud {
     const now = [
       run.magnet > 0 && ['glint', Math.ceil(run.magnet), GIFTS.magnet.name],
       run.ram > 0 && ['fist', Math.ceil(run.ram), GIFTS.ram.name],
-      run.ward && ['diamond', '', GIFTS.ward.name],
+      run.ward > 0 && ['diamond', run.ward > 1 ? run.ward : '', GIFTS.ward.name],
       run.hearts > 0 && ['heart', run.hearts, UPGRADES.heart.name],
     ].filter(Boolean);
     set('gifts', now.join(), () =>
@@ -194,10 +207,12 @@ export const pauseCard = () =>
   );
 
 /** After a run: how it went, who was caught, and one upgrade to choose if Toast has grown enough */
-export const resultCard = ({ run, kept, closer, further, opened, unsaved, offers, choose }) =>
+export const resultCard = ({ run, kept, closer, further, opened, given, unsaved, offers, choose }) =>
   card((box, end, focus) => {
     const won = run.state === 'done',
-      home = run.course.road === ROADS.at(-1),
+      { road, kind } = run.course,
+      long = kind === 'long',
+      home = road === ROADS.at(-1) && !kind,
       grown = h('i'),
       called = h('span'),
       foot = h('div.dfoot');
@@ -209,10 +224,16 @@ export const resultCard = ({ run, kept, closer, further, opened, unsaved, offers
         closer[id] ? h('em', closer[id].at === 1 ? 'New' : closer[id].name) : null,
       ),
     );
-    const extra = Object.values(closer).reduce((n, f) => n + f.glints, 0);
-    const lines = tale(run.course.road.id, won ? kept.ends[run.course.road.id] : kept.tries[run.course.road.id], won),
+    const friends = Object.values(closer).reduce((n, f) => n + f.glints, 0),
+      extra = friends + given;
+    const lines = long
+        ? longTale(kept.long.tries)
+        : kind
+          ? tale(won ? '' : road.id, kept.runs, won) // the story goes on along the roads alone
+          : tale(road.id, won ? kept.ends[road.id] : kept.tries[road.id], won),
       said = [];
-    for (let i = 0; i < lines.length; i += 2) said.push(h('p', h('b', lines[i]), lines[i + 1]));
+    for (let i = 0; i < lines.length; i += 2)
+      said.push(h('p', h('img.pt', { src: FACES[lines[i]], alt: '' }), h('span', h('b', lines[i]), lines[i + 1])));
     const again = () => {
       foot.replaceChildren(
         h(
@@ -233,11 +254,15 @@ export const resultCard = ({ run, kept, closer, further, opened, unsaved, offers
         'div.dnums',
         h(
           'div',
-          h('b', `${Math.round(Math.min(1, run.d / FINISH) * 100)}%`),
-          h('span', further && !won ? 'Furthest yet' : 'Of the way'),
+          h('b', long ? far(run.total) : `${Math.round(Math.min(1, run.d / FINISH) * 100)}%`),
+          h('span', further && !won ? 'Furthest yet' : long ? `Furthest ${far(kept.long.best)}` : 'Of the way'),
         ),
-        h('div', h('b', run.worth + extra), h('span', extra ? `Glints, ${extra} from friends` : 'Glints')),
-        h('div', h('b', `${run.caught.length} of 3`), h('span', 'Caught')),
+        h(
+          'div',
+          h('b', run.worth + extra),
+          h('span', given ? `Glints, ${given} for today` : extra ? `Glints, ${extra} from friends` : 'Glints'),
+        ),
+        h('div', h('b', long ? run.caught.length : `${run.caught.length} of 3`), h('span', 'Caught')),
       ),
       seen.length ? h('div.dpals', ...seen) : '',
       h('div.dgrow', called, h('div', grown)),
@@ -303,14 +328,16 @@ const hail = kept => {
 };
 
 const LOOKS = {
-  sunset: 'A stone bridge at the end of the day',
+  sunset: 'A stone bridge at sunset',
   meadow: 'Windmills, hay and runaway logs',
-  vault: 'Torchlight, deep water and long blades',
-  storm: 'Rain, wind and lightning that takes aim',
+  vault: 'Torchlight and long blades',
+  storm: 'Lightning that takes aim',
   nest: 'Over a sea of fire, and home',
 };
-/** The roads, highest last. Resolves to the id of the one picked, or null. fresh: a road that has only just opened */
-export const mapCard = ({ kept, here, fresh, openAll }) =>
+const way = (id, name, text, end) =>
+  h('button.dextra', { nav: true, onclick: () => end(id) }, h('b', name), h('small', text));
+/** The roads, highest last. Resolves to the id of the one picked, 'day' or 'long' for a run of another kind, or null. day: what today brings. fresh: a road that has only just opened */
+export const mapCard = ({ kept, here, day, fresh, openAll }) =>
   card(
     (box, end) => {
       box.append(
@@ -330,18 +357,34 @@ export const mapCard = ({ kept, here, fresh, openAll }) =>
                 h('b', r.name),
                 h(
                   'small',
-                  open
-                    ? locked(`dash:${r.id}`)
-                      ? 'In the full game'
-                      : LOOKS[r.id]
-                    : `Reach the end of ${before.name} ${times(wanting(kept, r.id))}`,
+                  locked(`dash:${r.id}`)
+                    ? 'In the full game'
+                    : open
+                      ? LOOKS[r.id]
+                      : `Finish ${before.name} ${times(wanting(kept, r.id))}`,
                 ),
               ),
               h('span.dpips', ...Array.from({ length: TO_OPEN }, (_, i) => h(i < ends ? 'i.on' : 'i'))),
             );
           }),
         ),
-        h('p', 'The dragon\u2019s nest is at the top.'),
+        extrasOpen(kept)
+          ? h(
+              'div.dextras',
+              way(
+                'day',
+                "Today's Road",
+                kept.day.date === day.date && kept.day.done ? 'Done. Another tomorrow' : day.road.name,
+                end,
+              ),
+              way(
+                'long',
+                'The Long Run',
+                kept.long.best ? `Furthest ${far(kept.long.best)}` : 'Until you are caught',
+                end,
+              ),
+            )
+          : h('p', 'The dragon\u2019s nest is at the top.'),
         h(
           'div.cbs',
           openAll && !kept.all ? button('Open them all, for testing', () => end('all')) : '',

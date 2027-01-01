@@ -227,17 +227,18 @@ export class Diorama {
     r.rotation.set(0, Math.atan2(-Math.sin(a) * 34, Math.cos(a) * 20), -0.3, 'YXZ');
     r.position.set(x, y, z);
   }
-  /** title camera: slow drift. Portrait panes centre the nest, wide ones leave the left for the logotype */
+  /** title camera: slow drift. Upright ones come close to Leo and Toast, who look round, and wide ones leave the left for the logotype */
   frame(dt) {
     const a = innerWidth / innerHeight,
       wide = clamp((a - 0.8) / 0.95),
       t = this.t;
-    const px = lerp(4.6, -2.4, wide) + Math.sin(t * 0.055) * 0.9,
-      py = lerp(3.8, 2.5, wide) + Math.sin(t * 0.083) * 0.28,
-      pz = lerp(17.5, 11.6, wide) + Math.sin(t * 0.04) * 0.7;
+    const px = lerp(2.3, -2.4, wide) + Math.sin(t * 0.055) * lerp(0.5, 0.9, wide),
+      py = lerp(2.5, 2.5, wide) + Math.sin(t * 0.083) * 0.28,
+      pz = lerp(7.4, 11.6, wide) + Math.sin(t * 0.04) * 0.7;
     this.cam.position.set(px, py, pz);
-    this.cam.lookAt(lerp(4.6, 1.2, wide) + Math.sin(t * 0.047) * 0.25, lerp(4.4, 4.7, wide), -8);
+    this.cam.lookAt(lerp(0.9, 1.2, wide) + Math.sin(t * 0.047) * 0.25, lerp(2.9, 4.7, wide), -8);
     this.cam.fov = lerp(52, 41, wide);
+    if (this.hero) this.hero.root.rotation.y = this.toast.root.rotation.y = lerp(0.1, Math.PI - 0.5, wide);
     this.cam.aspect = a;
     this.cam.updateProjectionMatrix();
   }

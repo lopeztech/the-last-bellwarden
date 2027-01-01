@@ -1,6 +1,6 @@
 // What a player keeps between Sky Runs. It has a key of its own, so the adventure's save is never touched.
 import { UPGRADES } from './rules.js';
-import { FINISH, ROADS, roadOf } from './course.js';
+import { FINISH, ROADS, STRAY_KINDS, roadOf } from './course.js';
 import { steps } from './wardrobe.js';
 /** Reaching the end of a road this often opens the next */
 export const TO_OPEN = 3;
@@ -23,6 +23,8 @@ const fresh = () => ({
   spent: 0, // of the glints
   owned: {},
   worn: {},
+  long: {}, // the Long Run: {tries, best}
+  day: {}, // the last of Today's Roads that was run: {date, tries, done}
   all: 0, // every road opened for someone trying the game out
 });
 const plain = o => o !== null && typeof o === 'object' && !Array.isArray(o);
@@ -44,6 +46,30 @@ export const friendship = (s, id) => FRIENDS.filter(f => (s.strays[id] ?? 0) >= 
 /** What the next step of Toast's growth takes. A good run is worth about one and a half. */
 export const cost = s => [1, 1.5, 2.2][steps(s.ranks) < 6 ? 0 : steps(s.ranks) < 12 ? 1 : 2];
 
+/** Keeps only what the game knows, as whole numbers that make sense, so that one bad value cannot stop it from starting */
+function clean(s) {
+  const whole = (o, known, most = 1e6) => {
+    const out = {};
+    for (const k of known) {
+      const n = Number.isFinite(o[k]) ? Math.min(most, Math.floor(o[k])) : 0;
+      if (n > 0) out[k] = n;
+    }
+    return out;
+  };
+  const roads = ROADS.map(r => r.id),
+    ranks = {};
+  for (const k in UPGRADES) Object.assign(ranks, whole(s.ranks, [k], UPGRADES[k].most));
+  s.ranks = ranks;
+  s.tries = whole(s.tries, roads);
+  s.ends = whole(s.ends, roads);
+  s.strays = whole(s.strays, STRAY_KINDS);
+  s.long = whole(s.long, ['tries', 'best'], 1e9);
+  s.day = whole(s.day, ['date', 'tries', 'done'], 1e9);
+  for (const k of ['runs', 'finished', 'glints', 'spent']) s[k] = Math.min(1e9, Math.floor(s[k]));
+  s.best = Math.min(1, s.best);
+  s.growth = Math.min(5, s.growth);
+  s.learned = Object.fromEntries(Object.entries(s.learned).filter(([, v]) => v === true));
+}
 /** Text of a record to a record. Anything unreadable in it is as good as new. */
 export function parse(text) {
   const out = fresh();
@@ -63,8 +89,8 @@ export function parse(text) {
     out.tries = { [ROADS[0].id]: out.runs };
     out.ends = { [ROADS[0].id]: out.finished };
   }
+  clean(out);
   if (!isOpen(out, out.road)) out.road = ROADS[0].id;
-  for (const k in out.ranks) if (!UPGRADES[k]) delete out.ranks[k];
   return out;
 }
 const read = k => {
@@ -107,21 +133,32 @@ export function keep(s) {
   if (old && old !== text && judge(old) === 'fine') write(BACKUP, old);
   return write(KEY, text);
 }
-/** Folds a finished or lost run into the record. Returns who came closer, whether it was the furthest yet, and the road it opened. */
-export function settle(s, run) {
+/** Folds a finished or lost run into the record. Returns who came closer, whether it was the furthest yet, the road it opened, and glints given as a present.
+ * present: what the first finish of a day brings */
+export function settle(s, run, present = 0) {
   const closer = {},
     far = Math.min(1, run.d / FINISH),
-    further = far > s.best;
-  const { road } = run.course,
-    next = ROADS[ROADS.indexOf(road) + 1],
+    { road, kind, date } = run.course,
+    further = kind === 'long' ? Math.floor(run.total) > (s.long.best ?? 0) : !kind && far > s.best,
+    next = kind ? null : ROADS[ROADS.indexOf(road) + 1],
     shut = next && !isOpen(s, next.id);
   s.runs++;
-  s.tries[road.id] = (s.tries[road.id] ?? 0) + 1;
-  if (run.state === 'done') {
-    s.finished++;
-    s.ends[road.id] = (s.ends[road.id] ?? 0) + 1;
+  let given = 0;
+  if (kind === 'long') {
+    s.long = { tries: (s.long.tries ?? 0) + 1, best: Math.max(s.long.best ?? 0, Math.floor(run.total)) };
+  } else if (kind === 'day') {
+    const was = s.day.date === date ? s.day : {};
+    if (run.state === 'done' && !was.done) given = present;
+    s.day = { date, tries: (was.tries ?? 0) + 1, done: run.state === 'done' || was.done ? 1 : 0 };
+  } else {
+    s.tries[road.id] = (s.tries[road.id] ?? 0) + 1;
+    if (run.state === 'done') {
+      s.finished++;
+      s.ends[road.id] = (s.ends[road.id] ?? 0) + 1;
+    }
+    s.best = Math.max(s.best, far);
   }
-  s.best = Math.max(s.best, far);
+  s.glints += given;
   s.glints += run.worth;
   for (const id of run.caught) {
     const was = friendship(s, id);
@@ -132,7 +169,7 @@ export function settle(s, run) {
     s.glints += step.glints;
   }
   s.growth += run.growth;
-  return { closer, further, opened: shut && isOpen(s, next.id) ? next : null };
+  return { closer, further, opened: shut && isOpen(s, next.id) ? next : null, given };
 }
 /** The upgrades on offer now, or none if he has not grown enough */
 export function offers(s) {

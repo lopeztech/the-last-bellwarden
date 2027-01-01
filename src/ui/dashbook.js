@@ -32,7 +32,7 @@ export const albumCard = ({ kept }) =>
             !n
               ? `Catch it for ${FRIENDS[0].glints} glints.`
               : next
-                ? `Caught ${times(n)}. At ${next.at}, ${next.name.toLowerCase()}: ${next.glints} glints.`
+                ? `Caught ${times(n)}. At ${next.at}, ${next.name.toLowerCase()}: a stronger trick and ${next.glints} glints.`
                 : `Caught ${times(n)}. Best friends.`,
           ),
         );

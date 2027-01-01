@@ -179,11 +179,17 @@ export function offOf(r, i, ahead) {
   return i === 1 ? LANE * r.way * Math.sin(a) : own * Math.cos(a);
 }
 
-/** How much harder the `run`th time is than the second, from 0 to 1. It climbs over some fifteen runs on a road. */
-export const climb = run => Math.min(1, Math.max(0, (run - 1) / 14));
-/** Units a second at distance d. The very first run is gentler. */
-export const pace = (d, run, road = ROADS[0]) =>
-  road.quick + 1.9 * climb(run) + (run ? 10.6 : 9.6) + (run ? 4.2 : 3) * Math.min(1, Math.max(0, d / FINISH));
+/** How hard the `run`th time on a road is, from 0 to 1. It climbs over some fifteen runs, and each road starts further up than the one before, because whoever gets there has practised. */
+export const climb = (run, road = ROADS[0]) => {
+  const from = run ? ROADS.indexOf(road) * 0.14 : 0;
+  return Math.min(1, from + (1 - from) * Math.max(0, (run - 1) / 14));
+};
+/** Units a second at distance d. The very first run is gentler. more: see layOut */
+export const pace = (d, run, road = ROADS[0], { kind, n, push = 0 } = {}) => {
+  const by = kind === 'long' ? ROADS[0] : road, // the stretches of a Long Run follow on from one another, whatever road they are on
+    far = n ? 1 : Math.min(1, Math.max(0, d / FINISH));
+  return by.quick + 1.9 * climb(run, by) + push + (run ? 10.6 : 9.6) + (run ? 4.2 : 3) * far;
+};
 
 /** What a stray does for the runner once caught */
 export const GIFTS = {
@@ -196,6 +202,7 @@ const FAMILY = [
   ['ward', ['gloomwisp', 'frostwick', 'stormwick', 'dawnwick']],
   ['ram', ['thornback', 'emberback', 'mossback', 'thunderquill']],
 ];
+export const STRAY_KINDS = FAMILY.flatMap(([, ids]) => ids);
 /** Who lives by each road, in the order of FAMILY: the one usually met, and the one met every third run */
 const WILD = {
   sunset: [['murkling', 'rimeling'], ['gloomwisp', 'dawnwick'], ['thornback', 'mossback']],
@@ -212,9 +219,10 @@ export const giftOf = id => FAMILY.find(([, ids]) => ids.includes(id))[0];
 const row = (d, kinds, lane) => ({ d, kinds, lane });
 const all = k => [k, k, k];
 
-/** Everything that stands on `road` the `run`th time it is run, counted from 0. Each row's `lane` is a way past it, and the glints mark that way. */
-export function layOut(run, road = ROADS[0]) {
-  const R = rng(9001 + road.seed + run * 77),
+/** Everything that stands on `road` the `run`th time it is run, counted from 0. Each row's `lane` is a way past it, and the glints mark that way.
+ * more: for the runs in extras.js. {seed: in place of the number of the run, push: units a second on top, rare: only the strays seldom met, kind, n} */
+export function layOut(run, road = ROADS[0], more = {}) {
+  const R = rng(9001 + road.seed + (more.seed ?? run) * 77),
     { gaps: GAPS, meetings: MEETINGS, extra } = road,
     rows = [],
     glints = [];
@@ -233,7 +241,7 @@ export function layOut(run, road = ROADS[0]) {
     const shut =
       GAPS.find(g => d > g.a - 9 && d < g.b + 9) ?? MEETINGS.find(m => d > m.a && d < m.b && (d = m.b) && false);
     if (shut) {
-      d = shut.b + 9.5;
+      d = shut.b + 9.5 + 0.9 * (more.push ?? 0); // the faster he is, the further a jump carries him
       continue;
     }
     if (MEETINGS.some(m => d > m.a - 1 && d < m.b)) {
@@ -242,7 +250,9 @@ export function layOut(run, road = ROADS[0]) {
     }
     const k = d / FINISH;
     const choice =
-      k < 0.3 - 0.2 * climb(run) ? ['split', 'split', 'low', 'bar'] : ['split', 'low', 'bar', 'door', 'door', 'mixed'];
+      k < 0.3 - 0.2 * climb(run, road)
+        ? ['split', 'split', 'low', 'bar']
+        : ['split', 'low', 'bar', 'door', 'door', 'mixed'];
     if (extra) choice.push(extra, extra, extra);
     let what = R.pick(choice),
       way,
@@ -286,7 +296,7 @@ export function layOut(run, road = ROADS[0]) {
       if (hit === 1 && k > 0.3) kinds[2 - lane] = 'wall';
     } else kinds.fill(what);
     rows.push({ ...row(d, kinds, lane), way, mark });
-    d += pace(d, run, road) * ((run ? 1.3 : 1.55) - 0.3 * k - 0.16 * climb(run)) * R.range(0.95, 1.15);
+    d += pace(d, run, road, more) * ((run ? 1.3 : 1.55) - 0.3 * k - 0.16 * climb(run, road)) * R.range(0.95, 1.15);
   }
   rows.sort((a, b) => a.d - b.d);
   // glints: a short line along the way past each row, lifted where the way is a jump
@@ -304,7 +314,12 @@ export function layOut(run, road = ROADS[0]) {
   glints.sort((a, b) => a.d - b.d);
   const strays = MEETINGS.map((m, i) => {
     const ids = WILD[road.id][(i + run) % 3];
-    return { id: ids[run % 3 === 2 ? 1 : 0], d: m.a, lane: R.int(0, 2), turns: [R.pick([-1, 1]), R.pick([-1, 1])] };
+    return {
+      id: ids[more.rare || run % 3 === 2 ? 1 : 0],
+      d: m.a,
+      lane: R.int(0, 2),
+      turns: [R.pick([-1, 1]), R.pick([-1, 1])],
+    };
   });
-  return { run, road, rows, glints, strays };
+  return { ...more, more, run, road, rows, glints, strays };
 }

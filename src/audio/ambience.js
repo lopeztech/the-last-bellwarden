@@ -43,6 +43,24 @@ const PLACES = {
       ['groan', 22, 50, 0.8],
     ],
   },
+  // the roads of the Sky Run that are not under an open, friendly sky
+  nightstorm: {
+    beds: [
+      ['rain', 1],
+      ['highwind', 0.8],
+    ],
+    spots: [['thunder', 11, 26, 0.5]],
+  },
+  firesea: {
+    beds: [
+      ['blaze', 1],
+      ['highwind', 0.35],
+    ],
+    spots: [
+      ['groan', 14, 32, 0.7],
+      ['pebbles', 8, 22, 0.6],
+    ],
+  },
   boss: {
     beds: [
       ['murk', 1],
@@ -53,6 +71,7 @@ const PLACES = {
 };
 const ALSO = {
   crypt_warm: 'dungeon',
+  vault: 'dungeon',
   battle_meadow: 'meadow',
   battle_sky: 'skystair',
   battle_undercroft: 'dungeon',
@@ -134,4 +153,4 @@ export class Ambience {
   }
 }
 export const isPlace = n => !!(PLACES[n] || ALSO[n]);
-export const isCave = n => /dungeon|crypt|undercroft|boss/.test(n ?? '');
+export const isCave = n => /dungeon|crypt|undercroft|boss|vault/.test(n ?? '');
