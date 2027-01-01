@@ -2,7 +2,7 @@
 //   node tools/build.mjs          the release, into dist/: the running level alone, for the apps and the desktop download
 //   node tools/build.mjs --page   the web page, into dist-page/: the adventure too, and no content policy, because the host adds scripts of its own
 // The source still runs as it is, without this step. Each version has a folder of its own, so a browser can never run an old copy after an update.
-// Paths matter: the script sits two folders deep, as src/core/ does, so that ../../assets/ is right in both.
+// Paths matter: the script sits two folders deep, as src/core/ does, so that ../../assets/fonts/ is right in both.
 import { build, transform } from 'esbuild';
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -18,6 +18,13 @@ const release = {
       const text = readFileSync(a.path, 'utf8'),
         out = text.replace('RELEASE = false', 'RELEASE = true');
       if (out === text) throw new Error('src/version.js has no RELEASE to set');
+      return { contents: out, loader: 'js' };
+    });
+    // The art differs from version to version, because only what is used is packed. So it sits in the version's folder too, where a browser cannot mix it with an old copy.
+    b.onLoad({ filter: /src[\\/]core[\\/]assets\.js$/ }, a => {
+      const text = readFileSync(a.path, 'utf8'),
+        out = text.replace("new URL('../../assets/'", "new URL('./art/'");
+      if (out === text) throw new Error('src/core/assets.js does not say where the art is');
       return { contents: out, loader: 'js' };
     });
   },
@@ -70,11 +77,12 @@ writeFileSync(
   (await transform(readFileSync(at('src/battle/battle.css'), 'utf8'), { loader: 'css', minify: true })).code,
 );
 for (const f of ['dsp.js', 'sfxdefs.js']) cpSync(at('src/audio', f), join(APP, f));
-cpSync(at('assets'), join(OUT, 'assets'), { recursive: true });
-const left = await trimArt(join(OUT, 'assets'), readFileSync(join(APP, 'game.js'), 'utf8'));
+cpSync(at('assets/fonts'), join(OUT, 'assets/fonts'), { recursive: true });
+for (const f of ['chars', 'kits', 'manifest.json']) cpSync(at('assets', f), join(APP, 'art', f), { recursive: true });
+const left = await trimArt(join(APP, 'art'), readFileSync(join(APP, 'game.js'), 'utf8'));
 
 const art = [
-  ...JSON.parse(readFileSync(join(OUT, 'assets/manifest.json'), 'utf8')).kits.map(k => `kits/${k}.json`),
+  ...JSON.parse(readFileSync(join(APP, 'art/manifest.json'), 'utf8')).kits.map(k => `kits/${k}.json`),
   'chars/anims_hero.json',
   'chars/anims_skel.json',
   'manifest.json',
@@ -87,7 +95,7 @@ let out = html
   .replace(/<script type="module" src="[^"]+">/, `<script type="module" src="./${HOME}/game.js">`);
 out = out.replace(
   '</head>',
-  `<link rel="stylesheet" href="./${HOME}/game.css">\n<link rel="modulepreload" href="./${HOME}/game.js">\n${art.map(f => `<link rel="preload" as="fetch" crossorigin href="./assets/${f}">`).join('\n')}\n</head>`,
+  `<link rel="stylesheet" href="./${HOME}/game.css">\n<link rel="modulepreload" href="./${HOME}/game.js">\n${art.map(f => `<link rel="preload" as="fetch" crossorigin href="./${HOME}/art/${f}">`).join('\n')}\n</head>`,
 );
 if (!page)
   out = out.replace(

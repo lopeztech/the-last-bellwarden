@@ -14,16 +14,17 @@ const TYPES = {
   '.woff2': 'font/woff2',
 };
 
-/** folder: what to serve, the repository itself unless told otherwise. assets: another folder to take /assets/ from. */
-export function serve(folder = ROOT, { assets } = {}) {
+/** folder: what to serve, the repository itself unless told otherwise. art: another folder to take the models under /assets/ from. */
+export function serve(folder = ROOT, { art } = {}) {
   const server = createServer(async (req, res) => {
     const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     if (path === '/favicon.ico') {
       res.writeHead(204).end();
       return;
     }
-    const home = assets && path.startsWith('/assets/') ? assets : folder,
-      file = resolve(home, '.' + (path === '/' ? '/index.html' : path));
+    const model = art && /^\/assets\/(?!fonts\/)/.test(path),
+      home = model ? art : folder,
+      file = resolve(home, '.' + (path === '/' ? '/index.html' : model ? path.slice('/assets'.length) : path));
     if (!file.startsWith(home + sep)) {
       res.writeHead(403).end();
       return;
