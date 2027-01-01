@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { stylize } from '../gfx/materials.js';
-const BASE = new URL('../../assets/', import.meta.url).href;
+const BASE = new URL('../../assets/', import.meta.url).href; // the packer points this at the version's own copy
 export class Assets {
   constructor() {
     this.loader = new GLTFLoader();

@@ -3,13 +3,14 @@
 //   node tools/check/play.mjs battle     only the checks whose name contains "battle"
 // The game clock is stepped by hand (G.sim), so results do not depend on how fast the machine draws.
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import { availableParallelism } from 'node:os';
 import { chromium } from 'playwright';
 import { serve } from './serve.mjs';
 import { VIEWS, LIGHT_VIEWS, LIGHT_BUDGET, ARENAS, photograph, judge } from './look.mjs';
 import { STORY } from './story.mjs';
 import { PHONE, UPRIGHT, UPRIGHT_NOTCH, fingers, awkward } from './phone.mjs';
+import { VERSION } from '../../src/version.js';
 import { ENCOUNTERS } from '../../src/data/encounters.js';
 
 const only = process.argv[2] ?? '',
@@ -18,9 +19,9 @@ const LIMIT = 240_000; // real milliseconds one check may take
 mkdirSync(OUT, { recursive: true });
 
 // The art comes from the packed page, so a prop or an animation that the packer wrongly left out is missed here.
-const PACKED = resolve('dist-page');
-if (!existsSync(join(PACKED, 'assets'))) throw new Error('Run "node tools/build.mjs --page" first.');
-const server = await serve(undefined, { assets: PACKED });
+const PACKED = resolve('dist-page/app', VERSION, 'art');
+if (!existsSync(PACKED)) throw new Error('Run "node tools/build.mjs --page" first.');
+const server = await serve(undefined, { art: PACKED });
 const browser = await chromium.launch({
   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
   executablePath: process.env.CHROMIUM_PATH || undefined,
