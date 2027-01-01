@@ -715,7 +715,7 @@ const still = (page, name) =>
     .then(() => page.screenshot({ path: `${OUT}/${name}.png` }))
     .then(() => page.evaluate(() => document.getElementById('still').remove()));
 check(
-  'explore the Bell Run on an upright iPhone with one thumb',
+  'explore the Sky Run on an upright iPhone with one thumb',
   async page => {
     const F = await fingers(page, UPRIGHT_NOTCH);
     const reach = what =>
@@ -737,8 +737,8 @@ check(
     );
     await reach('the title');
     await still(page, 'run-title');
-    await F.tap('.titem', 'Bell Run');
-    await simUntil(page, `G.zone?.id === 'dash' && G.mode === 'field' && !G.flow.busy`, { what: 'the Bell Run' });
+    await F.tap('.titem', 'Sky Run');
+    await simUntil(page, `G.zone?.id === 'dash' && G.mode === 'field' && !G.flow.busy`, { what: 'the Sky Run' });
     await sim(page, 1);
     await still(page, 'run-ready');
     assert(await page.evaluate(() => G.zone.run.state === 'ready'), 'the run should wait for a tap');
@@ -799,7 +799,7 @@ check(
     );
     assert(
       await page.evaluate(() => !localStorage.getItem('bellfall.save.v1')),
-      'the Bell Run must leave the adventure alone',
+      'the Sky Run must leave the adventure alone',
     );
 
     page.doing = 'running again and doing nothing';
@@ -831,7 +831,7 @@ check(
   },
   UPRIGHT,
 );
-check('explore the Bell Run with keys, over and over, without piling up memory', async page => {
+check('explore the Sky Run with keys, over and over, without piling up memory', async page => {
   await intoZone(page, 'dash');
   const tap = key =>
     page.evaluate(async key => {
@@ -1062,7 +1062,7 @@ check('look at the light tier', async page => {
     judge(`light-${spot}`, await photograph(page), OUT, LIGHT_BUDGET);
   }
 });
-check('look at the Bell Run', async page => {
+check('look at the Sky Run', async page => {
   await intoZone(page, 'dash', 'light');
   for (const d of [60, 380, 700]) {
     page.doing = `${d} units along`;

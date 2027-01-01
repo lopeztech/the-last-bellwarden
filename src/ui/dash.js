@@ -1,4 +1,4 @@
-// What the Bell Run shows: glints, the way left and friends' gifts while running, lessons on the first run, and the cards between runs.
+// What the Sky Run shows: glints, the way left and friends' gifts while running, lessons on the first run, and the cards between runs.
 import { G } from '../core/ctx.js';
 import { h, device } from './dom.js';
 import { icon } from './icons.js';
@@ -13,7 +13,7 @@ const LESSONS = {
   jump: ['up', 'Swipe up to jump', 'Press ↑ to jump'],
   roll: ['down', 'Swipe down to roll', 'Press ↓ to roll'],
 };
-const MARKS = { hands: 'fist', ear: 'bell', heart: 'heart', friends: 'feather' };
+const MARKS = { hands: 'fist', ear: 'run', heart: 'heart', friends: 'feather' };
 const hand = () => device() === 'touch';
 
 export class DashHud {
@@ -43,8 +43,8 @@ export class DashHud {
     this.teach.classList.remove('on');
     for (const s of this.stars) s.className = '';
     this.open.replaceChildren(
-      h('h2', 'Bell Run'),
-      h('p', kept.runs ? `Run ${kept.runs + 1}` : 'You broke the bell to save your sister. Now it is coming for her.'),
+      h('h2', 'Sky Run'),
+      h('p', kept.runs ? `Run ${kept.runs + 1}` : 'Something big is rolling after you. Do not stop.'),
       h('b', hand() ? 'Tap to run' : 'Press Space to run'),
     );
     this.open.classList.add('on');
@@ -177,7 +177,7 @@ export const resultCard = ({ run, kept, firsts, further, offers, choose }) =>
       focus();
     };
     box.append(
-      h('h2', won ? 'You outran the bell!' : 'The bell got you'),
+      h('h2', won ? 'You got away!' : 'Flattened!'),
       h('div.dtale', ...said),
       h(
         'div.dnums',

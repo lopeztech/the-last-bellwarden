@@ -58,7 +58,7 @@ export async function runTitle(ui) {
         }
         end('new');
       }),
-      item('Bell Run', 'New. Hold your phone upright', () => end('run'), '.trun'),
+      item('Sky Run', 'New. Hold your phone upright', () => end('run'), '.trun'),
       old
         ? item('Earlier game', `${QUESTS[old.quest]?.title ?? ''}, ${clock(old.playtime)}`, async () => {
             const c = await confirmBox(

@@ -1,4 +1,4 @@
-// Plays the Bell Run as a steady player would: it looks at the next thing ahead and does what that needs. Used by the plain tests and in the browser.
+// Plays the Sky Run as a steady player would: it looks at the next thing ahead and does what that needs. Used by the plain tests and in the browser.
 import { GAPS, LANE } from '../../src/world/dash/course.js';
 /** Call before every step. `skill` false: runs straight on and never acts. */
 export function helm(run, { chase = true } = {}) {

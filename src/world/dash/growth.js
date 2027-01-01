@@ -1,4 +1,4 @@
-// What a player keeps between Bell Runs. It has a key of its own, so the adventure's save is never touched.
+// What a player keeps between Sky Runs. It has a key of its own, so the adventure's save is never touched.
 import { UPGRADES } from './rules.js';
 import { FINISH } from './course.js';
 const KEY = 'bellfall.dash.v1';

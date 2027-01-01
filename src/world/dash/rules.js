@@ -1,4 +1,4 @@
-// The rules of the Bell Run: lanes, jumping, rolling, knocks, the bell behind and the strays ahead. Pure state, no drawing.
+// The rules of the Sky Run: lanes, jumping, rolling, knocks, the bell behind and the strays ahead. Pure state, no drawing.
 import { clamp, damp } from '../../core/ctx.js';
 import { LANE, FINISH, START, GAPS, GIFTS, giftOf, pace } from './course.js';
 
@@ -17,7 +17,7 @@ const NEAR = 9; // seconds the bell stays close after a knock
 /** What the player may choose after a run, and what each step of it does */
 export const UPGRADES = {
   hands: { name: 'Open Hands', text: 'Pick up glints from further away', most: 3 },
-  ear: { name: 'Bell Ear', text: 'Shake the bell off sooner after a knock', most: 3 },
+  ear: { name: 'Quick Feet', text: 'Pull ahead sooner after a knock', most: 3 },
   heart: { name: 'Stout Heart', text: 'Shrug off one more knock in every run', most: 3 },
   friends: { name: 'Old Friends', text: "Strays' gifts last longer", most: 3 },
 };

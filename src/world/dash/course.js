@@ -1,4 +1,4 @@
-// The Bell Run as data: where the road goes, and what stands on it in each run. No three.js here, so it can be tested in plain Node.
+// The Sky Run as data: where the road goes, and what stands on it in each run. No three.js here, so it can be tested in plain Node.
 // The road and its gaps never change. Hurdles, glints and strays are laid out afresh for every run, from the number of the run.
 import { rng } from '../../core/ctx.js';
 

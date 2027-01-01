@@ -1,4 +1,4 @@
-// The place the Bell Run goes through, and the things on it. Built from the same stones as the rest of the islands.
+// The place the Sky Run goes through, and the things on it. Built from the same stones as the rest of the islands.
 import * as THREE from 'three';
 import { G, rng } from '../../core/ctx.js';
 import { createTerrainMaterial, createRockMaterial } from '../../gfx/terrain.js';

@@ -1,4 +1,4 @@
-// The Bell Run: Bram runs by himself down three lanes with the bell behind him, steered with one thumb. Made for a phone held upright.
+// The Sky Run: Bram runs by himself down three lanes with the bell behind him, steered with one thumb. Made for a phone held upright.
 // The road and its layouts are in dash/course.js, the rules in dash/rules.js, what is kept in dash/growth.js, the place in dash/build.js.
 // This file draws the rules: it moves Bram, the bell, the strays and the camera, and shows the cards.
 import * as THREE from 'three';
@@ -182,7 +182,7 @@ export class BellRun extends Zone {
     if (n.what === 'caught') return;
     P.char.play('Hit_A', { loop: false, fade: 0.05, speed: 1.6 });
     snd('bell_toll', this.bell.root.position, { pitch: 1.2 });
-    this.hud.say('The bell is close! Stay on your feet');
+    this.hud.say('It is right behind you! Stay on your feet');
   }
   #smash(n) {
     if (!n.row) return;

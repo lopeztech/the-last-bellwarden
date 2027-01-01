@@ -368,7 +368,7 @@ export class Player {
 
   update(dt) {
     if (!this.zone) return;
-    if (this.zone.drive) return this.zone.drive(this, dt); // the Bell Run moves him by its own rules
+    if (this.zone.drive) return this.zone.drive(this, dt); // the Sky Run moves him by its own rules
     const i = G.input,
       b = this.body,
       ph = this.zone.physics;
