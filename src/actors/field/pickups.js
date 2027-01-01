@@ -1,6 +1,6 @@
 // OWNER: field team. Things you collect or crack open: glints, echo feathers, shards, chests, breakables, wind-pods.
 import * as THREE from 'three';
-import { G, clamp, lerp, ease, tween, wait, smooth } from '../../core/ctx.js';
+import { G, clamp, ease, tween, wait, smooth } from '../../core/ctx.js';
 import { addGlints, save } from '../../data/state.js';
 import { featherCount } from '../../data/quests.js';
 import {
@@ -19,6 +19,7 @@ import {
   fieldTime,
   materials,
 } from './parts.js';
+import { emberModel } from '../nest.js';
 import { V, sys, snd, fx, shake, opened, markOpen, solidBox, give, setDropper, dropGlints, seedOf } from './common.js';
 const _m = new THREE.Matrix4(),
   _q = new THREE.Quaternion(),
@@ -34,36 +35,34 @@ function chime(pos, big) {
   snd('glint', pos, { pitch: 2 ** (SCALE[chain.n] / 12), volume: big ? 1 : 0.8 });
 }
 
-// ---------------------------------------------------------------- glints: tiny brass bells shed by the Great Bell
+// ---------------------------------------------------------------- glints: golden scales, shed by the Ashmother on her way over
 let glintG, glintM;
 function glintGeometry() {
   if (glintG) return glintG;
   const p = new Parts();
-  p.add(
-    lathe(
-      [
-        [0.001, 0.0],
-        [0.17, -0.02],
-        [0.235, -0.06],
-        [0.2, 0.02],
-        [0.165, 0.13],
-        [0.15, 0.24],
-        [0.1, 0.34],
-        [0.001, 0.38],
-      ],
-      10,
-    ),
-    { mat: 'brass', color: 0xffeaa0, low: 0xf0a836 },
-  )
-    .add(torus(0.21, 0.032, 5, 12), {
+  // a pointed scale with a raised ridge, and two smaller ones behind it
+  const scale = (w, h, d) =>
+    plate(
+      [[0, -h], [w * 0.62, -h * 0.5], [w, h * 0.12], [w * 0.72, h * 0.72], [0, h], [-w * 0.72, h * 0.72], [-w, h * 0.12], [-w * 0.62, -h * 0.5]], // prettier-ignore
+      d,
+      d * 0.45,
+    );
+  p.add(scale(0.2, 0.3, 0.11), { mat: 'brass', color: 0xffeaa0, low: 0xf0a836, pos: [0, 0.14, 0] })
+    .add(scale(0.07, 0.24, 0.17), { mat: 'brass', color: 0xffffff, low: 0xffd070, pos: [0, 0.13, 0] })
+    .add(scale(0.11, 0.17, 0.08), {
       mat: 'brass',
-      color: 0xfff2c0,
-      low: 0xffc24a,
-      pos: [0, -0.045, 0],
-      rot: [Math.PI / 2, 0, 0],
+      color: 0xffd777,
+      low: 0xd98a2a,
+      pos: [0.17, 0.02, 0],
+      rot: [0, 0.5, -0.5],
     })
-    .add(torus(0.06, 0.026, 5, 8), { mat: 'brass', color: 0xffe9a8, low: 0xd98a2a, pos: [0, 0.42, 0] })
-    .add(ball(0.07, 8, 6), { mat: 'brass', color: 0xffffff, low: 0xbff6ff, pos: [0, -0.1, 0] });
+    .add(scale(0.11, 0.17, 0.08), {
+      mat: 'brass',
+      color: 0xffd777,
+      low: 0xd98a2a,
+      pos: [-0.17, 0.02, 0],
+      rot: [0, -0.5, 0.5],
+    });
   glintG = p.geometry('brass');
   glintM = materials().brass.clone();
   glintM.emissive.set(0xffb63a);
@@ -366,7 +365,7 @@ export function feather(zone, { id, pos }) {
   return zone.entities.add(e);
 }
 
-// ---------------------------------------------------------------- bell shard: the big story pickup
+// ---------------------------------------------------------------- an ember from the nest: the big story pickup. Save data calls it a shard
 export function shard(zone, { id, pos, onGet }) {
   if (opened(id)) return zone.entities.add({ id, kind: 'shard', pos: pos.clone(), taken: true, radius: 0 });
   const s = sys(zone),
@@ -374,45 +373,15 @@ export function shard(zone, { id, pos, onGet }) {
     spin = new THREE.Group();
   root.position.copy(pos);
   root.add(spin);
-  const p = new Parts(),
-    N = 9,
-    a0 = -0.62,
-    a1 = 0.62; // a curved, broken piece of bell wall
-  for (let i = 0; i < N; i++) {
-    const a = lerp(a0, a1, i / (N - 1)),
-      jag = [0.0, 0.32, 0.12, 0.4, 0.2, 0.5, 0.28, 0.1, -0.1][i],
-      w = (1.24 / (N - 1)) * 1.55;
-    p.add(chamferBox(w * 1.18, 1.55 + jag, 0.2, 0.05), {
-      mat: 'brass',
-      color: i % 2 ? 0xffdf8a : 0xf7c65c,
-      low: 0xb06a1e,
-      pos: [Math.sin(a) * 1.35, (1.55 + jag) / 2 - 0.75, Math.cos(a) * 1.35 - 1.15],
-      rot: [-0.08, a, 0],
-    });
-    p.add(chamferBox(w * 1.22, 0.16, 0.3, 0.05), {
-      mat: 'brass',
-      color: 0xfff0b0,
-      low: 0xe0912c,
-      pos: [Math.sin(a) * 1.4, -0.72, Math.cos(a) * 1.4 - 1.15],
-      rot: [0, a, 0],
-    });
-    if (i % 2 === 0)
-      p.add(gem(0.075, 0.42, 4), {
-        mat: 'glow',
-        color: 0xc8fffb,
-        low: 0x3fd9e0,
-        pos: [Math.sin(a) * 1.47, -0.1 + jag * 0.3, Math.cos(a) * 1.47 - 1.15],
-        rot: [0, a, 0],
-      });
-  }
-  const body = p.build({ own: true });
+  const body = emberModel();
+  body.scale.setScalar(1.15);
   spin.add(body);
-  const beam = shaft(0x59e6ea, { r0: 0.5, r1: 1.8, height: 11, amount: 0.8, rays: 6 });
+  const beam = shaft(0xffa040, { r0: 0.5, r1: 1.8, height: 11, amount: 0.8, rays: 6 });
   beam.position.y = -1.2;
   root.add(beam);
-  const h1 = halo(0x3fd0dc, 4.6, 0.55);
+  const h1 = halo(0xff8a2e, 4.6, 0.55);
   root.add(h1);
-  const light = s.lights.add({ pos: pos.clone().add(V(0, 0.6, 0)), color: 0x7ff2ee, intensity: 40, range: 16 });
+  const light = s.lights.add({ pos: pos.clone().add(V(0, 0.6, 0)), color: 0xffa050, intensity: 40, range: 16 });
   let t = 0,
     em = null;
   const e = {
@@ -427,7 +396,7 @@ export function shard(zone, { id, pos, onGet }) {
       spin.position.y = Math.sin(t * 1.4) * 0.16;
       body.rotation.z = Math.sin(t * 0.8) * 0.08;
       h1.material.opacity = 0.45 + Math.sin(t * 2.2) * 0.12;
-      body.glow.material.color.setScalar(1.6 + Math.sin(t * 2.2) * 0.5);
+      body.userData.hot.color.setRGB(1.5, 0.55, 0.12).multiplyScalar(1.1 + Math.sin(t * 2.2) * 0.35);
       if (!e.taken && G.mode === 'field' && G.player.position.distanceTo(_p.set(pos.x, pos.y - 0.8, pos.z)) < 1.7)
         take();
     },
@@ -440,8 +409,8 @@ export function shard(zone, { id, pos, onGet }) {
     e.taken = true;
     markOpen(id);
     snd('shard');
-    fx('shard', pos, { color: 0x9ff6ff, scale: 1.4 });
-    G.gfx.flash(0xc8fffb, 0.5, 0.7);
+    fx('shard', pos, { color: 0xffb060, scale: 1.4 });
+    G.gfx.flash(0xffe2b0, 0.5, 0.7);
     shake(0.35, 0.5);
     G.player.celebrate?.(1.1);
     await tween(

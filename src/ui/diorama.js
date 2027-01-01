@@ -1,11 +1,12 @@
-// OWNER: UI/story team. The cliff, the Great Bell and the far islands: live backdrop of the title and stage of the ending.
+// OWNER: UI/story team. The cliff, the nest and the far islands: live backdrop of the title and stage of the ending.
 import * as THREE from 'three';
 import { G, lerp, clamp, smooth } from '../core/ctx.js';
 import { createMurk, createDistantIslands, createClouds } from '../gfx/index.js';
 import { createTerrainMaterial, createRockMaterial, rockGeometry } from '../gfx/terrain.js';
 import { createGrass, createTrees } from '../gfx/foliage.js';
 import { createActor } from '../actors/character.js';
-import { bellModel } from './stage.js';
+import { TOP, RIDE } from '../actors/field/toast.js';
+import { Nest } from '../actors/nest.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const edge = a => 15.5 + Math.sin(a * 3 + 0.6) * 1.7 + Math.sin(a * 7 + 2) * 0.7 + Math.sin(a * 13) * 0.25;
 const topY = (x, z) => {
@@ -101,125 +102,10 @@ function cliff() {
   }
   return g;
 }
-/** profile radius of the bell at height y (0..1) */
-const R = [
-  [0, 0.565],
-  [0.07, 0.53],
-  [0.17, 0.45],
-  [0.32, 0.385],
-  [0.5, 0.345],
-  [0.7, 0.325],
-  [0.82, 0.31],
-  [0.91, 0.275],
-  [0.97, 0.2],
-];
-const rad = y => {
-  for (let i = 0; i < R.length - 1; i++)
-    if (y <= R[i + 1][0]) return lerp(R[i][1], R[i + 1][1], (y - R[i][0]) / (R[i + 1][0] - R[i][0]));
-  return 0.2;
-};
-export function greatBell() {
-  const b = bellModel(0xf0b856, 56),
-    pts = [
-      [0.86, 0.02, 0.004],
-      [0.74, -0.07, 0.016],
-      [0.62, 0.06, 0.024],
-      [0.5, -0.05, 0.03],
-      [0.36, 0.07, 0.036],
-      [0.22, -0.02, 0.042],
-      [0.1, 0.1, 0.05],
-      [0.005, 0.05, 0.06],
-    ],
-    P = [],
-    I = [];
-  const sub = [];
-  for (let i = 0; i < pts.length - 1; i++)
-    for (let k = 0; k < 6; k++) {
-      const t = k / 6;
-      sub.push([
-        lerp(pts[i][0], pts[i + 1][0], t),
-        lerp(pts[i][1], pts[i + 1][1], t) * 2.1,
-        lerp(pts[i][2], pts[i + 1][2], t),
-      ]);
-    }
-  sub.forEach(([y, a, w], i) => {
-    const r = rad(y) + 0.017,
-      q = (w * 0.72) / r;
-    for (const s of [-1, 1]) P.push(Math.sin(a + s * q * 0.5) * r, y, Math.cos(a + s * q * 0.5) * r);
-    if (i) {
-      const k = i * 2;
-      I.push(k - 2, k, k - 1, k - 1, k, k + 1);
-    }
-  });
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
-  g.setIndex(I);
-  const m = new THREE.MeshBasicMaterial({
-    color: new THREE.Color(0x5fe3e0).multiplyScalar(1.5),
-    side: THREE.DoubleSide,
-  });
-  m.toneMapped = false;
-  const c = new THREE.Mesh(g, m);
-  c.name = 'crack';
-  b.add(c);
-  b.userData.crack = c;
-  return b;
-}
-function gantry() {
-  const g = new THREE.Group(),
-    stone = new THREE.MeshStandardMaterial({ color: 0xb9a99c, roughness: 1, flatShading: true }),
-    wood = new THREE.MeshStandardMaterial({ color: 0x7a4a30, roughness: 1, flatShading: true }),
-    brass = new THREE.MeshStandardMaterial({ color: 0xe0a640, roughness: 0.5, flatShading: true });
-  const box = (w, h, d, x, y, z, m, rz = 0) => {
-    const q = new THREE.BoxGeometry(w, h, d, 1, 3, 1),
-      p = q.attributes.position;
-    for (let i = 0; i < p.count; i++)
-      p.setXYZ(
-        i,
-        p.getX(i) * (1 + Math.sin(i * 3.1 + x) * 0.035),
-        p.getY(i),
-        p.getZ(i) * (1 + Math.cos(i * 2.3 + x) * 0.035),
-      );
-    q.computeVertexNormals();
-    const o = new THREE.Mesh(q, m);
-    o.position.set(x, y, z);
-    o.rotation.z = rz;
-    o.castShadow = o.receiveShadow = true;
-    g.add(o);
-    return o;
-  };
-  for (const s of [-1, 1]) {
-    box(2.1, 0.9, 2.4, s * 4, 0.35, 0, stone);
-    box(1.6, 1.5, 1.9, s * 4, 1.5, 0, stone);
-    box(0.78, 7.4, 0.78, s * 3.9, 5.6, 0, wood, s * 0.045);
-    box(0.95, 0.3, 0.95, s * 4.02, 2.4, 0, brass);
-    box(0.95, 0.3, 0.95, s * 3.75, 8.6, 0, brass);
-    box(0.45, 3.2, 0.45, s * 2.65, 8.1, 0, wood, s * 0.82);
-  }
-  box(10.4, 0.85, 1, 0, 9.5, 0, wood);
-  box(8.6, 0.5, 0.8, 0, 10.2, 0, wood);
-  for (const s of [-1, 1]) {
-    const r = box(
-      6.3,
-      0.28,
-      3,
-      s * 2.75,
-      11.35,
-      0,
-      new THREE.MeshStandardMaterial({ color: 0x3d7fa6, roughness: 1, flatShading: true }),
-      -s * 0.42,
-    );
-    r.name = 'roof';
-  }
-  const f = new THREE.Mesh(new THREE.OctahedronGeometry(0.42), brass);
-  f.position.set(0, 13.1, 0);
-  f.castShadow = true;
-  g.add(f);
-  return g;
-}
 export class Diorama {
   constructor({ preset = 'title', ending = false } = {}) {
     this.scene = new THREE.Scene();
+    this.actors = [];
     this.preset = preset;
     this.cam = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 0.3, 1400);
     this.t = 0;
@@ -236,26 +122,12 @@ export class Diorama {
       })),
     );
     S.add(createClouds({ seed: 8, count: 24, radius: 230, inner: 70, y: [-24, 20], size: [16, 40], opacity: 0.85 }));
-    const G1 = gantry();
-    G1.position.set(6.5, topY(6.5, -3.5) - 0.1, -3.5);
-    G1.rotation.y = -0.28;
-    S.add(G1);
-    this.gantry = G1;
-    const B = (this.bell = greatBell());
-    B.scale.setScalar(5.3);
-    const hang = (this.hang = new THREE.Group());
-    hang.position.y = 9.1;
-    B.position.y = -5.75;
-    hang.add(B);
-    G1.add(hang);
-    const rope = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.05, 0.05, 2.8, 6),
-      new THREE.MeshStandardMaterial({ color: 0xd8c090, roughness: 1 }),
-    );
-    rope.position.y = -0.28;
-    rope.scale.setScalar(1 / 5.3);
-    rope.position.set(0, -0.3, 0);
-    B.userData.clapper.add(rope);
+    this.nest = new Nest({ r: 4.1, inner: 2.5, h: 2 });
+    this.nest.root.position.set(6.5, topY(6.5, -3.5) - 0.1, -3.5);
+    S.add(this.nest.root);
+    this.warm = 0; // how much fire is in it
+    const M = (this.mother = this.add('mother_dragon', 0, 0, 0, { clip: 'Glide' }));
+    M.root.position.y = 30;
     const fill = new THREE.DirectionalLight(0xffc9a0, 0.9);
     fill.position.set(-6, 5, 12);
     S.add(fill);
@@ -310,7 +182,6 @@ export class Diorama {
     put('h_lantern_standing', 2.2, -2.6, 0.4, 1);
     put('m_barrel', 11.2, -1.6, 0.3, 6);
     put('m_crate_A_big', 12.2, -2.6, 0.9, 5);
-    this.actors = [];
     if (!ending) {
       const h = (this.hero = createActor('knight'));
       h.root.position.set(0.7, topY(0.7, -1.6), -1.6);
@@ -318,7 +189,11 @@ export class Diorama {
       h.play('Idle');
       S.add(h.root);
       this.actors.push(h);
+      const t = (this.toast = this.add('baby_dragon', 0.7, -1.6, h.root.rotation.y, { clip: 'Ride' }));
+      t.speed = 0.3;
+      t.root.scale.setScalar(RIDE);
     }
+    this.round(0);
     this.lamp = new THREE.PointLight(0xffb060, 18, 9, 2);
     this.lamp.position.set(2.2, topY(2.2, -2.6) + 1.3, -2.4);
     S.add(this.lamp);
@@ -342,7 +217,17 @@ export class Diorama {
     G.gfx.setMurkLevel?.(-30);
     G.gfx.focusTarget = V(3, 1, -5);
   }
-  /** title camera: slow drift. Portrait panes centre the bell, wide ones leave the left for the logotype */
+  /** on the title she circles far off, behind the islands, still looking */
+  round(dt) {
+    const a = (this.ra = (this.ra ?? 0.9) + dt * 0.11),
+      r = this.mother.root;
+    const x = 16 + Math.cos(a) * 34,
+      z = -62 + Math.sin(a) * 20,
+      y = 17 + Math.sin(a * 2) * 5;
+    r.rotation.set(0, Math.atan2(-Math.sin(a) * 34, Math.cos(a) * 20), -0.3, 'YXZ');
+    r.position.set(x, y, z);
+  }
+  /** title camera: slow drift. Portrait panes centre the nest, wide ones leave the left for the logotype */
   frame(dt) {
     const a = innerWidth / innerHeight,
       wide = clamp((a - 0.8) / 0.95),
@@ -361,11 +246,14 @@ export class Diorama {
     for (const a of this.actors) a.update(dt);
     if (!this.held) {
       this.frame(dt);
-      this.hang.rotation.x = Math.sin(this.t * 0.9) * 0.018;
-      this.bell.userData.clapper.rotation.x = Math.sin(this.t * 0.9 + 0.6) * 0.04;
+      this.round(dt);
+      const head = this.hero?.head;
+      if (head) {
+        head.updateWorldMatrix(true, false);
+        head.localToWorld(this.toast.root.position.set(0, TOP, -0.08));
+      }
     }
-    const k = 0.8 + 0.2 * Math.sin(this.t * 1.4);
-    this.bell.userData.crack.material.color.setRGB(0.25 * k, 1.35 * k, 1.35 * k);
+    this.nest.update(dt, this.warm);
     this.lamp.intensity = 16 + Math.sin(this.t * 11) * 1.2 + Math.sin(this.t * 7.3) * 1.5;
   }
   dispose() {

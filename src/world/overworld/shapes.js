@@ -225,8 +225,8 @@ export function greatBell(size) {
 }
 
 const SHAFT = 0.7;
-/** Hearthmere bell tower. Origin at plaza level. Returns painted geometry list + anchors */
-export function bellTower() {
+/** The tower in Hearthmere that carries the nest. Origin at plaza level. Returns painted geometry list + anchors */
+export function nestTower() {
   const gs = [],
     glass = [],
     add = g => gs.push(g),
@@ -389,41 +389,44 @@ export function bellTower() {
         }).applyMatrix4(M),
       );
     }
+  // the open top of the tower, where the nest lies: short corner posts and a low rail
   const Y = 16.55,
-    W = 8.2,
-    H = 9.2; // belfry box: four open arches
+    W = 8.2;
   for (let s = 0; s < 4; s++) {
     const M = new THREE.Matrix4().makeRotationY((s * Math.PI) / 2);
-    add(tint(at(archPanel(W, H, 5.9, 4.7, 0.95), 0, Y, W / 2 - 0.48), C.stone, C.stoneHi, { seed: s }).applyMatrix4(M));
-    for (const g of voussoirs(2.95, 1.15, 13, 0.62, C.warm, C.cream, s + 11))
-      add(at(g, 0, Y + 4.7, W / 2 - 0.48).applyMatrix4(M));
-    for (const x of [-2.95, 2.95])
+    for (let i = 0; i < 2; i++)
       add(
         tint(
-          at(block(0.95, 0.4, 1.3, 0.08), x + Math.sign(x) * 0.2, Y + 4.6, W / 2 - 0.48),
-          C.warm,
-          C.cream,
+          at(block(1.5 - i * 0.2, 0.86, 1.5 - i * 0.2, 0.12), W / 2, Y + 0.42 + i * 0.86, W / 2),
+          C.stone,
+          C.stoneHi,
+          {
+            seed: s * 13 + i * 5,
+            vary: 0.15,
+          },
         ).applyMatrix4(M),
       );
-    for (const x of [-1, 1])
-      for (let i = 0, y = Y; i < 9; i++) {
-        const h = 0.98;
-        add(
-          tint(
-            at(
-              block(i % 2 ? 1.15 : 0.85, h * 0.95, i % 2 ? 0.85 : 1.15, 0.1),
-              x * (W / 2 - 0.35),
-              y + h / 2,
-              W / 2 - 0.35,
-            ),
-            C.stone,
-            C.stoneHi,
-            { seed: s * 13 + i * 5 + x, vary: 0.15 },
-          ).applyMatrix4(M),
-        );
-        y += h;
-      }
-    // low balustrade in each arch
+    add(tint(at(block(1.7, 0.24, 1.7, 0.06), W / 2, Y + 1.8, W / 2), C.warm, C.cream).applyMatrix4(M));
+    add(
+      tint(
+        at(
+          lathe(
+            [
+              [0.5, 0],
+              [0.34, 0.3],
+              [0.05, 1.15],
+            ],
+            5,
+          ),
+          W / 2,
+          Y + 1.9,
+          W / 2,
+        ),
+        C.brass,
+        C.brassHi,
+      ).applyMatrix4(M),
+    );
+    // the rail
     for (let i = -2; i <= 2; i++)
       add(
         tint(
@@ -448,99 +451,7 @@ export function bellTower() {
       );
     add(tint(at(block(5.8, 0.22, 0.5, 0.05), 0, Y + 0.95, W / 2 - 0.1), C.warm, C.cream).applyMatrix4(M));
   }
-  for (const [w, y, h, lo, hi] of [
-    [4.55, Y + H + 0.2, 0.45, C.warm, C.cream],
-    [4.95, Y + H + 0.55, 0.3, C.wood, C.woodHi],
-  ])
-    add(tint(at(block(w * 2, h, w * 2, 0.1), 0, y, 0), lo, hi));
-  // flared tiled roof: overlapping courses
-  const y0 = Y + H + 0.6,
-    courses = 11,
-    rh = 11.2,
-    rr = t => (6.0 * Math.pow(1 - t, 1.55) + 0.35 * (1 - t)) * 1.35 + 0.22;
-  for (let i = 0; i < courses; i++) {
-    const t0 = i / courses,
-      t1 = (i + 1) / courses,
-      a = rr(t0),
-      b = rr(t1) * 0.98,
-      y = y0 + t0 * rh,
-      yy = y0 + t1 * rh;
-    const g = lathe(
-      [
-        [a * 0.8, y - 0.22],
-        [a + 0.1, y - 0.2],
-        [a + 0.1, y - 0.02],
-        [b, yy],
-      ],
-      4,
-      Math.PI / 4,
-    );
-    const c = tint(g, C.blue, C.blueHi, { vary: 0.02, seed: i });
-    const p = c.attributes.position,
-      q = c.attributes.color;
-    for (let j = 0; j < p.count; j++) {
-      const m = i % 2 ? 0.93 : 1.05;
-      q.setXYZ(j, q.getX(j) * m, q.getY(j) * m, q.getZ(j) * m);
-    }
-    add(c);
-  }
-  for (let s = 0; s < 4; s++) {
-    const a = Math.PI / 4 + (s * Math.PI) / 2;
-    for (let i = 0; i < courses; i++) {
-      const t0 = i / courses,
-        t1 = (i + 1) / courses,
-        A = V(Math.cos(a) * rr(t0), y0 + t0 * rh, Math.sin(a) * rr(t0)),
-        B = V(Math.cos(a) * rr(t1), y0 + t1 * rh, Math.sin(a) * rr(t1)),
-        d = B.clone().sub(A),
-        L = d.length();
-      const g = block(0.3, L * 1.05, 0.3, 0.06);
-      g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.normalize()));
-      add(tint(at(g, (A.x + B.x) / 2, (A.y + B.y) / 2 + 0.06, (A.z + B.z) / 2), C.brass, C.brassHi, { seed: i }));
-    }
-  }
-  for (let s = 0; s < 4; s++) {
-    const M = new THREE.Matrix4().makeRotationY((s * Math.PI) / 2);
-    const d = [
-      tint(at(archPanel(1.7, 1.9, 0.9, 0.9, 0.5), 0, y0 + 1.6, 4.35), C.warm, C.cream),
-      at(tint(at(block(0.24, 1.55, 1.5, 0.06), 0, 0, 0), C.blue, C.blueHi), -0.55, y0 + 3.75, 4.0, 0, 0, -0.85),
-      at(tint(at(block(0.24, 1.55, 1.5, 0.06), 0, 0, 0), C.blue, C.blueHi), 0.55, y0 + 3.75, 4.0, 0, 0, 0.85),
-    ];
-    d.forEach(g => add(g.applyMatrix4(M)));
-    glass.push(at(new THREE.CircleGeometry(0.44, 10), 0, y0 + 2.5, 4.42).applyMatrix4(M));
-  }
-  const yt = y0 + rh;
-  add(
-    tint(
-      at(
-        lathe(
-          [
-            [0.0, -0.3],
-            [0.42, -0.3],
-            [0.3, 0.1],
-            [0.55, 0.35],
-            [0.62, 0.7],
-            [0.45, 1.05],
-            [0.16, 1.25],
-            [0.12, 2.6],
-            [0.02, 3.4],
-          ],
-          8,
-        ),
-        0,
-        yt,
-        0,
-      ),
-      C.brass,
-      C.brassHi,
-      { flat: false },
-    ),
-  );
-  for (const g of voussoirs(0.75, 0.14, 9, 0.16, C.brass, C.brassHi)) add(at(g, 0, yt + 1.6, 0));
-  // headstock
-  add(timber(7.6, 0.85, 0.85, 0, Y + 8.1, 0));
-  add(timber(0.5, 1.5, 0.5, 0, Y + 8.4, 0));
-  for (const x of [-1.2, 1.2]) add(tint(at(block(0.24, 1.05, 1.05, 0.05), x, Y + 8.1, 0), C.dark, C.stoneLo));
-  // settle the proportions: a stockier shaft puts the bell where a hero at the foot of the stair can see it
+  // settle the proportions: a stockier shaft puts the nest where a hero at the foot of the stair can see it
   const sq = y => (y < 4.4 ? y : y < 14.6 ? 4.4 + (y - 4.4) * SHAFT : y - 10.2 * (1 - SHAFT));
   const st = merge(gs),
     gl = merge(glass);
@@ -548,7 +459,7 @@ export function bellTower() {
     const p = g.attributes.position;
     for (let i = 0; i < p.count; i++) p.setY(i, sq(p.getY(i)));
   }
-  return { stone: st, glass: gl, bellPos: V(0, sq(Y + 7.6), 0), floorY: sq(Y - 0.1), top: sq(yt + 3.4), sq };
+  return { stone: st, glass: gl, floorY: sq(Y - 0.1) };
 }
 
 /** wedge-stone paving in rings. inner..outer radius. Top at y=0.06 */

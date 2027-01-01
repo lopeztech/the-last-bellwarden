@@ -8,6 +8,7 @@ import { createActor } from './character.js';
 import { CameraRig } from './field/camera.js';
 import { Followers } from './field/followers.js';
 import { Canopy } from './field/canopy.js';
+import { Toast } from './field/toast.js';
 import { calmMotion } from '../core/device.js';
 import { sys, snd, fx, shake } from './field/common.js';
 import { memberStats } from '../data/party.js';
@@ -121,6 +122,7 @@ export class Player {
     this.party = new Followers(this);
     this.canopy = new Canopy();
     this.root.add(this.canopy.root);
+    this.toast = new Toast(this);
     this.tipA = new THREE.Object3D();
     this.tipB = new THREE.Object3D();
     this.tipA.position.y = 0.3;
@@ -1230,7 +1232,7 @@ export class Player {
       } else if (this.gliding || v.y < -2 || c.currentName !== 'Jump_Start') c.play('Jump_Idle', { fade: 0.22 });
     } else if (this.pose) {
       this.idleT = 0;
-      if (c.currentName !== this.pose) c.play(this.pose, { fade: 0.25, loop: this.pose.endsWith('Idle') });
+      if (c.currentName !== this.pose) c.play(this.pose, { fade: 0.25, loop: /Idle$|^Running/.test(this.pose) });
     } else if (sp < 0.35 && target < 0.1) {
       if (this.land <= 0 || c.currentName !== 'Jump_Land') {
         if (on) this.idleT += dt;
@@ -1310,6 +1312,7 @@ export class Player {
     c.root.visible = !(this.invuln > 0 && !this.rollInv && G.mode === 'field' && Math.sin(G.time.now * 44) > 0.25);
     if (this.invuln <= 0) this.rollInv = false;
     this.canopy.update(dt, this.gliding, sp, this.updraft && G.time.frame - this.updraft.frame <= 1);
+    this.toast.update(dt);
   }
   /** arms up to the canopy while gliding */
   #pose(dt) {

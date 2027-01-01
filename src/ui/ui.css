@@ -3089,8 +3089,20 @@ body[data-device='touch'] .hparty {
     opacity: 0.45;
   }
 }
-.logo .clap {
+.logo .eyes {
   transform-box: fill-box;
+  transform-origin: center;
+  animation: blink 4.6s infinite;
+}
+@keyframes blink {
+  0%,
+  92%,
+  100% {
+    transform: none;
+  }
+  96% {
+    transform: scaleY(0.08);
+  }
 }
 .logo.in {
   animation: logoin 1.5s var(--ease);

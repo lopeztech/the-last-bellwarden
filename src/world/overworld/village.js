@@ -9,8 +9,9 @@ import { DOORS } from '../../data/doors.js';
 import { createWater, createWaterfall } from '../../gfx/water.js';
 import { Island } from './island.js';
 import { HeightField } from './field.js';
-import { fbm, noise2, curve, polyDist, M4, paint, paintDS, glow, mesh, at, tint, merge } from './util.js';
+import { fbm, noise2, curve, polyDist, M4, paint, paintDS, glow, at, tint, merge } from './util.js';
 import * as S from './shapes.js';
+import { Roost } from './roost.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z),
   PI = Math.PI;
 export const TOWER = V(0, 6, -7),
@@ -207,8 +208,8 @@ export function buildVillage(zone, isl, B) {
     geo = (g, x = 0, yy = 0, z = 0, yaw = 0, o) => B.geo(g, M4(x, yy, z, yaw), paint(), o);
   const keep = zone.keepOut;
   const keepR = (x, z, r) => keep.push([x, z, r]);
-  // ---- the bell tower
-  const T = S.bellTower(),
+  // ---- the tower, with the nest on top
+  const T = S.nestTower(),
     tw = TOWER;
   geo(T.stone, tw.x, tw.y, tw.z, 0, { collide: false });
   B.geo(T.glass, M4(tw.x, tw.y, tw.z), glow(0xffc766, 1.4), { collide: false, shadow: false });
@@ -223,31 +224,14 @@ export function buildVillage(zone, isl, B) {
   zone.belfryY = fy;
   ph.addBox(V(tw.x, fy - 0.85, tw.z), V(9.8, 1.8, 9.8));
   for (const sx of [-1, 1])
-    for (const sz of [-1, 1]) ph.addBox(V(tw.x + sx * 3.55, fy + 4.6, tw.z + sz * 3.55), V(1.2, 9.4, 1.2));
-  ph.addBox(V(tw.x, fy + 11.8, tw.z), V(10.6, 5, 10.6));
+    for (const sz of [-1, 1]) ph.addBox(V(tw.x + sx * 4.1, fy + 1, tw.z + sz * 4.1), V(1.5, 2, 1.5));
   for (const [x, z, w, d] of [
     [0, 4, 5.8, 0.5],
     [4, 0, 0.5, 5.8],
     [-4, 0, 0.5, 5.8],
   ])
     ph.addBox(V(tw.x + x, fy + 0.5, tw.z + z), V(w, 1.1, d));
-  const bell = S.greatBell(5.5),
-    bp = T.bellPos.clone().add(tw),
-    bg = new THREE.Group();
-  bg.position.copy(bp);
-  bg.add(mesh(bell.bell));
-  const crackMat = new THREE.MeshStandardMaterial({ color: 0x103a44, emissive: 0x5fe3e0, emissiveIntensity: 2.2 });
-  const crack = mesh(bell.crack, crackMat, false);
-  bg.add(crack);
-  zone.root.add(bg);
-  zone.bell = { group: bg, crack, crackMat, pos: bp, swing: 0 };
-  zone.onUpdate(() => {
-    const t = G.time.now,
-      b = zone.bell;
-    b.swing *= 1 - Math.min(1, G.time.dt * 0.25);
-    bg.rotation.x = Math.sin(t * 0.5) * 0.012 + Math.sin(t * 2.6) * b.swing;
-    crackMat.emissiveIntensity = flag('shard_deep') ? 3.2 + Math.sin(t * 2) * 0.8 : 1.3 + Math.sin(t * 0.9) * 0.5;
-  });
+  zone.nest = new Roost(zone, V(tw.x, fy, tw.z));
   for (let s = 0; s < 3; s++) {
     const a = [PI / 2, 0, PI][s];
     for (const o of s === 0 ? [-1.75, 1.75] : [0])
