@@ -97,6 +97,7 @@ out = out.replace(
   '</head>',
   `<link rel="stylesheet" href="./${HOME}/game.css">\n<link rel="modulepreload" href="./${HOME}/game.js">\n${art.map(f => `<link rel="preload" as="fetch" crossorigin href="./${HOME}/art/${f}">`).join('\n')}\n</head>`,
 );
+if (!page) out = out.replace(/<meta name="claude:search"[^>]*>\n/, ''); // it speaks of the adventure, and only the web page's host reads it
 if (!page)
   out = out.replace(
     '<meta charset="utf-8">',
