@@ -1,5 +1,6 @@
 // Packs the game: one script and one stylesheet in place of over a hundred files, only the art it uses, and nothing fetched from anywhere else.
-//   node tools/build.mjs          the release, into dist/: the running level alone, for the apps and the desktop download
+//   node tools/build.mjs          the release, into dist/: the running level alone, all of it open, for itch.io and other web hosts
+//   node tools/build.mjs --app    the same for a phone's store, into dist-app/: the paid roads stay shut until the store says otherwise
 //   node tools/build.mjs --page   the web page, into dist-page/: the adventure too, and no content policy, because the host adds scripts of its own
 // The source still runs as it is, without this step. Each version has a folder of its own, so a browser can never run an old copy after an update.
 // Paths matter: the script sits two folders deep, as src/core/ does, so that ../../assets/fonts/ is right in both.
@@ -18,7 +19,10 @@ const release = {
       const text = readFileSync(a.path, 'utf8'),
         out = text.replace('RELEASE = false', 'RELEASE = true');
       if (out === text) throw new Error('src/version.js has no RELEASE to set');
-      return { contents: out, loader: 'js' };
+      if (!app) return { contents: out, loader: 'js' };
+      const shut = out.replace('APP = false', 'APP = true');
+      if (shut === out) throw new Error('src/version.js has no APP to set');
+      return { contents: shut, loader: 'js' };
     });
     // The art differs from version to version, because only what is used is packed. So it sits in the version's folder too, where a browser cannot mix it with an old copy.
     b.onLoad({ filter: /src[\\/]core[\\/]assets\.js$/ }, a => {
@@ -37,10 +41,19 @@ const runOnly = {
       contents: 'export const ADVENTURE = false, PLACES = {}, PAGES = {}, startBattles = () => null;',
       loader: 'js',
     }));
+    // and its script, which the interface only reads from when somebody talks
+    b.onLoad({ filter: /src[\\/]data[\\/]story\.js$/ }, () => ({
+      contents:
+        'export const CAST = {}, BANTER = [], BEAT_IDS = []; export const castId = who => who, parseLine = l => l, beat = async () => {};',
+      loader: 'js',
+    }));
   },
 };
+/** The characters of the release. Everybody else in it is built by code. */
+const CAST = ['knight'];
 const page = process.argv.includes('--page'),
-  OUT = join(ROOT, page ? 'dist-page' : 'dist'),
+  app = process.argv.includes('--app'),
+  OUT = join(ROOT, page ? 'dist-page' : app ? 'dist-app' : 'dist'),
   HOME = `app/${VERSION}`,
   APP = join(OUT, HOME),
   at = (...p) => join(ROOT, ...p);
@@ -55,14 +68,24 @@ const common = {
   target: ['safari17', 'chrome115', 'firefox115'],
   legalComments: 'none',
 };
-await build({
+const made = await build({
   ...common,
   entryPoints: [resolve(ROOT, entry)],
   outfile: join(APP, 'game.js'),
   format: 'esm',
   plugins: [importMap, release, ...(page ? [] : [runOnly])],
   keepNames: false,
+  metafile: true,
 });
+if (!page) {
+  // src/adventure.js names every part of the adventure. None of them may have come in by another way.
+  const parts = [...readFileSync(at('src/adventure.js'), 'utf8').matchAll(/(?:from |import\()'\.\/([^']+)'/g)].map(
+      m => `src/${m[1]}`,
+    ),
+    stray = parts.filter(f => made.metafile.inputs[f]);
+  if (!parts.length || stray.length)
+    throw new Error(`the release holds parts of the adventure: ${stray.join(', ') || 'src/adventure.js names none'}`);
+}
 const sheets = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)">\n/g)];
 await build({
   ...common,
@@ -72,21 +95,23 @@ await build({
 });
 
 // Read by the running game: the battle stylesheet, and the two files the sound worker is made from
-writeFileSync(
-  join(APP, 'battle.css'),
-  (await transform(readFileSync(at('src/battle/battle.css'), 'utf8'), { loader: 'css', minify: true })).code,
-);
+if (page)
+  writeFileSync(
+    join(APP, 'battle.css'),
+    (await transform(readFileSync(at('src/battle/battle.css'), 'utf8'), { loader: 'css', minify: true })).code,
+  );
 for (const f of ['dsp.js', 'sfxdefs.js']) cpSync(at('src/audio', f), join(APP, f));
 cpSync(at('assets/fonts'), join(OUT, 'assets/fonts'), { recursive: true });
 for (const f of ['chars', 'kits', 'manifest.json']) cpSync(at('assets', f), join(APP, 'art', f), { recursive: true });
-const left = await trimArt(join(APP, 'art'), readFileSync(join(APP, 'game.js'), 'utf8'));
+const left = await trimArt(join(APP, 'art'), readFileSync(join(APP, 'game.js'), 'utf8'), page ? {} : { cast: CAST });
 
-const art = [
-  ...JSON.parse(readFileSync(join(APP, 'art/manifest.json'), 'utf8')).kits.map(k => `kits/${k}.json`),
-  'chars/anims_hero.json',
-  'chars/anims_skel.json',
-  'manifest.json',
-];
+const kept = JSON.parse(readFileSync(join(APP, 'art/manifest.json'), 'utf8')),
+  art = [
+    ...kept.kits.map(k => `kits/${k}.json`),
+    'chars/anims_hero.json',
+    page ? 'chars/anims_skel.json' : `chars/${CAST[0]}.json`,
+    'manifest.json',
+  ];
 const policy =
   "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src blob:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'";
 let out = html

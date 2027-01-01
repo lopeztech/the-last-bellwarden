@@ -1,10 +1,12 @@
 // What the player may enter. The first part of the game is free; one payment opens the rest, for good.
-// An app's wrapper puts a small shop on window.bramShop. Where there is none, as in the desktop download, everything is open.
+// An app's wrapper puts a small shop on window.bramShop. Where there is none, as on the web, everything is open.
+// The app itself (APP) is never without one: if the shop is missing there, something broke, so the paid part stays shut unless it was paid for before.
 //   price()   -> Promise of the price as the store writes it, such as "US$4.99"
 //   owned()   -> Promise of true or false, straight from the store
 //   buy()     -> Promise of 'bought', 'cancelled' or 'waiting' (a parent has been asked)
 //   restore() -> Promise of true if an earlier payment was found
 import { note } from './trouble.js';
+import { APP } from '../version.js';
 
 const KEY = 'bellfall.owned.v1'; // so the game opens without a network
 const PAID = new Set([
@@ -37,7 +39,7 @@ let paid = false;
 
 /** Ask the store, at the start and again at the door. If it cannot be reached in time, what it said last time stands. */
 export async function checkOwned(wait = 4000) {
-  if (!shop()) return true;
+  if (!sells()) return true;
   let late = false,
     timer;
   try {
@@ -62,8 +64,8 @@ export async function checkOwned(wait = 4000) {
   return paid;
 }
 /** Is there anything to buy here at all? */
-export const sells = () => !!shop();
-export const locked = place => !!shop() && !paid && PAID.has(place);
+export const sells = () => APP || !!shop();
+export const locked = place => sells() && !paid && PAID.has(place);
 
 /** The price in the store's own words, or null if the store cannot be reached */
 export async function price() {

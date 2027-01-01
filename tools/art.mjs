@@ -25,11 +25,13 @@ function drop(node) {
   }
 }
 
-/** Rewrites the models in `assets` to hold only what `code` names. Returns what is left. */
-export async function trimArt(assets, code) {
+/** Rewrites the models in `assets` to hold only what `code` names. Returns what is left.
+ *  cast: the only characters to keep, for a package where the code still names others. Skeletons take their moves and weapons with them. */
+export async function trimArt(assets, code, { cast } = {}) {
   const named = new Set([...code.matchAll(/(["'`])([\w-]+)\1/g)].map(m => m[2])),
     bare = new Set([...code.matchAll(/[{,]([A-Za-z_]\w*):/g)].map(m => m[1])), // a minified table writes its names without quotes
-    used = n => named.has(n) || bare.has(n),
+    bones = !cast || cast.some(c => c.startsWith('skel')),
+    used = n => (named.has(n) || bare.has(n)) && (bones || !n.startsWith('ws_')),
     at = p => join(assets, p),
     manifest = JSON.parse(readFileSync(at('manifest.json'), 'utf8')),
     left = { props: 0, clips: 0 };
@@ -45,6 +47,15 @@ export async function trimArt(assets, code) {
     const glb = Buffer.from(await io.writeBinary(doc)).toString('base64');
     writeFileSync(at(p), JSON.stringify({ glb }));
   };
+  for (const c of Object.keys(manifest.chars))
+    if (cast && !cast.includes(c)) {
+      rmSync(at(`chars/${c}.json`));
+      delete manifest.chars[c];
+    }
+  if (!bones) {
+    rmSync(at('chars/anims_skel.json'));
+    delete manifest.anims_skel;
+  }
   for (const kit of [...manifest.kits]) {
     const p = `kits/${kit}.json`,
       doc = await open(p),
@@ -58,7 +69,7 @@ export async function trimArt(assets, code) {
       manifest.kits.splice(manifest.kits.indexOf(kit), 1);
     }
   }
-  for (const rig of ['hero', 'skel']) {
+  for (const rig of bones ? ['hero', 'skel'] : ['hero']) {
     const p = `chars/anims_${rig}.json`,
       doc = await open(p);
     for (const a of doc.getRoot().listAnimations()) {

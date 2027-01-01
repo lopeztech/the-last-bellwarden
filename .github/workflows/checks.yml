@@ -115,6 +115,7 @@ jobs:
           name: leo-and-the-dragons-egg
           path: |
             dist/
+            dist-app/
             dist-page/
           retention-days: ${{ github.ref == 'refs/heads/main' && 90 || 7 }}
 

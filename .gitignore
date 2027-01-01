@@ -2,4 +2,5 @@ node_modules/
 check-results/
 dist/
 dist-page/
+dist-app/
 dist-itch.zip

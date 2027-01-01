@@ -10,7 +10,8 @@
     "check:play": "node tools/build.mjs --page && node tools/check/play.mjs",
     "build": "node tools/build.mjs",
     "build:itch": "node tools/build.mjs && rm -f dist-itch.zip && cd dist && zip -qr9X ../dist-itch.zip .",
-    "check:build": "node tools/build.mjs && node tools/build.mjs --page && node tools/check/build.mjs",
+    "build:app": "node tools/build.mjs --app",
+    "check:build": "node tools/build.mjs && node tools/build.mjs --app && node tools/build.mjs --page && node tools/check/build.mjs",
     "check": "npm run check:code && npm run check:assets && npm run check:build && npm run check:play",
     "build:page": "node tools/build.mjs --page"
   },

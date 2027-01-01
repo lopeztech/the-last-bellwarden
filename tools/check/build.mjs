@@ -1,7 +1,9 @@
 // Plays both packed games with the network cut off. They must start, make their sounds and keep what the player did, asking nobody else for anything.
 //   dist/       the release: the running level alone, on a phone held upright
+//   dist-app/   the same for a phone's store, with a make-believe shop and without one
 //   dist-page/  the web page: the adventure as well
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
@@ -15,6 +17,26 @@ const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH || undefined,
 });
 let failed = false;
+
+// What a player downloads before the title, packed as hosts send it. Raise a limit only for something players would miss.
+for (const [folder, limit] of Object.entries({ dist: 1.5, 'dist-app': 1.5, 'dist-page': 4.5 })) {
+  const size =
+    readdirSync(join(ROOT, folder), { recursive: true })
+      .map(f => join(ROOT, folder, f))
+      .filter(f => statSync(f).isFile())
+      .reduce((n, f) => n + gzipSync(readFileSync(f)).length, 0) / 1048576;
+  console.log(`${folder} is a download of ${size.toFixed(2)} MB. The limit is ${limit} MB.`);
+  if (size > limit) failed = true;
+}
+// People who only speak in the adventure. Its script has no business in the release.
+for (const folder of ['dist', 'dist-app']) {
+  const text = readFileSync(join(ROOT, folder, 'app', VERSION, 'game.js'), 'utf8'),
+    found = ['Ambrose', 'Isolde', 'Through the door'].filter(w => text.includes(w));
+  if (found.length) {
+    failed = true;
+    console.error(`${folder} holds the script of the adventure: ${found.join(', ')}`);
+  }
+}
 
 /** Opens the game packed in `folder`, lets `play` use it, and says what went wrong */
 async function packed(folder, device, files, play) {
@@ -41,7 +63,8 @@ async function packed(folder, device, files, play) {
   });
   page.on('pageerror', e => wrong.push(`page error: ${e.message}`));
   page.on('console', m => {
-    if (m.type() === 'error' || /^no (prop|clip)\b/.test(m.text())) wrong.push(`console: ${m.text()}`);
+    if (m.type() === 'error' || /^(no (prop|clip)|portrait|title scene|audio)\b/.test(m.text()))
+      wrong.push(`console: ${m.text()}`);
   });
   await page.addInitScript(() => {
     let g;
@@ -188,10 +211,10 @@ async function framed() {
 const chimes = page =>
   page.evaluate(() => {
     G.audio.play('glint');
-    return true;
+    return !G.audio.dead;
   });
 
-await packed('dist', UPRIGHT, 30, async ({ page, is, until, start }) => {
+await packed('dist', UPRIGHT, 22, async ({ page, is, until, start }) => {
   const F = await fingers(page, UPRIGHT_NOTCH);
   await start('dev=1&zone=overworld');
   const words = await page.evaluate(() => document.querySelector('.title').textContent);
@@ -218,6 +241,12 @@ await packed('dist', UPRIGHT, 30, async ({ page, is, until, start }) => {
   is(await page.evaluate(() => G.zone.run.lane === 2), 'a swipe did not change lane');
   await page.evaluate(() => G.draw());
   is(await chimes(page), 'sound failed');
+  await page
+    .waitForFunction(() => G.audio.ctx?.state === 'running' && G.audio.play('jump').src, null, {
+      timeout: 30_000,
+      polling: 300,
+    })
+    .catch(() => is(false, 'after a tap the game still makes no sound'));
   // with nobody steering, and no lesson left to wait for, she soon catches up
   await page.evaluate(() => Object.assign(G.zone.run.learned, { side: true, jump: true, roll: true }));
   await until(`document.querySelector('.dcard .btn, .dpick')`);
@@ -246,7 +275,109 @@ await packed('dist', UPRIGHT, 30, async ({ page, is, until, start }) => {
     await until(`G.zone?.way?.id === '${road}' && !G.flow.busy`);
     await page.evaluate(() => G.draw());
   }
+  // every creature and hat has its picture
+  for (const [name, least] of Object.entries({ Creatures: 12, Wardrobe: 4 })) {
+    await page.evaluate(
+      name =>
+        [...document.querySelectorAll('.dash button, .dhud button, #ui button')]
+          .find(b => b.textContent.includes(name) || b.ariaLabel === name)
+          .click(),
+      name,
+    );
+    await until(`document.querySelector('.dcell')`);
+    const blank = await page.evaluate(
+      () =>
+        [...document.querySelectorAll('.layer:last-child .dcell canvas')].map(c => c.width).filter(w => w < 50).length,
+    );
+    const all = await page.evaluate(() => document.querySelectorAll('.dcell canvas').length);
+    is(all >= least && !blank, `${name}: ${blank} of ${all} pictures are blank`);
+    await page.evaluate(() =>
+      [...document.querySelectorAll('.layer:last-child .btn')].find(b => b.textContent === 'Back').click(),
+    );
+    await until(`!document.querySelector('.dcell')`);
+  }
 });
+
+/** The store package. `till`: whether the app's wrapper managed to put its shop there */
+const store =
+  till =>
+  async ({ page, is, until, start }) => {
+    await page.addInitScript(till => {
+      if (!localStorage.getItem('bellfall.dash.v1'))
+        localStorage.setItem(
+          'bellfall.dash.v1',
+          JSON.stringify({ v: 1, runs: 9, road: 'meadow', ends: { sunset: 3, meadow: 3 } }),
+        );
+      if (!till) return;
+      const T = (window.till = { has: false, next: 'cancelled' });
+      window.bramShop = {
+        price: async () => 'US$4.99',
+        owned: async () => T.has,
+        restore: async () => T.has,
+        async buy() {
+          if (T.next === 'bought') T.has = true;
+          return T.next;
+        },
+      };
+    }, till);
+    await start('dev=1');
+    await page.evaluate(() => document.querySelector('.titem.trun').click());
+    await until(`G.zone?.way?.id === 'meadow' && G.mode === 'field' && !G.flow.busy`);
+    const words = () => page.evaluate(() => document.querySelector('.confirm:not(.leaving) .offer')?.textContent ?? '');
+    const ask = async () => {
+      await page.evaluate(async () => {
+        document.querySelector('.dmap').click();
+        await G.sim(0.3);
+        document.querySelector('.confirm:not(.leaving) .droad.vault').click();
+      });
+      await until(`document.querySelector('.confirm:not(.leaving) .offer')`, null, 10);
+      await page.evaluate(() => G.sim(0.5));
+    };
+    const press = t =>
+      page.evaluate(async t => {
+        [...document.querySelectorAll('.confirm:not(.leaving) .offer .btn')]
+          .find(b => b.textContent.includes(t))
+          .click();
+        await G.sim(0.5);
+      }, t);
+    const there = `G.zone.way.id === 'vault' && G.mode === 'field' && !G.flow.busy`;
+    await ask();
+    if (!till) {
+      is(/could not be reached/.test(await words()), `with no shop the player should hear so: "${await words()}"`);
+      await press('paid before');
+      is(/could not be reached/.test(await words()), 'restoring without a shop should say so');
+      await press('Not now');
+      is(await page.evaluate(() => G.zone.way.id === 'meadow'), 'with no shop the paid roads opened');
+      // somebody who paid on this phone before is not shut out by a broken shop
+      await page.evaluate(() => localStorage.setItem('bellfall.owned.v1', '1'));
+      await page.reload();
+      await page.waitForFunction(() => window.G?.ready || window.G?.failed, null, { timeout: 90_000 });
+      await until(`document.querySelector('.titem.trun')`);
+      await page.evaluate(() => document.querySelector('.titem.trun').click());
+      await until(`G.zone?.way?.id === 'meadow' && G.mode === 'field' && !G.flow.busy`);
+      await page.evaluate(async () => {
+        document.querySelector('.dmap').click();
+        await G.sim(0.3);
+        document.querySelector('.confirm:not(.leaving) .droad.vault').click();
+      });
+      await until(there);
+      return;
+    }
+    is(/US\$4\.99/.test(await words()), `the offer shows no price: "${await words()}"`);
+    await press('US$4.99');
+    is(/Nothing was paid/.test(await words()), 'a cancelled payment should say so');
+    await press('paid before');
+    is(/No earlier payment/.test(await words()), 'an account without a payment should say so');
+    await press('Not now');
+    is(await page.evaluate(() => G.zone.way.id === 'meadow'), 'saying no should leave the player on their road');
+    await ask();
+    await page.evaluate(() => (window.till.has = true));
+    await press('paid before');
+    await until(there);
+    is(await page.evaluate(() => localStorage.getItem('bellfall.owned.v1') === '1'), 'the payment was not kept');
+  };
+await packed('dist-app', UPRIGHT, 22, store(true));
+await packed('dist-app', UPRIGHT, 22, store(false));
 
 await packed('dist-page', { ...PHONE, hasTouch: false, isMobile: false }, 45, async ({ page, is, until, start }) => {
   await start('dev=1&zone=undercroft');
