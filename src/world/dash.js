@@ -12,7 +12,8 @@ import { snd, fx, shake, solidBox, sys, V } from '../actors/field/common.js';
 import { Zone } from './zone.js';
 import { DashHud, pauseCard, resultCard, mapCard } from '../ui/dash.js';
 import { Swipes } from '../ui/swipes.js';
-import { layOut, roadOf, FINISH, START, GIFTS } from './dash/course.js';
+import { checkOwned, locked } from '../core/edition.js';
+import { layOut, roadOf, ROADS, FINISH, START, GIFTS } from './dash/course.js';
 import { Dash } from './dash/rules.js';
 import { load, keep, settle, offers, choose } from './dash/growth.js';
 import { hurdles, glintSwarm } from './dash/build.js';
@@ -33,6 +34,8 @@ export class SkyRun extends Zone {
   noToast = true;
   async build() {
     this.kept = load();
+    // a road that is no longer theirs, as after a refund, is left for the last free one
+    while (locked(`dash:${this.kept.road}`)) this.kept.road = ROADS[ROADS.indexOf(roadOf(this.kept.road)) - 1].id;
     const way = (this.way = roadOf(this.kept.road)),
       place = PLACES[way.id];
     this.preset = place.preset;
@@ -123,6 +126,8 @@ export class SkyRun extends Zone {
   async #travel(fresh) {
     const to = await mapCard({ kept: this.kept, here: this.way, fresh });
     if (!to || to === this.way.id) return false;
+    if (locked(`dash:${to}`)) await checkOwned(1500); // a parent may have said yes since the game started
+    if (locked(`dash:${to}`) && !(await G.ui.offer('roads'))) return false;
     this.kept.road = to;
     keep(this.kept);
     await G.flow.goto('dash', 'start', { cover: 'iris' });

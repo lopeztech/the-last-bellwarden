@@ -144,9 +144,10 @@ export class UI {
     const m = await this.mods.item;
     if (m) await m.runItemGet(this, o);
   }
-  async offer() {
+  /** what: which words to use, from offer.js */
+  async offer(what) {
     const m = await this.mods.offer;
-    return m ? m.runOffer(this) : false;
+    return m ? m.runOffer(this, what) : false;
   }
   async gameOver() {
     const m = await this.mods.title;

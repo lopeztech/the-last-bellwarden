@@ -16,6 +16,7 @@ test('nothing is locked where there is no shop', () => {
 test('only the paid part is locked until the store says yes', async () => {
   assert.equal(E.locked('undercroft'), true);
   assert.equal(E.locked('overworld'), false);
+  assert.deepEqual(['dash', 'dash:sunset', 'dash:meadow', 'dash:vault'].map(E.locked), [false, false, false, true]);
   shop({ owned: async () => true });
   await E.checkOwned();
   assert.equal(E.locked('undercroft'), false);

@@ -1828,8 +1828,9 @@ check(
   PHONE,
 );
 
-check('explore up to the end of the free part, then pay', async page => {
-  await page.addInitScript(() => {
+/** A make-believe shop */
+const openTill = page =>
+  page.addInitScript(() => {
     const T = (window.till = { asked: 0, has: false, down: false, next: 'cancelled' });
     window.bramShop = {
       price: async () => {
@@ -1845,6 +1846,58 @@ check('explore up to the end of the free part, then pay', async page => {
       restore: async () => T.has,
     };
   });
+check('explore the Sky Run up to its free end, then pay', async page => {
+  await openTill(page);
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('bellfall.dash.v1'))
+      localStorage.setItem(
+        'bellfall.dash.v1',
+        JSON.stringify({ v: 1, runs: 9, road: 'meadow', ends: { sunset: 3, meadow: 3 } }),
+      );
+  });
+  await intoZone(page, 'dash');
+  await page.setViewportSize(UPRIGHT.viewport);
+  const ask = async () => {
+    await page.evaluate(async () => {
+      document.querySelector('.dmap').click();
+      await G.sim(0.3);
+      document.querySelector('.confirm:not(.leaving) .droad.vault').click();
+    });
+    await simUntil(
+      page,
+      `document.querySelector('.confirm:not(.leaving) .offer .btn.main')?.textContent.includes('US$')`,
+      {
+        limit: 5,
+        what: 'the offer',
+      },
+    );
+    await sim(page, 0.3);
+  };
+  const press = t =>
+    page.evaluate(async t => {
+      [...document.querySelectorAll('.confirm:not(.leaving) .offer .btn')].find(b => b.textContent.includes(t)).click();
+      await G.sim(0.4);
+    }, t);
+  await ask();
+  await page.waitForTimeout(400); // the map before it fades by the clock
+  await page.screenshot({ path: `${OUT}/offer-roads.png` });
+  await press('Not now');
+  assert(
+    await page.evaluate(() => G.zone.way.id === 'meadow' && G.mode === 'field' && G.zone.run.state === 'ready'),
+    'somebody who would rather not should be back at the start of their road',
+  );
+  page.doing = 'paying';
+  await ask();
+  await page.evaluate(() => (window.till.next = 'bought'));
+  await press('US$4.99');
+  await simUntil(page, `G.zone.way.id === 'vault' && G.mode === 'field' && !G.flow.busy`, { what: 'the vault' });
+  page.doing = 'after a refund';
+  await intoZone(page, 'dash'); // this shop has forgotten the payment
+  assert(await page.evaluate(() => G.zone.way.id === 'meadow'), 'after a refund the last free road should be there');
+});
+
+check('explore up to the end of the free part, then pay', async page => {
+  await openTill(page);
   await intoZone(page, 'overworld');
   await page.evaluate(() => {
     G.player.surfaced = true;

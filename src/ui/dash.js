@@ -2,6 +2,7 @@
 import { G } from '../core/ctx.js';
 import { h, device } from './dom.js';
 import { icon } from './icons.js';
+import { locked } from '../core/edition.js';
 import { strayEl } from './stage.js';
 import { strayName } from '../data/strays.js';
 import { FINISH, START, GIFTS, ROADS } from '../world/dash/course.js';
@@ -263,11 +264,18 @@ export const mapCard = ({ kept, here, fresh }) =>
             return h(
               `button.droad.${r.id}` + (r === here ? '.here' : '') + (r === fresh ? '.fresh' : ''),
               { nav: open, disabled: !open, onclick: () => open && end(r.id) },
-              h('span.dmark', { html: icon(open ? 'run' : 'lock') }),
+              h('span.dmark', { html: icon(open && !locked(`dash:${r.id}`) ? 'run' : 'lock') }),
               h(
                 'span',
                 h('b', r.name),
-                h('small', open ? LOOKS[r.id] : `Reach the end of ${before.name} ${times(wanting(kept, r.id))}`),
+                h(
+                  'small',
+                  open
+                    ? locked(`dash:${r.id}`)
+                      ? 'In the full game'
+                      : LOOKS[r.id]
+                    : `Reach the end of ${before.name} ${times(wanting(kept, r.id))}`,
+                ),
               ),
               h('span.dpips', ...Array.from({ length: TO_OPEN }, (_, i) => h(i < ends ? 'i.on' : 'i'))),
             );
