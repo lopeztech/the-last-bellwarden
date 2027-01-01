@@ -213,11 +213,18 @@ export class Toast {
     this.actor.play(clip, { loop: false });
     this.busy = seconds;
   }
-  update(dt, P, R) {
+  /** goes: 0 on the helmet, 1 at `to`, for when he flies off by himself */
+  update(dt, P, R, goes = 0, to = null) {
     const head = P.char.head;
     head.updateWorldMatrix(true, false);
     head.localToWorld(this.root.position.set(0, 0.86, -0.08));
     this.root.rotation.y = P.yaw;
+    if (goes > 0) {
+      this.root.position.lerp(to, goes).y += Math.sin(goes * Math.PI) * 2.4;
+      this.root.visible = true;
+      this.actor.play(goes < 1 ? 'Fly' : 'Cheer', { loop: true });
+      return this.actor.update(dt);
+    }
     this.root.visible = P.char.root.visible;
     this.busy = Math.max(0, this.busy - dt);
     if (!this.busy)

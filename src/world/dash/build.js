@@ -9,7 +9,7 @@ import { Batch, M4, at as move, merge, paint, tint } from '../overworld/util.js'
 import { archPanel, stoneBlock, voussoirs, bunting, C } from '../overworld/shapes.js';
 import { isletGeometry } from '../overworld/skystair.js';
 import { glows } from '../overworld/ambient.js';
-import { HALF, LANE, LENGTH, FINISH, WARN, offOf } from './course.js';
+import { HALF, LANE, LENGTH, FINISH, WARN, RUSH, offOf } from './course.js';
 
 const HUNG = 11.5; // the strings of flags: above the camera also when it is at its highest, or they would hide the road
 export const HANG = 11.6; // how high above the road a blade swings from
@@ -278,9 +278,11 @@ export function hurdles(zone, road, shapes = SHAPES, paints = {}) {
     show(d) {
       const n = Object.fromEntries(Object.keys(parts).map(k => [k, 0]));
       for (const r of rows)
-        if (d === -99 || (r.d > d - 12 && r.d < d + 130))
+        if (d === -99 || (r.d > d - 12 && r.d < d + 130 && !(r.kinds[0] === 'wave' && r.d > d + 60)))
           r.kinds.forEach((k, i) => {
             if (!k || r.broken[i]) return;
+            if (k === 'wave')
+              return parts[k].setMatrixAt(n[k]++, stand(r.d + Math.max(0, r.d - d) * RUSH, (i - 1) * LANE));
             if (!['log', 'blade', 'strike'].includes(k))
               return parts[k].setMatrixAt(n[k]++, stand(r.d, (i - 1) * LANE));
             if (k === 'strike') {

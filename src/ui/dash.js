@@ -16,6 +16,7 @@ const LESSONS = {
   roll: ['down', 'Swipe down to roll', 'Press ↓ to roll'],
   log: ['left up right', 'Jump the log, or dodge it', 'Jump the log, or dodge it'],
   blade: ['left right', 'Step away from the blade', 'Step away from the blade'],
+  wave: ['up', 'Fire! Jump over it', 'Fire! Jump over it'],
   strike: ['left right', 'Lightning! Leave the ring', 'Lightning! Leave the ring'],
 };
 const MARKS = { hands: 'fist', ear: 'run', heart: 'heart', friends: 'feather' };
@@ -177,6 +178,7 @@ export const pauseCard = () =>
 export const resultCard = ({ run, kept, firsts, further, opened, unsaved, offers, choose }) =>
   card((box, end, focus) => {
     const won = run.state === 'done',
+      home = run.course.road === ROADS.at(-1),
       grown = h('i'),
       foot = h('div.dfoot');
     const seen = [...new Set(run.caught)].map(id =>
@@ -199,7 +201,7 @@ export const resultCard = ({ run, kept, firsts, further, opened, unsaved, offers
       focus();
     };
     box.append(
-      h('h2', won ? 'You got away!' : 'Singed!'),
+      h('h2', won ? (home ? 'Home' : 'You got away!') : 'Singed!'),
       h('div.dtale', ...said),
       h(
         'div.dnums',
@@ -251,6 +253,7 @@ const LOOKS = {
   meadow: 'Windmills, hay and runaway logs',
   vault: 'Torchlight, deep water and long blades',
   storm: 'Rain, wind and lightning that takes aim',
+  nest: 'Over a sea of fire, and home',
 };
 /** The roads, highest last. Resolves to the id of the one picked, or null. fresh: a road that has only just opened */
 export const mapCard = ({ kept, here, fresh }) =>
@@ -284,7 +287,7 @@ export const mapCard = ({ kept, here, fresh }) =>
             );
           }),
         ),
-        h('p', 'The dragon\u2019s nest is further up. More roads are on the way.'),
+        h('p', 'The dragon\u2019s nest is at the top.'),
         h(
           'div.cbs',
           button('Back', () => end(null)),

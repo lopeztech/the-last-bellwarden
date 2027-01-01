@@ -34,7 +34,21 @@ const BEATS = {
     ['Sable', 'He paid me for the egg. I am giving the money back.', 'Odile', 'To whom?', 'Sable', 'You are no help.'],
     ['Leo', 'She put her wing over us. In the worst of it.', 'Toast', 'Mama.', 'Leo', 'Yes. That one is.'],
   ],
+  nest: [
+    ['Toast', 'Mama!', 'Leo', 'Go on, then. Go to her.', 'Toast', 'Mama. Leo. Both.'],
+    ['Maren', 'She walked you home, every step. Dragons do not miss, love.', 'Leo', 'I worked that out.'],
+    ['Sable', 'I said sorry to her.', 'Pell', 'What did she say?', 'Sable', 'My hat is gone.'],
+    ['Odile', 'One dragon\u2019s egg, returned. Slightly hatched.', 'Leo', 'Write that down.'],
+    ['Pell', 'So is he still our dragon?', 'Leo', 'He has two homes now. Ours is the one with no curtains.'],
+  ],
 };
+/** On the last road it is the Hollow Warden who catches them */
+const COLD = [
+  ['Leo', 'He had me. Then there was fire, and he let go.', 'Toast', 'Mama.'],
+  ['Maren', 'His hands are cold, and that is all he has. Up you get.'],
+  ['Toast', 'Dark man bad.', 'Leo', 'Dark man very bad.'],
+  ['Odile', 'You were nearly at the top.', 'Leo', 'You say that every time.'],
+];
 const LOST = [
   ['Leo', 'Ow.', 'Toast', 'Mama!', 'Leo', "Don't cheer for her."],
   ['Maren', 'Sit still. It is only your eyebrows.'],
@@ -50,4 +64,9 @@ const LATER = [
   ['Odile', 'I have listed him as luggage.', 'Toast', 'Mama!'],
 ];
 /** [who, what they say, ...] for the card after a run: the story goes on with the `n`th finish of a road, and a lost run, the `n`th try, has lines of its own */
-export const tale = (road, n, won) => (won ? (BEATS[road]?.[n - 1] ?? LATER[n % LATER.length]) : LOST[n % LOST.length]);
+export const tale = (road, n, won) =>
+  won
+    ? (BEATS[road]?.[n - 1] ?? LATER[n % LATER.length])
+    : road === 'nest'
+      ? COLD[n % COLD.length]
+      : LOST[n % LOST.length];

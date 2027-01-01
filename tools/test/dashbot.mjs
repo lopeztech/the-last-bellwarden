@@ -14,7 +14,7 @@ export function helm(run, { chase = true } = {}) {
         ? next.lane < run.lane
           ? 'left'
           : 'right'
-        : run.lesson === 'log'
+        : ['log', 'wave'].includes(run.lesson)
           ? 'jump'
           : ['blade', 'strike'].includes(run.lesson)
             ? next.lane < run.lane
@@ -29,6 +29,6 @@ export function helm(run, { chase = true } = {}) {
   if (!next || !there || !run.grounded) return;
   const kind = next.kinds[run.lane],
     ahead = next.d - run.d;
-  if (kind === 'low' && ahead < v * 0.28 && ahead > 0) run.act('jump');
+  if (['low', 'wave'].includes(kind) && ahead < v * 0.28 && ahead > 0) run.act('jump');
   if (kind === 'bar' && ahead < v * 0.22 && run.roll < 0.1) run.act('roll');
 }

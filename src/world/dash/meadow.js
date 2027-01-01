@@ -26,8 +26,15 @@ export function buildMeadow(zone, road) {
   sky(zone, road, lamps);
 }
 
+const GRASS = {
+  dirt: [0xa06c48, 0xb47f58],
+  mid: [0x6fae3c, 0x86c24a],
+  grass: [0x5fa53a, 0x8ac74c],
+  lip: [0x4b8f36, 0x5fa53a],
+  rock: [0x6a5a78, 0xb89a86],
+};
 /** One unbroken stretch of the ridge. Every face has one colour, so the tracks have clean edges. */
-function ridge(road, a, b, seed) {
+export function ridge(road, a, b, seed, tones = GRASS) {
   const half = [
     [0, 0, 'dirt'],
     [TRACK, 0, 'mid'],
@@ -42,14 +49,7 @@ function ridge(road, a, b, seed) {
     [2.4, -8.4, 'rock'],
     [0, -9.6, 'rock'],
   ];
-  const tones = {
-      dirt: [0xa06c48, 0xb47f58],
-      mid: [0x6fae3c, 0x86c24a],
-      grass: [0x5fa53a, 0x8ac74c],
-      lip: [0x4b8f36, 0x5fa53a],
-      rock: [0x6a5a78, 0xb89a86],
-    },
-    n = Math.max(2, Math.round((b - a) / 2.6)),
+  const n = Math.max(2, Math.round((b - a) / 2.6)),
     pos = [],
     col = [],
     R = rng(900 + seed),
