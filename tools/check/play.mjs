@@ -1107,6 +1107,118 @@ for (const [road, extra, title] of [
       what: 'the last card',
     });
   });
+check(
+  'explore the album and the wardrobe of the Sky Run, and Toast growing up',
+  async page => {
+    await page.addInitScript(() => {
+      if (!localStorage.getItem('bellfall.dash.v1'))
+        localStorage.setItem(
+          'bellfall.dash.v1',
+          JSON.stringify({
+            v: 1,
+            runs: 9,
+            glints: 1000,
+            growth: 0.9,
+            learned: { side: true, jump: true, roll: true },
+            ranks: { ear: 3, heart: 3 },
+            strays: { murkling: 4, dawnwick: 1 },
+            tries: { sunset: 9 },
+            ends: { sunset: 3 },
+          }),
+        );
+    });
+    const F = await fingers(page, UPRIGHT_NOTCH);
+    await intoZone(page, 'dash', 'light');
+    const kept = () => page.evaluate(() => JSON.parse(localStorage.getItem('bellfall.dash.v1')));
+    const reach = what =>
+      page.evaluate(what => {
+        for (const e of document.querySelectorAll('.layer:not(.leaving) button')) {
+          const r = e.getBoundingClientRect();
+          if (r.left < 0 || r.right > innerWidth || r.top < 20 || r.bottom > innerHeight - 20 || r.height < 44)
+            throw new Error(`${what}: "${e.ariaLabel || e.textContent}" is hard to press`);
+        }
+      }, what);
+    page.doing = 'the album';
+    await F.tap('.dalbum');
+    await sim(page, 0.5);
+    await reach('the album');
+    const album = await page.evaluate(() => [
+      document.querySelectorAll('.dcell').length,
+      document.querySelectorAll('.dcell.unmet').length,
+    ]);
+    assert(album.join() === '12,10', `the album shows ${album}`);
+    await still(page, 'run-album');
+    await page.evaluate(() => document.querySelector('.dcell.unmet').click());
+    assert(
+      /Seen on/.test(await page.evaluate(() => document.querySelector('.dabout').textContent)),
+      'no hint of where',
+    );
+    await F.tap('.dcard .btn', 'Back');
+
+    page.doing = 'the wardrobe';
+    await F.tap('.dwardrobe');
+    await sim(page, 0.5);
+    await reach('the wardrobe');
+    const pick = name =>
+      page.evaluate(name => [...document.querySelectorAll('.dcell')].find(b => b.ariaLabel === name).click(), name);
+    const looks = () =>
+      page.evaluate(() => {
+        const { Knight_Cape: cape, Knight_Body: body } = G.player.char.parts;
+        return [cape.material !== body.material, !!G.zone.toast.actor._hat].join();
+      });
+    await pick('Crown');
+    assert(
+      /1500 more/.test(await page.evaluate(() => document.querySelector('.dcard').textContent)),
+      'a crown should be too dear',
+    );
+    await pick('Night cape');
+    assert((await looks()) === 'true,false', `trying on a cape gave ${await looks()}`);
+    assert((await kept()).spent === undefined, 'trying on should cost nothing');
+    await pick('Flower ring');
+    assert((await looks()) === 'false,true', `trying on a hat gave ${await looks()}`);
+    await page.evaluate(() => G.draw()); // a new hat may take a frame to get ready
+    await still(page, 'run-wardrobe');
+    await F.tap('.dcard .btn', 'Buy for 300');
+    assert((await kept()).spent === 300, 'the hat was not paid for');
+    await pick('Sea cape');
+    await F.tap('.dcard .btn', 'Back');
+    await sim(page, 0.3);
+    assert((await looks()) === 'false,true', 'what was not bought should come off again');
+
+    page.doing = 'a run, and growing up';
+    const before = await page.evaluate(() => G.zone.toast.actor.growth);
+    await page.evaluate(() => (G.zone.run.go(), G.zone.hud.go()));
+    await runOn(page, `R.state !== 'running'`);
+    await simUntil(page, `document.querySelector('.dpick')`, { limit: 8, what: 'the choice of an upgrade' });
+    await sim(page, 0.5);
+    assert(
+      /Friend/.test(await page.evaluate(() => document.querySelector('.dpals').textContent)),
+      'the fifth murkling should be a friend',
+    );
+    await F.tap('.dpick');
+    assert(
+      /is a Fledgling now/.test(await page.evaluate(() => document.querySelector('.dfoot').textContent)),
+      'a seventh step should make him a fledgling',
+    );
+    await reach('the card on which he grew up');
+    await still(page, 'run-grown');
+    assert((await page.evaluate(() => G.zone.toast.actor.growth)) > before, 'he should be bigger');
+
+    page.doing = 'opening every road, which only the page offers';
+    await F.tap('.dcard .btn', 'Roads');
+    await sim(page, 0.5);
+    await reach('the map');
+    await F.tap('.dcard .btn', 'Open them all');
+    await sim(page, 0.5);
+    await F.tap('.droad.nest');
+    await simUntil(page, `G.zone?.way?.id === 'nest' && !G.flow.busy`, { what: 'the nest' });
+    assert((await looks()) === 'false,true', 'the hat should go with him');
+    await page.reload();
+    const s = await kept();
+    assert(s.road === 'nest' && s.worn.hat === 'flowers' && s.all === 1, `kept as ${JSON.stringify(s)}`);
+  },
+  UPRIGHT,
+);
 check('explore the Sky Run with keys, over and over, without piling up memory', async page => {
   await intoZone(page, 'dash');
   const tap = key =>

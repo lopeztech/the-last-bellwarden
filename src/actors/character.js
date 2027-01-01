@@ -188,6 +188,23 @@ export class Character {
   act(name, o = {}) {
     return new Promise(r => this.play(name, { loop: false, ...o, onEnd: r }));
   }
+  /** Dyes one part, as RECOLOR does a whole character, or gives it its own colour back if there is no dye */
+  dress(part, dye, key) {
+    const o = this.parts[part];
+    if (!o) return;
+    const plain = (o.userData.plain ??= o.material);
+    if (o.material !== plain) {
+      this.materials.splice(this.materials.indexOf(o.material), 1);
+      o.material.dispose();
+      o.material = plain;
+    }
+    if (!dye) return;
+    const c = plain.clone();
+    stylize(c, { kind: 'char', id: this.id, clone: true });
+    c.map = recolorMap(c.map, `${this.id}:${part}:${key}`, dye);
+    o.material = c;
+    this.materials.push(c);
+  }
   attach(slot, propId, { scale = 1 } = {}) {
     const p = G.assets.prop(propId, { scale });
     (slot === 'l' ? this.handL : this.handR)?.add(p);

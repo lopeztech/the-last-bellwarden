@@ -1,6 +1,7 @@
 // What a player keeps between Sky Runs. It has a key of its own, so the adventure's save is never touched.
 import { UPGRADES } from './rules.js';
 import { FINISH, ROADS, roadOf } from './course.js';
+import { steps } from './wardrobe.js';
 /** Reaching the end of a road this often opens the next */
 export const TO_OPEN = 3;
 const KEY = 'bellfall.dash.v1',
@@ -19,6 +20,10 @@ const fresh = () => ({
   road: ROADS[0].id,
   tries: {},
   ends: {},
+  spent: 0, // of the glints
+  owned: {},
+  worn: {},
+  all: 0, // every road opened for someone trying the game out
 });
 const plain = o => o !== null && typeof o === 'object' && !Array.isArray(o);
 
@@ -27,7 +32,17 @@ export const wanting = (s, id) => {
   const i = ROADS.indexOf(roadOf(id));
   return i ? Math.max(0, TO_OPEN - (s.ends[ROADS[i - 1].id] ?? 0)) : 0;
 };
-export const isOpen = (s, id) => !wanting(s, id);
+export const isOpen = (s, id) => !!s.all || !wanting(s, id);
+/** Caught this often, a stray is a friend, and then a close one. Each step brings glints. */
+export const FRIENDS = [
+  { at: 1, name: 'Met', glints: 10 },
+  { at: 5, name: 'Friend', glints: 50 },
+  { at: 15, name: 'Best friend', glints: 150 },
+];
+/** How many of those steps a stray has come, 0 to 3 */
+export const friendship = (s, id) => FRIENDS.filter(f => (s.strays[id] ?? 0) >= f.at).length;
+/** What the next step of Toast's growth takes. A good run is worth about one and a half. */
+export const cost = s => [1, 1.5, 2.2][steps(s.ranks) < 6 ? 0 : steps(s.ranks) < 12 ? 1 : 2];
 
 /** Text of a record to a record. Anything unreadable in it is as good as new. */
 export function parse(text) {
@@ -92,9 +107,9 @@ export function keep(s) {
   if (old && old !== text && judge(old) === 'fine') write(BACKUP, old);
   return write(KEY, text);
 }
-/** Folds a finished or lost run into the record. Returns which strays are new, whether it was the furthest yet, and the road it opened. */
+/** Folds a finished or lost run into the record. Returns who came closer, whether it was the furthest yet, and the road it opened. */
 export function settle(s, run) {
-  const firsts = run.caught.filter(id => !s.strays[id]),
+  const closer = {},
     far = Math.min(1, run.d / FINISH),
     further = far > s.best;
   const { road } = run.course,
@@ -107,20 +122,28 @@ export function settle(s, run) {
     s.ends[road.id] = (s.ends[road.id] ?? 0) + 1;
   }
   s.best = Math.max(s.best, far);
-  s.glints += run.glints;
-  for (const id of run.caught) s.strays[id] = (s.strays[id] ?? 0) + 1;
+  s.glints += run.worth;
+  for (const id of run.caught) {
+    const was = friendship(s, id);
+    s.strays[id] = (s.strays[id] ?? 0) + 1;
+    const step = FRIENDS[friendship(s, id) - 1];
+    if (friendship(s, id) === was) continue;
+    closer[id] = step;
+    s.glints += step.glints;
+  }
   s.growth += run.growth;
-  return { firsts, further, opened: shut && isOpen(s, next.id) ? next : null };
+  return { closer, further, opened: shut && isOpen(s, next.id) ? next : null };
 }
 /** The upgrades on offer now, or none if he has not grown enough */
 export function offers(s) {
-  if (s.growth < 1) return [];
+  if (s.growth < cost(s)) return [];
   const open = Object.keys(UPGRADES).filter(k => (s.ranks[k] ?? 0) < UPGRADES[k].most);
   return open.map((_, i) => open[(i + s.runs) % open.length]).slice(0, 3);
 }
 export function choose(s, k) {
   if (!offers(s).includes(k)) return false;
+  const left = s.growth - cost(s);
   s.ranks[k] = (s.ranks[k] ?? 0) + 1;
-  s.growth = Math.min(0.9, s.growth - 1);
+  s.growth = Math.min(0.9 * cost(s), left); // one step a run, and the next one never far
   return true;
 }

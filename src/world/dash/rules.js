@@ -26,13 +26,15 @@ export const UPGRADES = {
   ear: { name: 'Strong Wings', text: 'Toast flaps, and you pull ahead sooner', most: 3 },
   heart: { name: 'Tough Shell', text: 'Toast takes one more knock in every run', most: 3 },
   friends: { name: 'Quick Learner', text: "Toast's tricks last longer", most: 3 },
+  eyes: { name: 'Bright Eyes', text: 'Every glint is worth a tenth more', most: 5 },
+  nose: { name: 'Keen Nose', text: 'Creatures are easier to catch', most: 3 },
 };
 
 export class Dash {
   /** course from layOut, ranks {upgrade: steps}, learned {side, jump, roll, log}. gift: knocks forgiven on top of those earned */
   constructor(course, ranks = {}, learned = {}, gift = 0) {
     Object.assign(this, { course, learned });
-    this.ranks = { hands: 0, ear: 0, heart: 0, friends: 0, ...ranks };
+    this.ranks = { hands: 0, ear: 0, heart: 0, friends: 0, eyes: 0, nose: 0, ...ranks };
     Object.assign(this, { state: 'ready', time: 0, d: START, lane: 1, off: 0, h: 0, vy: 0, roll: 0, slow: 0 });
     Object.assign(this, { near: 0, safe: 0, hearts: this.ranks.heart + gift, ward: false, magnet: 0, ram: 0 });
     Object.assign(this, {
@@ -282,7 +284,7 @@ export class Dash {
     s.hop = Math.max(0, s.hop - dt);
     const to = (s.lane - 1) * LANE;
     s.off += clamp(to - s.off, -8 * dt, 8 * dt);
-    if (ahead < 0.9 && Math.abs(s.off - this.off) < 1.35) {
+    if (ahead < 0.9 && Math.abs(s.off - this.off) < 1.35 + 0.35 * this.ranks.nose) {
       s.state = 'caught';
       this.caught.push(s.id);
       const gift = giftOf(s.id),
@@ -294,6 +296,10 @@ export class Dash {
       s.state = 'gone';
       this.#tell('miss', { stray: s });
     }
+  }
+  /** What its glints count for once the run is over */
+  get worth() {
+    return Math.floor(this.glints * (1 + 0.1 * this.ranks.eyes) + 1e-6);
   }
   /** What the run was worth, as a share of one step of growth */
   get growth() {

@@ -2,6 +2,7 @@ import './page.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as C from '../../src/world/dash/course.js';
+import * as W from '../../src/world/dash/wardrobe.js';
 import { Dash, UPGRADES } from '../../src/world/dash/rules.js';
 import * as S from '../../src/world/dash/growth.js';
 import { STRAYS } from '../../src/data/strays.js';
@@ -104,21 +105,48 @@ test('one knock brings the dragon close, a second ends it, and waiting shakes it
   while (!sure.knocks) sure.step(1 / 60);
   assert.ok(sure.near <= 3.1, 'strong wings should shorten the wait');
 });
-test('every stray has a gift, and all twelve turn up within a dozen runs', () => {
+test('every stray has a gift and a road it is met on by the third run, and every road brings someone new', () => {
   const met = new Set();
-  for (let n = 0; n < 12; n++) for (const s of C.layOut(n).strays) met.add(s.id);
+  for (const road of C.ROADS) {
+    const before = met.size;
+    for (let n = 0; n < 3; n++)
+      for (const s of C.layOut(n, road).strays) {
+        met.add(s.id);
+        assert.ok(C.homesOf(s.id).includes(road), `the album does not say that ${s.id} is on ${road.id}`);
+      }
+    assert.ok(met.size > before, `nobody new on ${road.id}`);
+  }
   assert.deepEqual([...met].sort(), Object.keys(STRAYS).sort());
-  for (const id of met) assert.ok(C.GIFTS[C.giftOf(id)]);
+  for (const id of met) {
+    assert.ok(C.GIFTS[C.giftOf(id)]);
+    for (const r of C.homesOf(id))
+      assert.ok(
+        [0, 1, 2].some(n => C.layOut(n, r).strays.some(s => s.id === id)),
+        `${id} is never on ${r.id}`,
+      );
+  }
 });
 test('a finished run always earns a choice, choices run out, and a broken record starts afresh', () => {
   const s = S.parse(null);
-  for (let n = 0; n < 12; n++) {
-    S.settle(s, play(n).run);
+  const all = Object.values(UPGRADES).reduce((n, u) => n + u.most, 0),
+    sizes = [W.sizeOf(s.ranks)];
+  let n = 0;
+  for (; W.steps(s.ranks) < all; n++) {
+    assert.ok(n < 40, `still growing after ${n} runs`);
+    S.settle(s, play(n % 12, { ranks: s.ranks }).run);
     const o = S.offers(s);
-    assert.ok(o.length, `no choice after run ${n}`);
+    assert.ok(o.length || n >= 6, `no choice after run ${n}`);
+    if (!o.length) continue;
     assert.ok(S.choose(s, o[0]));
+    sizes.push(W.sizeOf(s.ranks));
   }
-  assert.ok(Object.keys(UPGRADES).every(k => s.ranks[k] === 3));
+  assert.ok(n > 20, `he was done growing after only ${n} runs`);
+  assert.ok(
+    sizes.every((v, i) => !i || v >= sizes[i - 1]),
+    'he should never shrink',
+  );
+  assert.equal(W.stageOf(s.ranks), W.STAGES.at(-1));
+  assert.ok(Object.entries(UPGRADES).every(([k, u]) => s.ranks[k] === u.most));
   s.growth = 5;
   assert.deepEqual(S.offers(s), []);
   assert.deepEqual(S.parse(JSON.stringify(s)), s);
@@ -204,6 +232,47 @@ test('a wave of fire fills the road, is jumped and cannot be stepped round', () 
       }
       assert.equal(run.knocks, jumps ? 0 : 1, `lane ${lane}, ${jumps ? 'jumping' : 'running on'}`);
     }
+});
+test('a creature caught often becomes a friend, once for each step, and its glints can be spent', () => {
+  const s = S.parse(null),
+    got = [];
+  for (let n = 0; n < 15; n++) {
+    const before = s.glints,
+      { closer } = S.settle(s, {
+        caught: ['murkling'],
+        d: 400,
+        state: 'caught',
+        worth: 20,
+        growth: 0,
+        course: C.layOut(0),
+      });
+    got.push(closer.murkling?.at ?? 0);
+    assert.equal(s.glints - before, 20 + (closer.murkling?.glints ?? 0));
+  }
+  assert.deepEqual(
+    got.filter(Boolean),
+    S.FRIENDS.map(f => f.at),
+  );
+  assert.equal(S.friendship(s, 'murkling'), 3);
+});
+test('the wardrobe takes the price once, refuses who has too little, and forgets nothing', () => {
+  const s = S.parse('{"v":1,"glints":450}');
+  assert.equal(W.wear(s, 'hat', 'crown'), null);
+  assert.equal(W.worn(s, 'hat'), '');
+  assert.equal(W.wear(s, 'hat', 'flowers'), 'bought');
+  assert.equal(W.purse(s), 150);
+  assert.equal(W.wear(s, 'hat', ''), 'worn');
+  assert.equal(W.wear(s, 'hat', 'flowers'), 'worn');
+  assert.equal(W.purse(s), 150);
+  assert.ok(!W.canBuy(s));
+  const again = S.parse(JSON.stringify(s));
+  assert.equal(W.worn(again, 'hat'), 'flowers');
+  again.worn = { hat: 'toString', cape: 'dawn' };
+  assert.deepEqual([W.worn(again, 'hat'), W.worn(again, 'cape')], ['', '']);
+});
+test('a record with every road open keeps its place, and one without does not', () => {
+  assert.equal(S.parse('{"v":1,"road":"nest","ends":{},"all":1}').road, 'nest');
+  assert.equal(S.parse('{"v":1,"road":"nest","ends":{}}').road, 'sunset');
 });
 test('a swipe is told by its longer side, and winning and losing have lines of their own', () => {
   assert.deepEqual(

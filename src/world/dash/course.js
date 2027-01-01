@@ -196,6 +196,16 @@ const FAMILY = [
   ['ward', ['gloomwisp', 'frostwick', 'stormwick', 'dawnwick']],
   ['ram', ['thornback', 'emberback', 'mossback', 'thunderquill']],
 ];
+/** Who lives by each road, in the order of FAMILY: the one usually met, and the one met every third run */
+const WILD = {
+  sunset: [['murkling', 'rimeling'], ['gloomwisp', 'dawnwick'], ['thornback', 'mossback']],
+  meadow: [['murkling', 'cinderkin'], ['gloomwisp', 'frostwick'], ['mossback', 'thornback']],
+  vault: [['rimeling', 'murkling'], ['frostwick', 'gloomwisp'], ['thornback', 'emberback']],
+  storm: [['rimeling', 'cinderkin'], ['stormwick', 'dawnwick'], ['thunderquill', 'mossback']],
+  nest: [['cinderkin', 'gildling'], ['dawnwick', 'stormwick'], ['emberback', 'thunderquill']],
+}; // prettier-ignore
+/** The roads a stray can be met on */
+export const homesOf = id => ROADS.filter(r => WILD[r.id].flat().includes(id));
 export const giftOf = id => FAMILY.find(([, ids]) => ids.includes(id))[0];
 
 /** low: jump it. bar: roll under it. wall: go round it. log: jump it, or be elsewhere when it arrives. blade: be elsewhere. strike: see WARN. wave: jump it, and sooner than it looks. */
@@ -293,8 +303,8 @@ export function layOut(run, road = ROADS[0]) {
   for (const m of MEETINGS) for (let i = 0; i < 3; i++) line(m.a + 13 + i * 15, i % 2 ? 0 : 2, 0);
   glints.sort((a, b) => a.d - b.d);
   const strays = MEETINGS.map((m, i) => {
-    const ids = FAMILY[(i + run) % 3][1];
-    return { id: ids[run % 4], d: m.a, lane: R.int(0, 2), turns: [R.pick([-1, 1]), R.pick([-1, 1])] };
+    const ids = WILD[road.id][(i + run) % 3];
+    return { id: ids[run % 3 === 2 ? 1 : 0], d: m.a, lane: R.int(0, 2), turns: [R.pick([-1, 1]), R.pick([-1, 1])] };
   });
   return { run, road, rows, glints, strays };
 }

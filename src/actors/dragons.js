@@ -552,6 +552,14 @@ export class BabyDragon extends Dragon {
     this.shellG.visible = this.shell ?? g < 0.25;
     this.height = 1.55 * this.base * (1 + 0.7 * g);
   }
+  /** A hat, from actors/hats.js, or null. He takes the piece of egg off for it. */
+  set hat(o) {
+    this._hat?.removeFromParent();
+    this._hat = o;
+    if (o) this.shellG.parent.add(o);
+    this.shell = o ? false : undefined;
+    this.growth = this._g;
+  }
   get growth() {
     return this._g;
   }
