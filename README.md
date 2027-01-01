@@ -14,6 +14,10 @@ Every pull request runs these checks, and `Ready to merge` passes only if all of
 
 To run them yourself: `npm ci`, `npx playwright install chromium`, then `npm run check`. To run one part, add a word from its name: `npm run check:play -- story`. The game runs from source with no build step.
 
+### The Sky Run
+
+A one-thumb running level for a phone held upright (`src/world/dash.js`). Its rules are plain code with no drawing (`src/world/dash/rules.js`), so `tools/test/dashbot.mjs` can play 60 different layouts in the plain tests and fail any that cannot be finished without a knock. It keeps its own record under `bellfall.dash.v1` and never touches the adventure's save.
+
 ## Releases
 
 `npm run build` packs the game into `dist/`: 30 files with nothing fetched from anywhere else, which is what goes into the iPhone app and the desktop download. `node tools/build.mjs --page` packs it for the game's web page. Raise `src/version.js` with every release. Every merge to `main` keeps its packed game for 90 days under that run's artifacts on GitHub, so going back to an earlier version means taking an earlier package.

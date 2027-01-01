@@ -8,7 +8,7 @@ import { chromium } from 'playwright';
 import { serve } from './serve.mjs';
 import { VIEWS, LIGHT_VIEWS, LIGHT_BUDGET, ARENAS, photograph, judge } from './look.mjs';
 import { STORY } from './story.mjs';
-import { PHONE, fingers, awkward } from './phone.mjs';
+import { PHONE, UPRIGHT, UPRIGHT_NOTCH, fingers, awkward } from './phone.mjs';
 import { ENCOUNTERS } from '../../src/data/encounters.js';
 
 const only = process.argv[2] ?? '',
@@ -725,6 +725,202 @@ check('explore what happens when the runaway bell catches Bram', async page => {
   assert(sure.kept && sure.gone, 'a thumb held through a fall should keep its direction, and lose it when lifted');
 });
 
+/** Lets the steady player of the plain tests run on until the condition holds */
+const runOn = (page, until, limit = 110) =>
+  page.evaluate(
+    async ([until, limit]) => {
+      const { helm } = await import('/tools/test/dashbot.mjs'),
+        done = new Function('R', `return ${until}`);
+      for (let i = 0; i < limit * 30; i++) {
+        const R = G.zone.run;
+        if (done(R)) return;
+        if (G.mode === 'field' && R.state === 'running') helm(R);
+        await G.sim(1 / 30);
+      }
+      throw new Error(`waited ${limit} game seconds for ${until}; the run is ${G.zone.run.state} at ${G.zone.run.d}`);
+    },
+    [until, limit],
+  );
+const still = (page, name) =>
+  page
+    .evaluate(() => {
+      G.draw();
+      const c = document.createElement('canvas');
+      c.id = 'still';
+      c.width = G.canvas.width;
+      c.height = G.canvas.height;
+      c.getContext('2d').drawImage(G.canvas, 0, 0);
+      c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%';
+      G.canvas.after(c);
+    })
+    .then(() => page.screenshot({ path: `${OUT}/${name}.png` }))
+    .then(() => page.evaluate(() => document.getElementById('still').remove()));
+check(
+  'explore the Sky Run on an upright iPhone with one thumb',
+  async page => {
+    const F = await fingers(page, UPRIGHT_NOTCH);
+    const reach = what =>
+      page.evaluate(what => {
+        for (const e of document.querySelectorAll('.layer button, .dash.running .dpause')) {
+          const r = e.getBoundingClientRect();
+          if (r.left < 0 || r.right > innerWidth || r.top < 20 || r.bottom > innerHeight - 20 || r.height < 44)
+            throw new Error(
+              `${what}: "${e.textContent}" is hard to press at ${[r.x, r.y, r.width, r.height].map(Math.round)}`,
+            );
+        }
+      }, what);
+    // watched from the first frame, because the loading screen once asked for the phone to be turned
+    await page.addInitScript(() => {
+      window.turned = [];
+      const watch = () => {
+        const e = document.querySelector('.turnme');
+        if (e && getComputedStyle(e).display !== 'none') window.turned.push(window.G?.mode ?? 'loading');
+        requestAnimationFrame(watch);
+      };
+      watch();
+    });
+    const notTurned = async when => {
+      const seen = await page.evaluate(() => [...new Set(window.turned)]);
+      assert(!seen.length, `${when}, the game asked for the phone to be turned: ${seen}`);
+    };
+    await open(page, '', 'light');
+    await simUntil(page, `document.querySelector('.titem')`, { what: 'the title menu' });
+    await sim(page, 1);
+    await notTurned('up to the title');
+    await reach('the title');
+    await still(page, 'run-title');
+    await F.tap('.titem', 'Sky Run');
+    await simUntil(page, `G.zone?.id === 'dash' && G.mode === 'field' && !G.flow.busy`, { what: 'the Sky Run' });
+    await notTurned('on the way into the run');
+    await sim(page, 1);
+    await still(page, 'run-ready');
+    assert(await page.evaluate(() => G.zone.run.state === 'ready'), 'the run should wait for a tap');
+    await F.tapAt(200, 600);
+    assert(await page.evaluate(() => G.zone.run.state === 'running'), 'a tap did not start the run');
+
+    page.doing = 'swiping';
+    const did = () => page.evaluate(() => [G.zone.run.lane, G.zone.run.h > 0, G.zone.run.roll > 0]);
+    await F.swipe(200, 600, 60, 8);
+    assert((await did())[0] === 2, 'a swipe to the right did not change lane');
+    await F.swipe(200, 600, -60, 8);
+    assert((await did())[0] === 1, 'a swipe to the left did not change lane');
+    assert(
+      await page.evaluate(() => {
+        const P = G.player;
+        const right = new THREE.Vector3(1, 0, 0).applyQuaternion(P.camera.quaternion),
+          a = P.position.clone();
+        G.zone.run.act('right');
+        return G.sim(0.3).then(() => P.position.clone().sub(a).dot(right) > 1);
+      }),
+      'a swipe to the right should move Bram to the right of the screen',
+    );
+    await F.swipe(200, 600, 6, -60);
+    assert((await did())[1], 'a swipe up did not jump');
+    await sim(page, 0.8);
+    await F.swipe(200, 600, 6, 60);
+    assert((await did())[2], 'a swipe down did not roll');
+
+    page.doing = 'pausing';
+    await F.tap('.dpause');
+    const at = await page.evaluate(() => G.zone.run.d);
+    await sim(page, 1);
+    await reach('the pause card');
+    assert(await page.evaluate(d => G.mode === 'menu' && G.zone.run.d === d, at), 'the run goes on while paused');
+    await F.tap('.dcard .btn', 'Keep running');
+    assert(await page.evaluate(() => G.mode === 'field'), 'the run did not go on');
+
+    page.doing = 'running to the end';
+    await runOn(page, `R.strays[0].state === 'running' && R.strays[0].d - R.d < 9`);
+    await still(page, 'run-stray');
+    await runOn(page, `R.d > 520`);
+    await still(page, 'run-middle');
+    await runOn(page, `R.state !== 'running'`);
+    const end = await page.evaluate(() => ({ state: G.zone.run.state, caught: G.zone.run.caught.length }));
+    assert(end.state === 'done' && end.caught === 3, `the run ended ${JSON.stringify(end)}`);
+    await sim(page, 1.7);
+    await still(page, 'run-finish');
+    await simUntil(page, `document.querySelector('.dpick')`, { limit: 6, what: 'the choice of an upgrade' });
+    await sim(page, 0.5);
+    await reach('the result card');
+    await still(page, 'run-card');
+    await F.tap('.dpick');
+    await reach('the result card after choosing');
+    const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('bellfall.dash.v1')));
+    assert(
+      kept.runs === 1 && Object.keys(kept.strays).length === 3 && Object.values(kept.ranks).join() === '1',
+      `the run was kept as ${JSON.stringify(kept)}`,
+    );
+    assert(
+      await page.evaluate(() => !localStorage.getItem('bellfall.save.v1')),
+      'the Sky Run must leave the adventure alone',
+    );
+
+    page.doing = 'running again and doing nothing';
+    await F.tap('.dcard .btn', 'Run again');
+    await sim(page, 1.5);
+    await F.tapAt(200, 600);
+    await simUntil(page, `G.zone.run.near > 0 && G.zone.run.near < 5.5`, { limit: 60, what: 'a knock' });
+    await still(page, 'run-close');
+    const seen = await page.evaluate(() => {
+      const b = G.zone.bell.root.position.clone().project(G.player.camera);
+      return Math.abs(b.x) < 1 && Math.abs(b.y) < 1;
+    });
+    assert(seen, 'the bell at his heels should be in the picture');
+    await simUntil(page, `G.zone.run.state === 'caught'`, { limit: 60, what: 'the second knock' });
+    await sim(page, 0.3);
+    await still(page, 'run-under');
+    await simUntil(page, `document.querySelector('.dcard')`, { limit: 60, what: 'the bell to catch Bram' });
+    assert(await page.evaluate(() => G.zone.run.state === 'caught'), 'the bell should have caught him');
+    await sim(page, 0.5);
+    await still(page, 'run-caught');
+    page.doing = 'leaving';
+    if (await page.evaluate(() => !!document.querySelector('.dpick'))) await F.tap('.dpick');
+    const home = page.waitForEvent('load', { timeout: 60_000 });
+    home.catch(() => {});
+    await F.tap('.dcard .btn', 'Leave').catch(e => {
+      if (!/navigat|destroyed|closed/i.test(e.message)) throw e;
+    });
+    await home;
+  },
+  UPRIGHT,
+);
+check('explore the Sky Run with keys, over and over, without piling up memory', async page => {
+  await intoZone(page, 'dash');
+  const tap = key =>
+    page.evaluate(async key => {
+      dispatchEvent(new KeyboardEvent('keydown', { code: key }));
+      dispatchEvent(new KeyboardEvent('keyup', { code: key }));
+      await G.sim(0.06);
+      const R = G.zone.run;
+      return [R.state, R.lane, R.h > 0, R.roll > 0];
+    }, key);
+  assert((await tap('Space'))[0] === 'running', 'Space did not start the run');
+  assert((await tap('ArrowLeft'))[1] === 0, 'the left arrow did not change lane');
+  assert((await tap('ArrowUp'))[2], 'the up arrow did not jump');
+  await sim(page, 0.8);
+  assert((await tap('ArrowDown'))[3], 'the down arrow did not roll');
+  const memory = [];
+  for (let i = 0; i < 3; i++) {
+    page.doing = `run ${i + 1}`;
+    await runOn(page, `R.state !== 'running'`);
+    await simUntil(page, `document.querySelector('.dcard .btn, .dpick')`, { limit: 8, what: 'the card' });
+    await sim(page, 0.4);
+    memory.push(
+      await page.evaluate(async () => {
+        document.querySelector('.dpick')?.click();
+        await G.sim(0.3);
+        document.querySelector('.dcard .btn.main').click();
+        await G.sim(1.5);
+        G.draw();
+        G.zone.run.go();
+        G.zone.hud.go();
+        return G.gfx.renderer.info.memory.geometries;
+      }),
+    );
+  }
+  assert(memory[2] <= memory[0] * 1.1 + 5, `geometries over three runs: ${memory}`);
+});
+
 check('explore how each kind of foe comes at Bram', async page => {
   await intoZone(page, 'overworld');
   const meet = (id, dodge) =>
@@ -919,6 +1115,24 @@ check('look at the light tier', async page => {
     judge(`light-${spot}`, await photograph(page), OUT, LIGHT_BUDGET);
   }
 });
+check('look at the Sky Run', async page => {
+  await intoZone(page, 'dash', 'light');
+  for (const d of [60, 380, 700]) {
+    page.doing = `${d} units along`;
+    await page.evaluate(d => {
+      const R = G.zone.run;
+      R.go();
+      R.d = d;
+      R.safe = 9;
+      R.time = 5;
+      G.zone.view.cut = true;
+      G.zone.hud.go();
+      return G.sim(0.1);
+    }, d);
+    judge(`dash-${d}`, await photograph(page), OUT, LIGHT_BUDGET);
+  }
+});
+
 check('look at every hour of the day', async page => {
   await intoZone(page, 'overworld', 'light');
   const hours = { morning: 'gate', noon: 'skystair', gold: 'undercroft', dusk: 'ring', night: 'done' };

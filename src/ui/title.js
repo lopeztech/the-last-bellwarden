@@ -57,6 +57,7 @@ export async function runTitle(ui) {
         }
         end('new');
       }),
+      item('Sky Run', 'New. Hold your phone upright', () => end('run'), '.trun'),
       old
         ? item('Earlier game', `${QUESTS[old.quest]?.title ?? ''}, ${clock(old.playtime)}`, async () => {
             const c = await confirmBox(
@@ -87,7 +88,7 @@ export async function runTitle(ui) {
       }),
     );
     const L = ui.push(el, {});
-    L.nav.first();
+    L.nav.first(matchMedia('(orientation: portrait) and (max-width: 560px)').matches ? '.trun' : undefined);
   });
   ui.scene = null;
   dio?.dispose();

@@ -1,0 +1,222 @@
+// What the Sky Run shows: glints, the way left and friends' gifts while running, lessons on the first run, and the cards between runs.
+import { G } from '../core/ctx.js';
+import { h, device } from './dom.js';
+import { icon } from './icons.js';
+import { strayEl } from './stage.js';
+import { strayName } from '../data/strays.js';
+import { FINISH, START, MEETINGS, GIFTS } from '../world/dash/course.js';
+import { UPGRADES } from '../world/dash/rules.js';
+import { tale } from '../world/dash/tales.js';
+
+const LESSONS = {
+  side: ['left right', 'Swipe left or right', 'Press ← or →'],
+  jump: ['up', 'Swipe up to jump', 'Press ↑ to jump'],
+  roll: ['down', 'Swipe down to roll', 'Press ↓ to roll'],
+};
+const MARKS = { hands: 'fist', ear: 'run', heart: 'heart', friends: 'feather' };
+const hand = () => device() === 'touch';
+
+export class DashHud {
+  constructor({ onPause }) {
+    this.count = h('b', '0');
+    this.fill = h('i');
+    this.stars = MEETINGS.map(m => h('u', { style: `left:${(m.a / FINISH) * 100}%` }));
+    this.gifts = h('div.dgifts');
+    this.line = h('div.dsay');
+    this.teach = h('div.dteach');
+    this.open = h('div.dopen');
+    this.top = h(
+      'div.dtop',
+      h('div.dcount', h('span', { html: icon('glint') }), this.count),
+      h('div.dway', this.fill, ...this.stars),
+      h('button.dpause', { 'aria-label': 'Pause', onclick: onPause }, h('i')),
+    );
+    this.el = h('div.dash', h('div.dedge'), this.top, this.gifts, this.line, this.teach, this.open);
+    G.ui.root.prepend(this.el);
+    document.body.classList.add('dashing', 'upright');
+  }
+  start(run, kept) {
+    this.sayT = 0;
+    this.was = {};
+    this.el.classList.remove('near', 'running');
+    this.line.classList.remove('on');
+    this.teach.classList.remove('on');
+    for (const s of this.stars) s.className = '';
+    this.open.replaceChildren(
+      h('h2', 'Sky Run'),
+      h('p', kept.runs ? `Run ${kept.runs + 1}` : 'Something big is rolling after you. Do not stop.'),
+      h('b', hand() ? 'Tap to run' : 'Press Space to run'),
+    );
+    this.open.classList.add('on');
+    this.count.textContent = '0';
+  }
+  go() {
+    this.open.classList.remove('on');
+    this.el.classList.add('running');
+  }
+  lesson(act) {
+    const [mark, touch, keys] = LESSONS[act];
+    this.teach.replaceChildren(
+      h('div.dhand.' + act, ...mark.split(' ').map(m => h('i', { html: icon(m) }))),
+      h('b', hand() ? touch : keys),
+    );
+    this.teach.classList.add('on');
+  }
+  say(text) {
+    this.line.textContent = text;
+    this.line.classList.remove('on');
+    void this.line.offsetWidth;
+    this.line.classList.add('on');
+    this.sayT = 1.8;
+  }
+  caught(id, gift, name, text) {
+    this.say(`${name}: ${text.charAt(0).toLowerCase()}${text.slice(1)}`);
+    const i = [...this.stars].findIndex(s => !s.className);
+    if (i >= 0) this.stars[i].className = 'got';
+  }
+  update(run, dt) {
+    const w = this.was,
+      set = (k, v, f) => {
+        if (w[k] !== v) f((w[k] = v));
+      };
+    set('glints', run.glints, v => (this.count.textContent = v));
+    set(
+      'way',
+      Math.round(Math.min(1, (run.d - START) / (FINISH - START)) * 200) / 2,
+      v => (this.fill.style.width = `${v}%`),
+    );
+    set('near', run.near > 0, v => this.el.classList.toggle('near', v));
+    set('over', run.state === 'done' || run.state === 'caught', v => v && this.el.classList.remove('running', 'near'));
+    if (!run.lesson) this.teach.classList.remove('on');
+    for (const [i, s] of run.strays.entries()) if (s.state === 'gone') this.stars[i].className = 'lost';
+    const now = [
+      run.magnet > 0 && ['glint', Math.ceil(run.magnet), GIFTS.magnet.name],
+      run.ram > 0 && ['fist', Math.ceil(run.ram), GIFTS.ram.name],
+      run.ward && ['diamond', '', GIFTS.ward.name],
+      run.hearts > 0 && ['heart', run.hearts, 'Stout Heart'],
+    ].filter(Boolean);
+    set('gifts', now.join(), () =>
+      this.gifts.replaceChildren(
+        ...now.map(([mark, n, name]) =>
+          h('div', { 'aria-label': name }, h('span', { html: icon(mark) }), n ? h('b', n) : null),
+        ),
+      ),
+    );
+    if (this.sayT > 0 && (this.sayT -= dt) <= 0) this.line.classList.remove('on');
+  }
+  dispose() {
+    this.el.remove();
+    document.body.classList.remove('dashing', 'upright');
+  }
+}
+
+/** Shows a card over the run and resolves to what was pressed */
+function card(build, { back } = {}) {
+  return new Promise(done => {
+    const was = G.mode;
+    G.mode = 'menu';
+    G.input.freePointer();
+    let over = false;
+    const end = v => {
+      if (over) return;
+      over = true;
+      G.audio.play('ui_confirm');
+      G.ui.pop(L);
+      G.mode = was;
+      done(v);
+    };
+    const box = h('div.cbox.metal.dcard'),
+      el = h('div.confirm', box);
+    build(box, end, () => L.nav.first());
+    const L = G.ui.push(el, { onCancel: back && (() => end(back)) });
+    L.nav.first();
+  });
+}
+const button = (label, f, cls = '') => h('button.btn' + cls, { nav: true, onclick: f }, label);
+
+export const pauseCard = () =>
+  card(
+    (box, end) =>
+      box.append(
+        h('h2', 'Paused'),
+        h(
+          'p',
+          hand()
+            ? 'Swipe left or right, up to jump, down to roll.'
+            : 'Arrow keys: left, right, up to jump, down to roll.',
+        ),
+        h(
+          'div.cbs',
+          button('Keep running', () => end('on'), '.main'),
+          button('Leave', () => end('leave')),
+        ),
+      ),
+    { back: 'on' },
+  );
+
+/** After a run: how it went, who was caught, and one upgrade to choose if Bram has grown enough */
+export const resultCard = ({ run, kept, firsts, further, offers, choose }) =>
+  card((box, end, focus) => {
+    const won = run.state === 'done',
+      grown = h('i'),
+      foot = h('div.dfoot');
+    const seen = [...new Set(run.caught)].map(id =>
+      h('div.dpal', strayEl(id), h('span', strayName(id)), firsts.includes(id) ? h('em', 'New') : null),
+    );
+    const lines = tale(kept.runs),
+      said = [];
+    for (let i = 0; i < lines.length; i += 2) said.push(h('p', h('b', lines[i]), lines[i + 1]));
+    const again = () => {
+      foot.replaceChildren(
+        h(
+          'div.cbs',
+          button('Run again', () => end('again'), '.main'),
+          button('Leave', () => end('leave')),
+        ),
+      );
+      focus();
+    };
+    box.append(
+      h('h2', won ? 'You got away!' : 'Flattened!'),
+      h('div.dtale', ...said),
+      h(
+        'div.dnums',
+        h(
+          'div',
+          h('b', `${Math.round(Math.min(1, run.d / FINISH) * 100)}%`),
+          h('span', further && !won ? 'Furthest yet' : 'Of the way'),
+        ),
+        h('div', h('b', run.glints), h('span', 'Glints')),
+        h('div', h('b', `${run.caught.length} of 3`), h('span', 'Caught')),
+      ),
+      seen.length ? h('div.dpals', ...seen) : '',
+      h('div.dgrow', h('span', 'Growth'), h('div', grown)),
+      foot,
+    );
+    const show = () => (grown.style.width = `${Math.min(1, kept.growth) * 100}%`);
+    show();
+    if (!offers.length) return again();
+    foot.append(
+      h('h3', 'Bram has grown. Choose one'),
+      ...offers.map(k =>
+        h(
+          'button.dpick',
+          {
+            nav: true,
+            onclick: () => {
+              choose(k);
+              G.audio.play('levelup');
+              show();
+              again();
+            },
+          },
+          h('span.dmark', { html: icon(MARKS[k]) }),
+          h('span', h('b', UPGRADES[k].name), h('small', UPGRADES[k].text)),
+          h(
+            'span.dpips',
+            ...Array.from({ length: UPGRADES[k].most }, (_, i) => h(i < (kept.ranks[k] ?? 0) ? 'i.on' : 'i')),
+          ),
+        ),
+      ),
+    );
+  });
