@@ -1,6 +1,6 @@
 // The rules of the Sky Run: lanes, jumping, rolling, knocks, the dragon behind and the strays ahead. Pure state, no drawing.
 import { clamp, damp } from '../../core/ctx.js';
-import { LANE, FINISH, START, GIFTS, giftOf, offOf, pace, WARN } from './course.js';
+import { LANE, FINISH, START, LENGTH, GIFTS, giftOf, offOf, pace, WARN } from './course.js';
 
 const JUMP = 9.8,
   FALL = 30,
@@ -55,6 +55,8 @@ export class Dash {
       wish: null,
       wishT: 0,
       behind: BEHIND.far,
+      before: 0, // how far he had come on the stretches before this one
+      passed: false,
     });
     this.left = course.glints.map(g => ({ ...g, taken: false }));
     this.rows = course.rows.map(r => ({ ...r, kinds: [...r.kinds], broken: [false, false, false], met: false }));
@@ -63,7 +65,8 @@ export class Dash {
   }
   get speed() {
     if (this.state !== 'running') return 0;
-    const v = pace(this.d, this.course.run, this.course.road) * (this.slow > 0 ? 0.62 : 1);
+    if (this.d > LENGTH - 4) return 0;
+    const v = pace(this.d, this.course.run, this.course.road, this.course.more) * (this.slow > 0 ? 0.62 : 1);
     if (!this.lesson) return v;
     return v * 0.3 * clamp((this.about.d - this.d - HALT) * 2);
   }
@@ -179,7 +182,10 @@ export class Dash {
     if (this.state !== 'running') return;
     this.#pick();
     for (const s of this.strays) this.#stray(s, dt);
-    if (this.d >= FINISH) {
+    if (this.d >= FINISH && this.course.kind === 'long') {
+      if (!this.passed) this.#tell('through');
+      this.passed = true;
+    } else if (this.d >= FINISH) {
       this.state = 'done';
       this.#tell('done');
     }
@@ -315,12 +321,26 @@ export class Dash {
       this.#tell('miss', { stray: s });
     }
   }
+  /** Goes on from another stretch of the same run, already running */
+  follow(last) {
+    for (const k of ['near', 'hearts', 'mend', 'ward', 'magnet', 'ram', 'glints', 'knocks', 'lane', 'behind', 'time'])
+      this[k] = last[k];
+    this.off = (this.lane - 1) * LANE;
+    this.caught = [...last.caught];
+    this.before = last.before + FINISH - START;
+    this.go();
+    return this;
+  }
+  /** How far he has come in all */
+  get total() {
+    return this.before + clamp(this.d, START, FINISH) - START;
+  }
   /** What its glints count for once the run is over */
   get worth() {
-    return Math.floor(this.glints * (1 + 0.1 * this.ranks.eyes) + 1e-6);
+    return Math.floor(this.glints * (1 + 0.1 * this.ranks.eyes) * (this.course.more?.glints ?? 1) + 1e-6);
   }
   /** What the run was worth, as a share of one step of growth */
   get growth() {
-    return clamp((this.d - START) / (FINISH - START)) + this.glints / 250;
+    return this.total / (FINISH - START) + this.glints / 250;
   }
 }

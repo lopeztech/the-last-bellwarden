@@ -1248,6 +1248,108 @@ check(
   },
   UPRIGHT,
 );
+check(
+  "explore the Long Run and Today's Road of the Sky Run",
+  async page => {
+    await page.addInitScript(() => {
+      if (!localStorage.getItem('bellfall.dash.v1'))
+        localStorage.setItem(
+          'bellfall.dash.v1',
+          JSON.stringify({
+            v: 1,
+            runs: 9,
+            learned: Object.fromEntries(['side', 'jump', 'roll', 'log', 'blade', 'strike', 'wave'].map(k => [k, true])),
+            ranks: { heart: 1 },
+            tries: { sunset: 5, meadow: 4 },
+            ends: { sunset: 3, meadow: 3 },
+          }),
+        );
+    });
+    const F = await fingers(page, UPRIGHT_NOTCH);
+    await intoZone(page, 'dash', 'light');
+    const kept = () => page.evaluate(() => JSON.parse(localStorage.getItem('bellfall.dash.v1'))),
+      words = q => page.evaluate(q => document.querySelector(q)?.textContent, q),
+      go = async q => {
+        await F.tap('.dmap');
+        await sim(page, 0.5);
+        const low = await page.evaluate(
+          () =>
+            [...document.querySelectorAll('.dextra')].filter(e => {
+              const r = e.getBoundingClientRect();
+              return r.height < 44 || r.bottom > innerHeight - 20;
+            }).length,
+        );
+        assert(!low, 'both extra runs should be in reach on the map');
+        await page.waitForTimeout(400); // the card fades in by the clock
+        await still(page, `extra-map-${q}`);
+        await F.tap('.dextra', q);
+        await simUntil(page, `G.zone?.run?.course.kind && !G.flow.busy && G.mode === 'field'`, { what: q });
+      };
+    page.doing = 'the Long Run';
+    await go('The Long Run');
+    const first = await page.evaluate(() => G.zone.way.id);
+    assert((await words('.dopen h2')) === 'The Long Run', 'the Long Run should say what it is');
+    await F.tapAt(200, 600);
+    await runOn(page, `R.passed`);
+    await simUntil(page, `G.zone.run.before > 0 && !G.flow.busy`, { limit: 10, what: 'the second stretch' });
+    await sim(page, 1.5);
+    await still(page, 'extra-second');
+    const now = await page.evaluate(() => {
+      const R = G.zone.run;
+      return {
+        road: G.zone.way.id,
+        state: R.state,
+        total: R.total,
+        speed: R.speed,
+        knocks: R.knocks,
+        glints: R.glints,
+      };
+    });
+    assert(
+      now.road !== first &&
+        now.state === 'running' &&
+        now.total > 740 &&
+        now.speed > 14 &&
+        !now.knocks &&
+        now.glints > 40,
+      `the second stretch: ${JSON.stringify(now)}`,
+    );
+    await page.evaluate(() => (G.zone.run.hearts = 0));
+    await simUntil(page, `document.querySelector('.dcard')`, { limit: 90, what: 'the card, once they are caught' });
+    await sim(page, 0.5);
+    await still(page, 'extra-card');
+    let s = await kept();
+    assert(s.long.tries === 1 && s.long.best > 740 && s.ends.sunset === 3, `kept as ${JSON.stringify(s)}`);
+    if (await words('.dpick')) await F.tap('.dpick');
+    await F.tap('.dcard .btn', 'Run again');
+    await simUntil(page, `G.zone.run.state === 'ready' && !G.flow.busy && G.mode === 'field'`, { what: 'another' });
+    assert(
+      await page.evaluate(() => G.zone.run.before === 0 && G.zone.run.course.kind === 'long'),
+      'another Long Run should start from nothing',
+    );
+    assert(/furthest/.test(await words('.dopen p')), 'the furthest should be there to beat');
+
+    page.doing = "Today's Road";
+    await go("Today's Road");
+    await F.tapAt(200, 600);
+    await runOn(page, `R.state !== 'running'`);
+    await simUntil(page, `document.querySelector('.dcard')`, { limit: 12, what: 'the card of the day' });
+    await sim(page, 0.5);
+    await still(page, 'extra-day');
+    s = await kept();
+    assert(s.day.done === 1 && s.ends.sunset === 3 && s.ends.meadow === 3, `kept as ${JSON.stringify(s)}`);
+    assert(/100 for today/.test(await words('.dnums')), 'the present should be on the card');
+    if (await words('.dpick')) await F.tap('.dpick');
+    await F.tap('.dcard .btn', 'Roads');
+    await sim(page, 0.5);
+    assert(/Done/.test(await words('.dextras')), 'the map should say that today is done');
+    await F.tap('.droad.sunset');
+    await simUntil(page, `G.zone?.way?.id === 'sunset' && !G.zone.run.course.kind && !G.flow.busy`, {
+      what: 'the first road again',
+    });
+  },
+  UPRIGHT,
+);
 check('explore the Sky Run with keys, over and over, without piling up memory', async page => {
   await intoZone(page, 'dash');
   const tap = key =>

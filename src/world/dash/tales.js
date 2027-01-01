@@ -64,6 +64,15 @@ const LATER = [
   ['Maren', 'She never singes the road, you know. Only the edges.'],
   ['Odile', 'I have listed him as luggage.', 'Toast', 'Mama!'],
 ];
+const LONG = [
+  ['Pell', 'Why did you keep running?', 'Leo', 'Nobody told me where to stop.'],
+  ['Odile', 'You ran off the edge of my map.', 'Leo', 'Draw a bigger one.'],
+  ['Toast', 'Again!', 'Leo', 'Breathe first.', 'Toast', 'Again!'],
+  ['Maren', 'She enjoyed that, you know.', 'Leo', 'I am glad one of us did.'],
+  ['Sable', 'I had a coin on you going further.', 'Leo', 'How much?', 'Sable', 'It was your coin.'],
+];
+/** For the card after the `n`th Long Run */
+export const longTale = n => LONG[n % LONG.length];
 /** [who, what they say, ...] for the card after a run: the story goes on with the `n`th finish of a road, and a lost run, the `n`th try, has lines of its own */
 export const tale = (road, n, won) =>
   won

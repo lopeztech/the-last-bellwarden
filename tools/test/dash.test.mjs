@@ -7,7 +7,9 @@ import { Dash, UPGRADES } from '../../src/world/dash/rules.js';
 import * as S from '../../src/world/dash/growth.js';
 import { STRAYS } from '../../src/data/strays.js';
 import { wayOf, FLICK } from '../../src/ui/swipes.js';
-import { tale } from '../../src/world/dash/tales.js';
+import { tale, longTale } from '../../src/world/dash/tales.js';
+import * as X from '../../src/world/dash/extras.js';
+import { FACES } from '../../src/ui/faces.js';
 import { helm } from './dashbot.mjs';
 
 const KNOWS = { side: true, jump: true, roll: true, log: true, blade: true, strike: true, wave: true };
@@ -377,4 +379,90 @@ test('the next road opens after three finishes, and old records keep what they e
   assert.ok(S.isOpen(old, two.id));
   assert.deepEqual([old.tries.sunset, old.ranks.ear, old.road], [9, 2, 'sunset']);
   assert.equal(S.parse('{"v":1,"road":"meadow","ends":{}}').road, 'sunset', 'a shut road cannot be stood on');
+});
+
+test('everybody who speaks after a run has a face, and every line a speaker', () => {
+  const said = [...C.ROADS.map(r => r.id), ''].flatMap(r =>
+    Array.from({ length: 12 }, (_, n) => [tale(r, n + 1, true), tale(r, n + 1, false)]).flat(),
+  );
+  for (let n = 0; n < 10; n++) said.push(longTale(n));
+  for (const line of said) {
+    assert.equal(line.length % 2, 0);
+    for (let i = 0; i < line.length; i += 2)
+      assert.match(FACES[line[i]] ?? '', /^data:image/, `${line[i]} has no face`);
+  }
+});
+const free = () => false,
+  open = ids => id => !ids.includes(id);
+test('the Long Run goes from road to road, faster each time, and keeps what was earned', () => {
+  const s = S.parse(null);
+  assert.ok(!X.extrasOpen(s));
+  s.all = 1;
+  assert.ok(X.extrasOpen(s));
+  for (let turn = 0; turn < 8; turn++) {
+    let last = null,
+      before = 0;
+    for (let n = 0; n < 10; n++) {
+      const road = X.stretchRoad(s, free, turn, n);
+      assert.notEqual(road.id, 'nest');
+      assert.notEqual(road, last?.course.road, 'the same road twice running');
+      const run = new Dash(X.stretch(road, turn, n), { heart: 1 }, { ...KNOWS });
+      if (last) run.follow(last);
+      else run.go();
+      const at = run.speed,
+        glints = run.glints;
+      assert.ok(at >= before - 0.3, `stretch ${n} starts at ${at.toFixed(1)} after ${before.toFixed(1)}`);
+      for (let i = 0; i < 60 * 90 && !run.passed && run.state === 'running'; i++) {
+        helm(run);
+        before = run.speed || before;
+        run.step(1 / 60);
+      }
+      assert.ok(run.passed, `turn ${turn}, stretch ${n} on ${road.id} ended at ${run.d.toFixed(0)}`);
+      assert.equal(run.knocks, 0, `turn ${turn}, stretch ${n} on ${road.id}`);
+      assert.ok(run.glints > glints);
+      assert.ok(Math.abs(run.total - (n + 1) * (C.FINISH - C.START)) < 1);
+      last = run;
+    }
+    assert.ok(last.caught.length >= 28, `${last.caught.length} of 30 could be caught`);
+  }
+});
+test('the Long Run ends when they are caught, and only its furthest is kept', () => {
+  const s = S.parse(null);
+  s.ends.sunset = 3;
+  const run = new Dash(X.stretch(X.stretchRoad(s, free, 0, 0), 0, 0), {}, { ...KNOWS });
+  run.go();
+  while (run.state === 'running') run.step(1 / 60);
+  assert.equal(run.state, 'caught');
+  const far = Math.floor(run.total);
+  assert.ok(S.settle(s, run).further && far > 0);
+  assert.ok(!S.settle(s, run).further);
+  assert.deepEqual(s.long, { tries: 2, best: far });
+  assert.deepEqual([s.ends, s.tries], [{ sunset: 3 }, {}], 'the roads of the story stay as they were');
+  assert.deepEqual(S.parse(JSON.stringify(s)).long, s.long);
+});
+test("Today's Road is the same all day, only ever one the player has, and brings its present once", () => {
+  const s = S.parse(null);
+  s.all = 1;
+  assert.equal(X.dayOf(new Date(2027, 0, 31)), 20270131);
+  const seen = new Set();
+  for (let i = 0; i < 60; i++) {
+    const date = X.dayOf(new Date(2027, 0, 1 + i)),
+      day = X.today(s, free, date);
+    assert.deepEqual(X.today(s, free, date), day);
+    seen.add(day.road.id).add(day.twist);
+    assert.ok(['sunset', 'meadow'].includes(X.today(s, open(['sunset', 'meadow']), date).road.id));
+    const run = new Dash(X.dayCourse(day), {}, { ...KNOWS });
+    run.go();
+    for (let t = 0; t < 60 * 90 && run.state === 'running'; t++) {
+      helm(run);
+      run.step(1 / 60);
+    }
+    assert.equal(`${run.state} ${run.knocks}`, 'done 0', `${date} on ${day.road.id}`);
+    if (day.twist === 'feast') assert.equal(run.worth, run.glints * 2);
+    assert.equal(S.settle(s, run, X.PRESENT).given, 100);
+    assert.equal(S.settle(s, run, X.PRESENT).given, 0);
+    assert.deepEqual(s.day, { date, tries: 2, done: 1 });
+  }
+  assert.equal(seen.size, C.ROADS.length + Object.keys(X.TWISTS).length);
+  assert.deepEqual(s.ends, {});
 });
