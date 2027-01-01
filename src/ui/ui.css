@@ -3755,3 +3755,16 @@ html[data-text='large'] {
   line-height: 1.35;
   text-wrap: balance;
 }
+.advs {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+}
+.advs .btn {
+  flex-direction: column;
+  gap: 0;
+}
+.advs .btn small {
+  font-size: 0.75em;
+  opacity: 0.8;
+}

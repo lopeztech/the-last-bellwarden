@@ -111,6 +111,22 @@ if (!page) {
   if (!parts.length || stray.length)
     throw new Error(`the release holds parts of the adventure: ${stray.join(', ') || 'src/adventure.js names none'}`);
 }
+if (!page) {
+  // The run shares some code with the adventure. tools/lists/shared.json lists it, so that no more of it can slip into the release unseen.
+  const shared = JSON.parse(readFileSync(at('tools/lists/shared.json'), 'utf8')),
+    weigh = {};
+  for (const o of Object.values(made.metafile.outputs))
+    for (const [f, { bytesInOutput: n }] of Object.entries(o.inputs)) weigh[f] = (weigh[f] ?? 0) + n;
+  const mixed = Object.keys(weigh).filter(
+      f => weigh[f] > 0 && /^src\/(actors|battle|data|world\/(?!dash))/.test(f) && f !== 'src/world/dash.js',
+    ),
+    more = mixed.filter(f => !shared.includes(f)),
+    gone = shared.filter(f => !mixed.includes(f));
+  if (more.length)
+    throw new Error(`the release now holds ${more.join(', ')}. If the run needs it, add it to tools/lists/shared.json`);
+  if (gone.length)
+    throw new Error(`the release no longer holds ${gone.join(', ')}. Take it out of tools/lists/shared.json`);
+}
 const sheets = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)">\n/g)];
 await build({
   ...common,

@@ -219,7 +219,7 @@ export class Vfx {
       glow = 1.8,
       hz = 15,
       points = 9,
-    } = {},
+    } = /** @type {any} */ ({}),
   ) {
     let B = this.bolts.find(b => b.free);
     if (!B) {
@@ -255,7 +255,7 @@ export class Vfx {
     bx,
     by,
     bz,
-    { width = 0.3, life = 0.8, pal = PAL.res, bow = 1, side = 0, delay = 0, glow = 1.4 } = {},
+    { width = 0.3, life = 0.8, pal = PAL.res, bow = 1, side = 0, delay = 0, glow = 1.4 } = /** @type {any} */ ({}),
   ) {
     if (this.streams.length > 15) return;
     this.streams.push({ ax, ay, az, bx, by, bz, width, life, pal, bow, side, t: -delay, glow });
@@ -652,7 +652,7 @@ export class Vfx {
       }
       const on = q < 0.7 || st % 2 === 0 ? 1 : 0.25,
         w = B.width * (q < 0.12 ? 1.5 : 1 - q * 0.6);
-      this.#zig(P, n, w, on, B, 0);
+      this.#zig(P, n, w, on, B);
       for (let b = 0; b < B.branches; b++) {
         const s = 1 + Math.floor(((B.br * 7.3 + b * 0.37) % 1) * (n - 3)),
           side = (b % 2 ? 1 : -1) * (0.6 + ((B.br * 13 + b * 0.61) % 1) * 0.7);

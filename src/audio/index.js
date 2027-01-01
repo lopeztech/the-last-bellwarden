@@ -83,7 +83,7 @@ const warned = new Set(),
 
 export class Audio {
   /** adventure: false when only the running level is in the game */
-  constructor({ adventure = true } = {}) {
+  constructor({ adventure = true } = /** @type {any} */ ({})) {
     this.ctx = null;
     this.dead = false;
     this.vol = { music: 0.7, sfx: 0.8 };
@@ -191,7 +191,7 @@ export class Audio {
     if (this.ctx.state !== 'running' && !document.hidden) this.ctx.resume().catch(() => {});
   }
   /** crossfade to a track: title village field skystair dungeon battle boss victory gameover ending. null fades to silence */
-  music(id, { fade = 1.2 } = {}) {
+  music(id, { fade = 1.2 } = /** @type {any} */ ({})) {
     if (this.dead) return;
     id = id ? (ALIAS[id] ?? id) : null;
     if (id && !SONGS[id]) {
@@ -246,7 +246,7 @@ export class Audio {
 
   /** play('jump', { pos, volume, pitch }) -> handle { stop(fade), set({ pos, volume, pitch }), playing }.
    *  pitch is a playback ratio (1 = as made, 2 = an octave up); values above 4.5 or below 0 are read as semitones */
-  play(id, { pos = null, volume = 1, pitch = 1 } = {}) {
+  play(id, { pos = null, volume = 1, pitch = 1 } = /** @type {any} */ ({})) {
     if (this.dead || !this.ctx || this.ctx.state !== 'running') return NOOP;
     const al = SFX_ALIAS[id];
     if (al) {
@@ -380,7 +380,7 @@ export class Audio {
       side = dx * e[0] + dy * e[1] + dz * e[2];
     return { g, pan: clamp(side / (dist + 3), -1, 1) * 0.75, far: clamp(over / far) };
   }
-  setVolumes({ music, sfx } = {}) {
+  setVolumes({ music, sfx } = /** @type {any} */ ({})) {
     if (Number.isFinite(music)) this.vol.music = clamp(music);
     if (Number.isFinite(sfx)) this.vol.sfx = clamp(sfx);
     this.#volumes(0.05);

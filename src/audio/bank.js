@@ -60,7 +60,7 @@ export class Bank {
     this.#pump();
   }
   /** Ask for a buffer. kind note|sfx|ir. urgent jumps the queue */
-  want(k, id, key, { urgent = false, o } = {}) {
+  want(k, id, key, { urgent = false, o } = /** @type {any} */ ({})) {
     const n = `${k}:${id}:${key}`;
     if (this.bufs.has(n)) return Promise.resolve(this.bufs.get(n));
     let w = this.waiting.get(n);
@@ -106,6 +106,7 @@ export class Bank {
     else
       setTimeout(() => {
         const t = performance.now();
+        /** @type {any} */
         let o;
         try {
           o =

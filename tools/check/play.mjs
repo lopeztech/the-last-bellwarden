@@ -148,10 +148,24 @@ const intoZone = async (page, zone, quality) => {
   await simUntil(page, `G.mode === 'field' && !G.flow.busy`, { what: `the ${zone} to load` });
 };
 
+/** Opens the adventure's own menu from the title, and presses `label` there if it is given */
+const adventure = async (page, label) => {
+  await page.evaluate(() =>
+    [...document.querySelectorAll('.titem')].find(b => b.textContent.includes('Adventure')).click(),
+  );
+  await simUntil(page, `document.querySelector('.advc')`, { what: "the adventure's menu" });
+  if (label)
+    await page.evaluate(
+      l => [...document.querySelectorAll('.advc .btn')].find(b => b.textContent.startsWith(l)).click(),
+      label,
+    );
+};
+
 check('new game, walk, jump, save and continue', async page => {
   await open(page);
   await simUntil(page, `G.ui.layers.length && document.querySelector('.titem')`, { what: 'the title menu' });
   await draw(page);
+  await adventure(page, 'New game');
   await simUntil(page, `document.querySelector('.intro')`, { press: 'confirm', what: 'the opening story' });
   await simUntil(page, `G.zone && !document.querySelector('.intro:not(.leaving)')`, {
     press: 'cancel',
@@ -199,6 +213,7 @@ check('new game, walk, jump, save and continue', async page => {
   const before = await page.evaluate(() => G.state.glints);
   await open(page);
   await simUntil(page, `document.querySelector('.titem')`, { what: 'the title menu after a reload' });
+  await adventure(page, 'Continue');
   await simUntil(page, `G.mode === 'field' && !G.flow.busy`, { press: 'confirm', what: 'Continue to load the save' });
   const after = await page.evaluate(() => G.state.glints);
   assert(after === before, `saved ${before} glints but loaded ${after}`);
@@ -207,6 +222,7 @@ check('new game, walk, jump, save and continue', async page => {
 check('story from the first morning to the ending', async page => {
   await open(page);
   await simUntil(page, `document.querySelector('.titem')`, { what: 'the title menu' });
+  await adventure(page, 'New game');
   await simUntil(page, `document.querySelector('.intro')`, { press: 'confirm', what: 'the opening story' });
   await simUntil(page, `G.zone`, { press: 'cancel', what: 'the island' });
   await page.evaluate(async () => {
@@ -247,6 +263,7 @@ check(
   async page => {
     await open(page);
     await simUntil(page, `document.querySelector('.titem')`, { what: 'the title menu' });
+    await adventure(page, 'New game');
     await simUntil(page, `document.querySelector('.intro')`, { press: 'confirm', what: 'the opening story' });
     assert(await page.evaluate(() => G.zone?.id === 'overworld'), 'the opening story should be told in the game world');
     await page.evaluate(() => {
@@ -571,7 +588,10 @@ check('a damaged save is replaced by the one before it, and New game keeps the o
   });
   await open(page);
   await simUntil(page, `document.querySelector('.titem')`, { what: 'the title menu' });
-  const items = () => page.evaluate(() => [...document.querySelectorAll('.titem')].map(e => e.innerText));
+  const items = async () => {
+    await adventure(page);
+    return page.evaluate(() => [...document.querySelectorAll('.advc .btn')].map(e => e.innerText));
+  };
   assert((await items())[0].startsWith('Continue'), 'the backup was not offered');
   await page.evaluate(async () => {
     const s = await import('/src/data/state.js');
@@ -899,7 +919,7 @@ check(
       face.x > 50 && face.x < 350 && face.y > 200 && face.y < face.menu && face.facing > 0.5,
       `the title should show Leo's face, clear of the name and the menu: ${JSON.stringify(face)}`,
     );
-    await F.tap('.titem', 'Sky Run');
+    await F.tap('.titem', 'Play');
     await simUntil(page, `G.zone?.id === 'dash' && G.mode === 'field' && !G.flow.busy`, { what: 'the Sky Run' });
     await notTurned('on the way into the run');
     await sim(page, 1);
@@ -1941,13 +1961,17 @@ check(
     await sim(page, 1);
     await fits('the title');
     page.doing = 'the title pages';
-    await F.tap('.titem', 'Controls');
+    await F.tap('.titem', 'Adventure');
+    await sim(page, 0.5);
+    await fits('the adventure menu');
+    await F.tap('.advc .btn', 'Controls');
     await fits('the controls');
     assert(
       await page.evaluate(() => document.querySelectorAll('.ctl .tbtn').length >= 6),
       'the controls should show the buttons on the screen',
     );
     await F.tap('.btn', 'Got it');
+    await F.tap('.advc .btn', 'Back');
     await F.tap('.titem', 'About');
     await F.tap('.btn', 'problem report');
     await fits('About');
@@ -1956,7 +1980,8 @@ check(
       'the problem report is empty',
     );
     await F.tap('.btn', 'Done');
-    await F.tap('.titem', 'Continue');
+    await F.tap('.titem', 'Adventure');
+    await F.tap('.advc .btn', 'Continue');
     await simUntil(page, `G.mode === 'field' && !G.flow.busy`, { what: 'Continue to load the save' });
     await sim(page, 1);
     await fits('the island');

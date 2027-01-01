@@ -36,53 +36,22 @@ export async function runTitle(ui) {
       ui.pop(L, { gone: 10 });
       done(v);
     };
-    const cont = s
-      ? item(
-          'Continue',
-          `${{ undercroft: 'The Undercroft', road: 'The Tolling Road' }[s.zone] ?? 'Hearthmere'}, ${QUESTS[s.quest]?.title ?? ''}, ${clock(s.playtime)}`,
-          () => end('continue'),
-        )
-      : null;
     const list = h(
       'div.tlist',
-      cont,
+      item('Play', null, () => end('run'), '.trun'),
       ADVENTURE &&
-        item('New game', null, async () => {
-          if (s) {
-            const c = await confirmBox(
-              ui,
-              'Start again?',
-              'Your current game will be set aside. You can bring it back from this screen.',
-              ['Keep it', 'Start again'],
-            );
-            if (c !== 1) return;
-            keepEarlier();
-          }
-          end('new');
+        item('Adventure', 'The older, longer game', async () => {
+          const v = await adventureCard(ui, s, old);
+          if (v) end(v);
         }),
-      ADVENTURE
-        ? item('Sky Run', 'New. Hold your phone upright', () => end('run'), '.trun')
-        : item('Play', null, () => end('run'), '.trun'),
       // inside another site's page (itch.io shows games that way), an iPhone forgets what the game keeps once the browser closes
       !ADVENTURE &&
         window.top !== window &&
         item('Open on its own page', 'So your progress is kept', () =>
           window.open(location.href, '_blank', 'noopener'),
         ),
-      old
-        ? item('Earlier game', `${QUESTS[old.quest]?.title ?? ''}, ${clock(old.playtime)}`, async () => {
-            const c = await confirmBox(
-              ui,
-              'Bring back the earlier game?',
-              s ? 'It will swap places with your current game. Neither is lost.' : 'It will become your current game.',
-              ['Not now', 'Bring it back'],
-            );
-            if (c === 1 && bringBackEarlier()) end('continue');
-          })
-        : null,
       h(
         'div.trow',
-        ADVENTURE && item('Controls', null, () => controlsCard(ui)),
         item('Settings', null, () => settingsCard(ui)),
         item('About', null, () => aboutCard(ui)),
       ),
@@ -96,11 +65,65 @@ export async function runTitle(ui) {
       }),
     );
     const L = ui.push(el, {});
-    L.nav.first(matchMedia('(orientation: portrait) and (max-width: 560px)').matches ? '.trun' : undefined);
+    L.nav.first();
   });
   ui.scene = null;
   dio?.dispose();
   return pick;
+}
+/** The adventure's own menu. Gives 'continue' or 'new', or null to stay on the title. */
+function adventureCard(ui, s, old) {
+  return new Promise(done => {
+    const about = g => `${QUESTS[g.quest]?.title ?? ''}, ${clock(g.playtime)}`,
+      place = { undercroft: 'The Undercroft', road: 'The Tolling Road' };
+    const row = (label, sub, onclick) => h('button.btn', { nav: true, onclick }, label, sub ? h('small', sub) : null);
+    const el = h(
+      'div.confirm',
+      h(
+        'div.cbox.metal.advc',
+        h('h2', 'Adventure'),
+        h('p', 'Villages, a puzzle dungeon and battles. Hold a phone sideways for this one.'),
+        h(
+          'div.advs',
+          s && row('Continue', `${place[s.zone] ?? 'Hearthmere'}, ${about(s)}`, () => end('continue')),
+          row('New game', null, async () => {
+            if (s) {
+              const c = await confirmBox(
+                ui,
+                'Start again?',
+                'Your current game will be set aside. You can bring it back from this screen.',
+                ['Keep it', 'Start again'],
+              );
+              if (c !== 1) return;
+              keepEarlier();
+            }
+            end('new');
+          }),
+          old &&
+            row('Earlier game', about(old), async () => {
+              const c = await confirmBox(
+                ui,
+                'Bring back the earlier game?',
+                s
+                  ? 'It will swap places with your current game. Neither is lost.'
+                  : 'It will become your current game.',
+                ['Not now', 'Bring it back'],
+              );
+              if (c === 1 && bringBackEarlier()) end('continue');
+            }),
+          row('Controls', null, () => controlsCard(ui)),
+          row('Back', null, () => end(null)),
+        ),
+      ),
+    );
+    const end = v => {
+      G.audio.play(v ? 'ui_confirm' : 'ui_cancel');
+      ui.pop(L);
+      done(v);
+    };
+    const L = ui.push(el, { onCancel: () => end(null) });
+    L.nav.first();
+  });
 }
 const ROWS = [
   ['move', 'Walk and run'],

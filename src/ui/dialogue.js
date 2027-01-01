@@ -58,6 +58,7 @@ function layout(text) {
 export class Dialogue {
   constructor(ui) {
     this.ui = ui;
+    /** @type {Promise<any>} */
     this.q = Promise.resolve();
     this.active = false;
     this.name = h('div.dname');

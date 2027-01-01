@@ -115,7 +115,19 @@ export function refreshGlyphs(root) {
 
 /** Focus group. Items are elements with [data-nav] inside root. Pointer hover and arrows share one cursor. */
 export class Nav {
-  constructor(root, { onCancel, onTab, onMenu, onMove, wrap = true } = {}) {
+  /** @type {any} */
+  root;
+  /** @type {any} */
+  onCancel;
+  /** @type {any} */
+  onTab;
+  /** @type {any} */
+  onMenu;
+  /** @type {any} */
+  onMove;
+  /** @type {any} */
+  wrap;
+  constructor(root, { onCancel, onTab, onMenu, onMove, wrap = true } = /** @type {any} */ ({})) {
     Object.assign(this, { root, onCancel, onTab, onMenu, onMove, wrap });
     this.cur = null;
     this.frame = G.time.frame;

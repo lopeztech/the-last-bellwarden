@@ -43,6 +43,7 @@ export const noiseTexture = () =>
     const N = 256,
       R = new Float32Array(N * N),
       W = new Float32Array(N * N);
+    /** @type {[number, (x: number, y: number) => number, number][]} */
     const L = [4, 8, 16, 32, 64].map((s, i) => [s, lattice(s, 11 + i), 0.5 ** i]);
     const pts = [
       [6, 71],
@@ -100,6 +101,7 @@ function tile(t, aniso = 4) {
   t.needsUpdate = true;
   return t;
 }
+/** @returns {[HTMLCanvasElement, CanvasRenderingContext2D]} */
 const cv = (w, h = w) => {
   const c = document.createElement('canvas');
   c.width = w;

@@ -103,7 +103,9 @@ function cliff() {
   return g;
 }
 export class Diorama {
-  constructor({ preset = 'title', ending = false } = {}) {
+  /** @type {any} */
+  held;
+  constructor({ preset = 'title', ending = false } = /** @type {any} */ ({})) {
     this.scene = new THREE.Scene();
     this.actors = [];
     this.preset = preset;

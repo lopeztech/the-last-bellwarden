@@ -4,6 +4,7 @@ import { PRESETS } from '../gfx/presets.js';
 
 const STORY = { wake: 'morning', gate: 'morning', skystair: 'noon', undercroft: 'gold', warden: 'gold', ring: 'dusk' };
 /** [hour, minutes of play] */
+/** @type {[string, number][]} */
 export const DAY = [
   ['morning', 4],
   ['noon', 6],

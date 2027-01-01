@@ -52,7 +52,18 @@ function sparks(
   n,
   sp,
   pal,
-  { up = 0, life = 0.42, size = 0.11, g = -14, drag = 2.6, dir = 0, spread = 1, glow = 1.6, d = 0, floor } = {},
+  {
+    up = 0,
+    life = 0.42,
+    size = 0.11,
+    g = -14,
+    drag = 2.6,
+    dir = 0,
+    spread = 1,
+    glow = 1.6,
+    d = 0,
+    floor,
+  } = /** @type {any} */ ({}),
 ) {
   for (let i = F.n(n); i--;) {
     F.dirn(up);
@@ -88,7 +99,7 @@ function twinkles(
   n,
   rad,
   pal,
-  { life = 0.6, size = 0.22, up = 0.8, d = 0, spr = 'star4', glow = 1.6, spread = 0.12 } = {},
+  { life = 0.6, size = 0.22, up = 0.8, d = 0, spr = 'star4', glow = 1.6, spread = 0.12 } = /** @type {any} */ ({}),
 ) {
   for (let i = F.n(n); i--;) {
     F.dirn();
@@ -116,7 +127,7 @@ function dustRing(
   sp,
   size,
   pal,
-  { life = 0.6, d = 0, rise = 0.5, arc = TAU, from = 0, r0 = 0.25 } = {},
+  { life = 0.6, d = 0, rise = 0.5, arc = TAU, from = 0, r0 = 0.25 } = /** @type {any} */ ({}),
 ) {
   const m = F.n(n),
     a0 = F.r(0, 1);
@@ -155,7 +166,7 @@ function pool(F, x, y, z, s, pal, life, glow = 0.9, d = 0) {
     .halo(1)
     .fade(0.04, 0.25);
 }
-function runeCircle(F, x, y, z, s, pal, life, { d = 0, spin = 0.5, glow = 1.4 } = {}) {
+function runeCircle(F, x, y, z, s, pal, life, { d = 0, spin = 0.5, glow = 1.4 } = /** @type {any} */ ({})) {
   F.dc
     .s(S('runeRing'))
     .p(x, y + 0.06, z)
@@ -218,7 +229,7 @@ function gather(F, x, y, z, n, rad, pal, life, spr = 'spark', size = 0.13) {
       .fade(0.04, 0.9);
   }
 }
-function debris(F, shape, x, y, z, n, sp, size, pal, { up = 1, life = 1.3, dir = 0 } = {}) {
+function debris(F, shape, x, y, z, n, sp, size, pal, { up = 1, life = 1.3, dir = 0 } = /** @type {any} */ ({})) {
   for (let i = F.n(n); i--;) {
     const a = F.r(0, TAU),
       v = sp * F.r(0.4, 1.1),
@@ -249,7 +260,7 @@ function crystals(F, x, y, z, n, rad, h, pal, life, d = 0) {
       .grow(F.r(0.1, 0.17), F.tilt(Math.cos(a) * lean, -Math.sin(a) * lean));
   }
 }
-function smokeUp(F, x, y, z, n, size, pal, { life = 1.1, rise = 1.6, rad = 0.4, d = 0 } = {}) {
+function smokeUp(F, x, y, z, n, size, pal, { life = 1.1, rise = 1.6, rad = 0.4, d = 0 } = /** @type {any} */ ({})) {
   for (let i = F.n(n); i--;) {
     const a = F.r(0, TAU),
       q = rad * F.r(0.1, 1),
@@ -268,7 +279,7 @@ function smokeUp(F, x, y, z, n, size, pal, { life = 1.1, rise = 1.6, rad = 0.4, 
       .lit();
   }
 }
-function leavesOut(F, x, y, z, n, sp, pal, { size = 0.17, spr = null, life = 1.5, up = 1 } = {}) {
+function leavesOut(F, x, y, z, n, sp, pal, { size = 0.17, spr = null, life = 1.5, up = 1 } = /** @type {any} */ ({})) {
   for (let i = F.n(n); i--;) {
     F.dirn(0.6);
     const v = sp * F.r(0.4, 1.1);
@@ -1868,7 +1879,12 @@ function area(spawn, { count, life, radius = 9, height = 4 }) {
     },
   };
 }
-function firePlace(size, y0, pal, { embers = 2.5, glow = 1.35, speed = 1, width = 0.62, halo = 0, range = 75 } = {}) {
+function firePlace(
+  size,
+  y0,
+  pal,
+  { embers = 2.5, glow = 1.35, speed = 1, width = 0.62, halo = 0, range = 75 } = /** @type {any} */ ({}),
+) {
   return {
     range,
     tick(F, e, dt) {
