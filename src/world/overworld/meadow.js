@@ -1,4 +1,5 @@
 // The meadow island: rolling grass, pond and waterfall alcove, blossom grove, ruins and the Undercroft door, hermit's camp, enemies, secrets.
+import { LOOKS } from '../../data/looks.js';
 import { ENEMIES } from '../../data/encounters.js';
 import * as THREE from 'three';
 import { G, rng } from '../../core/ctx.js';
@@ -655,8 +656,7 @@ function meadowEntities(zone, isl, { y, P }) {
     id: 'wick',
     pos: P(140.2, 16.6),
     yaw: -1.9,
-    actor: 'mage',
-    actorOpts: { recolor: { from: 265, width: 70, to: 95, sat: 0.6, light: 0.95 } },
+    ...LOOKS.wick,
     name: 'Wick',
     idle: 'Sit_Floor_Idle',
   });

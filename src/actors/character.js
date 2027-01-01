@@ -4,6 +4,7 @@ import { clone as skelClone } from 'three/addons/utils/SkeletonUtils.js';
 import { G } from '../core/ctx.js';
 import { stylize, setCharFx } from '../gfx/materials.js';
 import { createCreature, CREATURES } from './creatures.js';
+import { wearable } from './wear.js';
 export const LOADOUT = {
   // rig meshes hidden/shown per look; the rest of the props are hidden
   knight: ['Knight_', '1H_Sword', 'Badge_Shield'],
@@ -18,7 +19,26 @@ export const RECOLOR = {
   rogue: { from: 135, width: 60, to: 24, sat: 0.95, light: 1.05 },
   villager: { from: 135, width: 60, to: 205, sat: 0.6, light: 1.05 },
 };
-function recolorMap(map, key, { from, width = 50, to, sat = 1, light = 1 }) {
+/** Every character's atlas keeps skin in the first eighth and hair in the second, in the top quarter. Shading is kept, colour is replaced. */
+function dye(a, w, h, column, color) {
+  const c = new THREE.Color(color).convertLinearToSRGB(),
+    at = (x, y) => (y * w + x) * 4,
+    x0 = (column * w) >> 3,
+    x1 = x0 + (w >> 3),
+    lum = i => a[i] * 0.3 + a[i + 1] * 0.59 + a[i + 2] * 0.11;
+  let mean = 0;
+  for (let y = 0; y < h >> 2; y += 4) for (let x = x0; x < x1; x += 4) mean += lum(at(x, y));
+  mean /= ((h >> 2) / 4) * ((x1 - x0) / 4);
+  for (let y = 0; y < h >> 2; y++)
+    for (let x = x0; x < x1; x++) {
+      const i = at(x, y),
+        k = 255 * Math.max(0.6, Math.min(1.25, lum(i) / mean));
+      a[i] = c.r * k;
+      a[i + 1] = c.g * k;
+      a[i + 2] = c.b * k;
+    }
+}
+function recolorMap(map, key, { from, width = 50, to, sat = 1, light = 1 } = {}, hair, skin) {
   if (recolored.has(key)) return recolored.get(key);
   const im = map.image,
     c = document.createElement('canvas');
@@ -35,13 +55,15 @@ function recolorMap(map, key, { from, width = 50, to, sat = 1, light = 1 }) {
     k.getHSL(h, THREE.LinearSRGBColorSpace);
     let dh = Math.abs(h.h * 360 - from);
     if (dh > 180) dh = 360 - dh;
-    if (h.s > 0.12 && dh < width) {
+    if (to !== undefined && h.s > 0.12 && dh < width) {
       k.setHSL(to / 360, Math.min(1, h.s * sat), Math.min(1, h.l * light), THREE.LinearSRGBColorSpace);
       a[i] = k.r * 255;
       a[i + 1] = k.g * 255;
       a[i + 2] = k.b * 255;
     }
   }
+  if (skin) dye(a, c.width, c.height, 0, skin);
+  if (hair) dye(a, c.width, c.height, 1, hair);
   x.putImageData(d, 0, 0);
   const t = new THREE.CanvasTexture(c);
   t.flipY = map.flipY;
@@ -57,7 +79,7 @@ function recolorMap(map, key, { from, width = 50, to, sat = 1, light = 1 }) {
 }
 const HELD = /Sword|Shield|Knife|Crossbow|Throwable|Axe|Mug|Spellbook|Wand|Staff/;
 export class Character {
-  constructor(id, { scale = 1, show, tint, recolor = RECOLOR[id] } = {}) {
+  constructor(id, { scale = 1, show, tint, recolor = RECOLOR[id], hair, skin, hide, wear } = {}) {
     const src = G.assets.chars[id];
     this.id = id;
     this.isSkel = id.startsWith('skel');
@@ -85,7 +107,8 @@ export class Character {
           const c = o.material.clone();
           stylize(c, { kind: 'char', id, clone: true });
           if (tint && c.color) c.color.set(tint);
-          if (recolor && c.map) c.map = recolorMap(c.map, id + JSON.stringify(recolor), recolor);
+          if ((recolor || hair || skin) && c.map)
+            c.map = recolorMap(c.map, id + JSON.stringify([recolor, hair, skin]), recolor, hair, skin);
           mm.set(o.material, c);
           this.materials.push(c);
         }
@@ -101,6 +124,8 @@ export class Character {
     this.handL = this.bone('handslot.l');
     this.head = this.bone('head');
     this.chest = this.bone('chest');
+    for (const n of hide ?? []) if (this.parts[n]) this.parts[n].visible = false;
+    for (const n of wear ?? []) this.head.add(wearable(n));
     this.mixer = new THREE.AnimationMixer(m);
     this.actions = {};
     this.current = null;
@@ -183,7 +208,26 @@ export class Character {
   get dissolve() {
     return this._dis ?? 0;
   }
+  /** Turn a bone a little further than the clip does, for this frame only.
+   *  The mixer leaves a bone alone while its clip holds still, so without putting it back the turns would add up and the head would spin. */
+  nudge(bone, x = 0, y = 0) {
+    this.still ??= new Map();
+    if (!this.still.has(bone)) this.still.set(bone, { q: bone.quaternion.clone(), on: true });
+    else {
+      const was = this.still.get(bone);
+      if (!was.on) was.q.copy(bone.quaternion);
+      was.on = true;
+    }
+    if (y) bone.rotateY(y);
+    if (x) bone.rotateX(x);
+  }
   update(dt) {
+    if (this.still)
+      for (const [bone, was] of this.still)
+        if (was.on) {
+          bone.quaternion.copy(was.q);
+          was.on = false;
+        }
     this.mixer.update(dt);
     if (this._flash > 0) {
       this._flash = Math.max(0, this._flash - dt * 5);

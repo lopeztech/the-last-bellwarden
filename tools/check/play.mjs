@@ -510,7 +510,8 @@ check('explore every talk with the speaker in view', async page => {
       const e = D.entity(id),
         r = e.radius + 0.8,
         bad = [],
-        tried = [];
+        tried = [],
+        turned = [];
       for (let i = 0; i < 8; i++) {
         const a = (i * Math.PI) / 4;
         await D.put(e.pos.x + Math.sin(a) * r, e.pos.y + 0.3, e.pos.z + Math.cos(a) * r);
@@ -523,11 +524,17 @@ check('explore every talk with the speaker in view', async page => {
           way = face.clone().sub(cam),
           hit = G.zone.physics.raycast(cam, way.clone().normalize(), way.length() - 0.3);
         if (hit) bad.push(i);
+        const look = new THREE.Vector3(0, 0, 1).applyQuaternion(
+            e.actor.head.getWorldQuaternion(new THREE.Quaternion()),
+          ),
+          off = Math.atan2(look.x, look.z) - e.actor.root.rotation.y;
+        if (Math.cos(off) < 0.3) turned.push(i);
         await D.settle();
       }
-      return { bad, tried: tried.length };
+      return { bad, turned, tried: tried.length };
     }, id);
     assert(hidden.tried >= 2, `${id} can hardly be talked to`);
+    assert(!hidden.turned.length, `${id} turns their head away when Bram stands at side ${hidden.turned} of 8`);
     assert(!hidden.bad.length, `a wall hides ${id} when Bram stands at side ${hidden.bad} of 8`);
   }
 });

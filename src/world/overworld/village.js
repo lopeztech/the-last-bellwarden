@@ -1,4 +1,5 @@
 // Hearthmere: terraces, plaza and bell tower, houses, market, mills, stream, gate.
+import { LOOKS } from '../../data/looks.js';
 import * as THREE from 'three';
 import { G, rng } from '../../core/ctx.js';
 import { flag } from '../../data/state.js';
@@ -875,18 +876,16 @@ function villageEntities(zone, isl, B, { y, P }) {
     id: 'maren',
     pos: V(3.6, 6.1, 2.2),
     yaw: 0.35,
-    actor: 'mage',
-    actorOpts: { recolor: { from: 265, width: 70, to: 170, sat: 0.7, light: 1.05 } },
+    ...LOOKS.maren,
     name: 'Elder Maren',
     idle: 'Idle',
   });
-  K.npc(zone, { id: 'tobin', pos: f(12.6, 18.4), yaw: -0.2, actor: 'barbarian', name: 'Tobin', idle: 'Idle' });
+  K.npc(zone, { id: 'tobin', pos: f(12.6, 18.4), yaw: -0.2, ...LOOKS.tobin, name: 'Tobin', idle: 'Idle' });
   K.npc(zone, {
     id: 'pell',
     pos: f(-3.4, 24),
     yaw: 1.4,
-    actor: 'villager',
-    actorOpts: { scale: 0.75 },
+    ...LOOKS.pell,
     name: 'Pell',
     idle: 'Idle',
     wander: 4,
@@ -895,8 +894,7 @@ function villageEntities(zone, isl, B, { y, P }) {
     id: 'isolde',
     pos: f(-8.7, 16.6 + 1.0),
     yaw: 0.5,
-    actor: 'villager',
-    actorOpts: { recolor: { from: 135, width: 60, to: 330, sat: 0.6, light: 1.1 } },
+    ...LOOKS.isolde,
     name: 'Isolde',
     idle: 'Idle',
   });
@@ -904,8 +902,7 @@ function villageEntities(zone, isl, B, { y, P }) {
     id: 'gruff',
     pos: f(27.2, 10.2),
     yaw: -1.9,
-    actor: 'knight',
-    actorOpts: { recolor: { from: 220, width: 60, to: 30, sat: 0.6, light: 0.95 } },
+    ...LOOKS.gruff,
     name: 'Gruff',
     idle: 'Idle',
   });
