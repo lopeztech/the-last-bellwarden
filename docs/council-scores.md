@@ -4,11 +4,25 @@ Six judges score the game out of 10 with the rubric in [council.md](council.md).
 
 | Commit | Play | Role-playing | Look and sound | Software engineering | Speed and cost | Release and business |
 |---|---|---|---|---|---|---|
+| `469ff2a` | 7 | 7 | 7 | 7.5 | 8 | 5 |
 | `f88523f` | 6.5 | 6.5 | 6.5 | 7.5 | 7 | 5 |
 | `4cf7367` | 5.5 | 5 | 6.5 | 6.5 | 6.5 | 4.5 |
 | `9ff1fd7` | 7 | 7 | 7 | 7.5 | 7.5 | 6 |
 | `2baa329` | 6 | 6.5 | 7 | 6 | 6.5 | 5 |
 | `0c22d83` | 5 | 5 | 6 | 5 | 6 | 3 |
+
+## `469ff2a`, version 0.30.0
+
+The same rules again. Since the round before: the Long Run and Today's Road, sounds and songs for the later roads, checked save values, gaps that move, a richer nest, and a release of half the size. What holds each score down most:
+
+- **Play**: difficulty barely climbs and growth outruns it, each road has few ideas of its own, 5 to 6 quiet seconds at each creature stretch, the Long Run stops getting harder, no goals beyond the roads, the chase never asks for a move.
+- **Story, growth and collecting**: upgrades and creatures run out after about 24 wins, Today's Road is hidden in the map and builds up to nothing, lines from skipped finishes turn up out of order, the ending changes nothing, upgrades are an order and not a choice.
+- **Look and sound**: no footsteps, dust or haptics, close chase and finish muddled upright, the run's text ignores the text size setting and screen readers, nest and meadow plainer than the characters, results shown all at once.
+- **Software engineering**: the run stands on the adventure's player, a new road touches many tables and a sixth would break the ending, no type checks, leaving a run loses what was earned, Today's Road can change during the day.
+- **Speed and cost**: clips and code the run never uses, drawing measured sideways and not at the busiest moments, nothing measured on a real phone, creatures built during the run, more than a third of the checks' time spent on the shelved adventure.
+- **Release and business**: no iPhone project or real shop, the offer says one payment opens every road but two of the three must still be earned, no way to buy early, no store material, support address or privacy page.
+
+Not checked, and waiting for a person: how the swipes and jumps feel, sound, camera comfort, and frame rate and heat on the iPhone. Shares of runs finished come from a simulated player, not people.
 
 ## `f88523f`, version 0.28.0
 
