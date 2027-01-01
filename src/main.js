@@ -17,6 +17,7 @@ import { joinParty, healAll } from './data/party.js';
 import { beat } from './data/story.js';
 import { mindTheBackground, takeResume } from './core/device.js';
 import { guard, note, notice, watch } from './core/trouble.js';
+import { reached, waiting } from './data/vows.js';
 import { checkOwned, locked, FREE_SPOT } from './core/edition.js';
 import { RELEASE } from './version.js';
 
@@ -141,6 +142,17 @@ G.flow = {
     await G.gfx.uncover('fade', 0.4);
     G.ui.setHudVisible(true);
     G.player.invuln = 2;
+    this.tellVows();
+  },
+  /** Once for each vow that can be chosen */
+  tellVows() {
+    const S = G.state,
+      n = S.party.reduce((a, m) => a + reached(m).length, 0);
+    if (n <= (S.vowsTold ?? 0)) return;
+    S.vowsTold = n;
+    const who = S.party.find(m => waiting(m));
+    if (who)
+      G.ui.toast(`${who.name} can make a vow`, { sub: 'Choose it on the Party page of the menu.', icon: 'bell' });
   },
   /** Wrap scripted scenes: control off, letterbox on */
   async cutscene(f) {

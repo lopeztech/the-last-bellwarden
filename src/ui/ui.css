@@ -100,6 +100,16 @@ body {
   border-image: var(--frame) 24 / 24px;
   pointer-events: none;
 }
+/* panels that scroll wear the frame as their own border, or it would scroll away with what is in them */
+.metal.mcard,
+.metal.setw {
+  border: 0 solid;
+  border-image: var(--frame) 24 / 24px;
+}
+.metal.mcard::after,
+.metal.setw::after {
+  content: none;
+}
 
 /* ---------- boot */
 #boot {
@@ -1767,6 +1777,38 @@ body {
 .xp span {
   font-size: 0.95rem;
   color: var(--mute);
+}
+.vowh {
+  margin-top: 0.4rem;
+}
+.vows {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+#ui .vow {
+  text-align: left;
+  padding: 0.55rem 0.7rem;
+  background: #ffffff0d;
+  border: 1px solid #ffffff24;
+}
+#ui .vow.on,
+#ui .vow:focus-visible {
+  border-color: #fff;
+}
+#ui .vow[aria-pressed='true'] {
+  background: #e9b44c2e;
+  border-color: var(--brass-hi);
+}
+#ui .vow b {
+  display: block;
+  line-height: 1.2;
+}
+#ui .vow p,
+.vown {
+  font-size: 0.95rem;
+  line-height: 1.25;
+  color: #cfdcec;
 }
 /* gear */
 .gmid {

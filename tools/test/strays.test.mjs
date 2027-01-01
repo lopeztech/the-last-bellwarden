@@ -50,12 +50,12 @@ test('the first stray walks with you, a second of its kind teaches it, and each 
   S.walkWith(c.stray.uid);
   assert.equal(S.companion(), c.stray);
 });
-test('strays level up, grow up once, and stop at the top', () => {
+test('strays level up, grow up and grow old once, and stop at the top', () => {
   fresh();
   const { stray } = S.keepStray('rimeling', 2);
-  let grew = 0;
-  for (let i = 0; i < 400; i++) if (S.strayXp(stray, 500)?.grew) grew++;
-  assert.equal(grew, 1);
+  const grew = [];
+  for (let i = 0; i < 400; i++) grew.push(S.strayXp(stray, 250)?.grew);
+  assert.deepEqual(grew.filter(Boolean), ['grown', 'elder']);
   assert.equal(stray.level, 20);
 });
 test('kept strays survive a save, and an older save starts with none', () => {
@@ -80,4 +80,14 @@ test('a called stray hurts but does not outshine the party', () => {
     const { dmg } = c.strike(S.strayFighter({ uid: 1, id, level: 3 }), t, g);
     assert.ok(dmg >= 5 && dmg <= 45, `${id} does ${dmg}`);
   }
+});
+
+test('strays that rest learn half of what the one at your side does', () => {
+  fresh();
+  const a = S.keepStray('murkling', 2).stray,
+    b = S.keepStray('mossback', 2).stray,
+    from = b.xp;
+  S.shareXp(10);
+  assert.equal(a.xp - from, 10);
+  assert.equal(b.xp - from, 5);
 });
