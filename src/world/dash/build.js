@@ -5,8 +5,8 @@ import { createTerrainMaterial, createRockMaterial } from '../../gfx/terrain.js'
 import { createTrees, createPlants } from '../../gfx/foliage.js';
 import { createMurk, createDistantIslands, createClouds } from '../../gfx/sky.js';
 import { glintLook } from '../../actors/field/pickups.js';
-import { Batch, M4, at as move, glow, merge, mesh, paint, tint } from '../overworld/util.js';
-import { archPanel, stoneBlock, voussoirs, bunting, greatBell, C } from '../overworld/shapes.js';
+import { Batch, M4, at as move, merge, paint, tint } from '../overworld/util.js';
+import { archPanel, stoneBlock, voussoirs, bunting, C } from '../overworld/shapes.js';
 import { isletGeometry } from '../overworld/skystair.js';
 import { glows } from '../overworld/ambient.js';
 import { at, heading, solid, HALF, LANE, LENGTH, FINISH, PIECES, GAPS } from './course.js';
@@ -284,30 +284,6 @@ export function glintSwarm(zone) {
       }
       m.count = n;
       m.instanceMatrix.needsUpdate = true;
-    },
-  };
-}
-export function rollingBell(zone) {
-  const SIZE = 4.2,
-    R = (SIZE / 2) * 0.94,
-    g = greatBell(SIZE),
-    body = new THREE.Group(),
-    lying = new THREE.Group(),
-    spin = new THREE.Group(),
-    root = new THREE.Group();
-  body.add(mesh(g.bell), mesh(g.crack, glow(0x5fe3e0, 2.2), false));
-  body.position.y = SIZE * 0.42;
-  lying.add(body);
-  lying.rotation.z = PI / 2;
-  spin.add(lying);
-  root.add(spin);
-  zone.root.add(root);
-  return {
-    root,
-    place(d, off, lift, rolled) {
-      root.position.copy(spot(d, off, R + lift));
-      root.rotation.y = heading(d);
-      spin.rotation.x += rolled / R;
     },
   };
 }

@@ -39,7 +39,7 @@ export function at(d, off = 0, up = 0) {
 }
 export const heading = turn;
 
-/** Empty air right across the road. The last one is where the bell falls. */
+/** Empty air right across the road. The last one is just before the finish. */
 export const GAPS = [
   { a: 110, b: 113.6 },
   { a: 246, b: 250 },
@@ -63,9 +63,9 @@ export const pace = (d, run) => (run ? 10.6 : 9.6) + (run ? 4.2 : 3) * Math.min(
 
 /** What a stray does for the runner once caught */
 export const GIFTS = {
-  magnet: { name: 'Glint call', text: 'Every glint comes to you', time: 8 },
-  ward: { name: 'Soft light', text: 'Takes the next knock for you' },
-  ram: { name: 'Bramble charge', text: 'Smash through anything', time: 6 },
+  magnet: { name: 'Glint call', text: 'Calls every glint', time: 8 },
+  ward: { name: 'Smoke puff', text: 'Stops the next knock' },
+  ram: { name: 'Hot breath', text: 'Burns a way through', time: 6 },
 };
 const FAMILY = [
   ['magnet', ['murkling', 'cinderkin', 'rimeling', 'gildling']],

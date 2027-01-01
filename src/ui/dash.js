@@ -44,7 +44,7 @@ export class DashHud {
     for (const s of this.stars) s.className = '';
     this.open.replaceChildren(
       h('h2', 'Sky Run'),
-      h('p', kept.runs ? `Run ${kept.runs + 1}` : 'Something big is rolling after you. Do not stop.'),
+      h('p', kept.runs ? `Run ${kept.runs + 1}` : 'There is a baby dragon on your head. Here comes its mother.'),
       h('b', hand() ? 'Tap to run' : 'Press Space to run'),
     );
     this.open.classList.add('on');
@@ -69,8 +69,8 @@ export class DashHud {
     this.line.classList.add('on');
     this.sayT = 1.8;
   }
-  caught(id, gift, name, text) {
-    this.say(`${name}: ${text.charAt(0).toLowerCase()}${text.slice(1)}`);
+  caught(gift, text) {
+    this.say(`Toast learned ${GIFTS[gift].name}! ${text}`);
     const i = [...this.stars].findIndex(s => !s.className);
     if (i >= 0) this.stars[i].className = 'got';
   }
@@ -93,7 +93,7 @@ export class DashHud {
       run.magnet > 0 && ['glint', Math.ceil(run.magnet), GIFTS.magnet.name],
       run.ram > 0 && ['fist', Math.ceil(run.ram), GIFTS.ram.name],
       run.ward && ['diamond', '', GIFTS.ward.name],
-      run.hearts > 0 && ['heart', run.hearts, 'Stout Heart'],
+      run.hearts > 0 && ['heart', run.hearts, UPGRADES.heart.name],
     ].filter(Boolean);
     set('gifts', now.join(), () =>
       this.gifts.replaceChildren(
@@ -154,7 +154,7 @@ export const pauseCard = () =>
     { back: 'on' },
   );
 
-/** After a run: how it went, who was caught, and one upgrade to choose if Bram has grown enough */
+/** After a run: how it went, who was caught, and one upgrade to choose if Toast has grown enough */
 export const resultCard = ({ run, kept, firsts, further, offers, choose }) =>
   card((box, end, focus) => {
     const won = run.state === 'done',
@@ -177,7 +177,7 @@ export const resultCard = ({ run, kept, firsts, further, offers, choose }) =>
       focus();
     };
     box.append(
-      h('h2', won ? 'You got away!' : 'Flattened!'),
+      h('h2', won ? 'You got away!' : 'Singed!'),
       h('div.dtale', ...said),
       h(
         'div.dnums',
@@ -190,14 +190,14 @@ export const resultCard = ({ run, kept, firsts, further, offers, choose }) =>
         h('div', h('b', `${run.caught.length} of 3`), h('span', 'Caught')),
       ),
       seen.length ? h('div.dpals', ...seen) : '',
-      h('div.dgrow', h('span', 'Growth'), h('div', grown)),
+      h('div.dgrow', h('span', 'Toast'), h('div', grown)),
       foot,
     );
     const show = () => (grown.style.width = `${Math.min(1, kept.growth) * 100}%`);
     show();
     if (!offers.length) return again();
     foot.append(
-      h('h3', 'Bram has grown. Choose one'),
+      h('h3', 'Toast has grown. Choose one'),
       ...offers.map(k =>
         h(
           'button.dpick',

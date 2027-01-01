@@ -1,6 +1,6 @@
-// The Sky Run: Bram runs by himself down three lanes with the bell behind him, steered with one thumb. Made for a phone held upright.
+// The Sky Run: Bram runs by himself down three lanes with a baby dragon on his helmet and its mother behind them, steered with one thumb. Made for a phone held upright.
 // The road and its layouts are in dash/course.js, the rules in dash/rules.js, what is kept in dash/growth.js, the place in dash/build.js.
-// This file draws the rules: it moves Bram, the bell, the strays and the camera, and shows the cards.
+// This file draws the rules: it moves Bram, the dragons (dash/dragons.js), the strays and the camera, and shows the cards.
 import * as THREE from 'three';
 import { G, clamp, damp, dampAngle, lerp, wait } from '../core/ctx.js';
 import { calmMotion } from '../core/device.js';
@@ -15,7 +15,8 @@ import { Swipes } from '../ui/swipes.js';
 import { at, heading, layOut, GAPS, FINISH, START, GIFTS } from './dash/course.js';
 import { Dash } from './dash/rules.js';
 import { load, keep, settle, offers, choose } from './dash/growth.js';
-import { buildRoad, hurdles, glintSwarm, rollingBell } from './dash/build.js';
+import { buildRoad, hurdles, glintSwarm } from './dash/build.js';
+import { Chaser, Toast } from './dash/dragons.js';
 
 const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24]; // the climb of a chain of glints
 const spot = (d, off = 0, up = 0, out = V()) => {
@@ -25,20 +26,23 @@ const spot = (d, off = 0, up = 0, out = V()) => {
 const _a = V(),
   _b = V();
 
-export class BellRun extends Zone {
+export class SkyRun extends Zone {
   id = 'dash';
   preset = 'title';
   music = 'skystair';
   title = '';
   /** Nothing here belongs to the adventure: the game is not saved while in this place */
   apart = true;
+  /** and it has a Toast of its own */
+  noToast = true;
   async build() {
     this.kept = load();
     this.road = buildRoad(this);
     solidBox(this, spot(START, 0, -0.5), V(12, 1, 12));
     this.hurdles = hurdles(this);
     this.glints = glintSwarm(this);
-    this.bell = rollingBell(this);
+    this.mother = new Chaser(this);
+    this.toast = new Toast(this);
     this.spawns = { start: { pos: spot(START), yaw: heading(START) } };
     this.view = { pos: V(), look: V(), cut: true };
     this.pals = [];
@@ -52,14 +56,13 @@ export class BellRun extends Zone {
     for (const p of this.pals) this.#sendOff(p);
     this.pals = [];
     this.hurdles.lay(this.run.rows);
-    this.bellAt = START - 11;
-    this.bellLift = 0;
-    this.bellV = 0;
+    this.mother.fresh();
+    this.toast.grow(this.kept.ranks);
     this.chain = { n: 0, t: -9 };
     this.view.cut = true;
     this.after = 0;
     this.easeIn = 1;
-    this.pose = { spin: 0, flat: 1, lean: 0, yaw: heading(START) };
+    this.pose = { lean: 0, yaw: heading(START) };
     this.ending = false;
     this.hud.start(this.run, this.kept);
   }
@@ -68,9 +71,8 @@ export class BellRun extends Zone {
     if (this.run.state === 'ready') {
       this.run.go();
       this.hud.go();
-      snd('bell_crack', this.bell.root.position);
-      snd('groan', this.bell.root.position);
-      shake(0.3, 0.6);
+      this.mother.roar();
+      snd('toast_cheep', G.player.position);
       return;
     }
     this.run.act(a === 'tap' ? 'jump' : a);
@@ -112,7 +114,7 @@ export class BellRun extends Zone {
     for (const n of R.step(dt * k)) this.#on(n, P);
     if (R.state === 'done' || R.state === 'caught') {
       this.after += dt;
-      if (!this.ending) this.#end().catch(e => slip(e, 'the end of a bell run'));
+      if (!this.ending) this.#end().catch(e => slip(e, 'the end of a run'));
     }
     this.#show(P, dt);
     this.hud.update(R, dt);
@@ -152,7 +154,9 @@ export class BellRun extends Zone {
       this.hud.say('Saved!');
     }
     if (n.what === 'smash') {
-      this.#smash(n);
+      this.toast.do('Fire', 0.9);
+      snd('dragon_fire', p, { pitch: 1.7, volume: 0.7 });
+      this.#smash(n, 'ember');
       shake(0.16, 0.15);
     }
     if (n.what === 'lesson') this.hud.lesson(n.act);
@@ -163,7 +167,9 @@ export class BellRun extends Zone {
       snd('resonance_ready', p);
       fx('levelup', q?.pos ?? p, { scale: 0.7 });
       q?.actor.play('Taunt', { loop: false });
-      this.hud.caught(n.stray.id, n.gift, strayName(n.stray.id), GIFTS[n.gift].text);
+      this.toast.do('Cheer', 1.2);
+      snd('toast_cheep', p);
+      this.hud.caught(n.gift, GIFTS[n.gift].text);
     }
     if (n.what === 'miss') {
       this.hud.say('It got away');
@@ -181,14 +187,15 @@ export class BellRun extends Zone {
     this.#smash(n);
     if (n.what === 'caught') return;
     P.char.play('Hit_A', { loop: false, fade: 0.05, speed: 1.6 });
-    snd('bell_toll', this.bell.root.position, { pitch: 1.2 });
-    this.hud.say('It is right behind you! Stay on your feet');
+    this.toast.do('Hit_A', 0.5);
+    snd('dragon_roar', this.mother.root.position, { volume: 0.7, pitch: 1.15 });
+    this.hud.say('She is right behind you! Stay on your feet');
   }
-  #smash(n) {
+  #smash(n, how = 'break_wood') {
     if (!n.row) return;
     spot(n.row.d, (n.lane - 1) * 2.3, 0.7, _a);
     snd(n.row.kinds[n.lane] === 'bar' ? 'break_wood' : 'crumble_fall', _a);
-    fx('break_wood', _a, { scale: 1.3 });
+    fx(how, _a, { scale: 1.3 });
     fx('dust', _a, { scale: 1.4 });
     this.hurdles.lay(this.run.rows);
   }
@@ -263,8 +270,7 @@ export class BellRun extends Zone {
     P.yaw = o.yaw = dt ? dampAngle(o.yaw, R.state === 'ready' ? heading(d) : yaw, 16, dt) : yaw;
     o.lean = damp(o.lean, slide * 0.28, 14, dt);
     this.#clip(P, over);
-    if (R.state === 'caught') o.flat = damp(o.flat, this.after > 0.16 ? 0.14 : 1, 22, dt);
-    P.squashG.scale.set(1 + (1 - o.flat) * 0.5, o.flat, 1 + (1 - o.flat) * 0.5);
+    P.squashG.scale.set(1, 1, 1);
     P.spinG.rotation.set(R.state === 'running' ? 0.12 : 0, 0, o.lean, 'YXZ');
     P.root.position.copy(p);
     P.root.rotation.y = P.yaw;
@@ -275,7 +281,8 @@ export class BellRun extends Zone {
     P.blob.r = 0.8;
     P.ringM.visible = false;
     if (R.ram > 0 && G.time.frame % 4 === 0) fx('dust', p, { scale: 1.2 });
-    this.#bell(dt, d);
+    this.mother.update(dt, R, d, this.after);
+    this.toast.update(dt, P, R);
     this.#strays(dt);
     this.glints.show(R, d, dt);
     this.hurdles.show(d);
@@ -288,59 +295,21 @@ export class BellRun extends Zone {
       now = c.currentName;
     if (R.state === 'ready') return c.play('Idle');
     if (R.state === 'done' && over >= 13) return now === 'Cheer' ? null : c.play('Cheer', { loop: true, fade: 0.2 });
-    if (R.state === 'caught') return c.play('Hit_A', { loop: false, restart: false });
+    if (R.state === 'caught') return c.play('Death_A', { loop: false, restart: false, fade: 0.05, speed: 1.5 });
     if (R.h > 0.05 || R.vy < -1) {
       if (now !== 'Jump_Start' || R.vy < 0) c.play('Jump_Idle', { fade: 0.2 });
     } else if (R.roll <= 0 && R.slow <= 0.1) c.play('Running_A', { fade: 0.12, speed: Math.max(1.2, R.speed / 6.2) });
     return null;
-  }
-  /** The bell waits above the start, then rolls behind him at the distance the rules give. After the finish it meets a gap too wide for it. */
-  #bell(dt, d) {
-    const R = this.run,
-      B = this.bell,
-      was = this.bellAt;
-    if (R.state === 'running') this.bellAt = Math.max(Math.min(this.bellAt + 28 * dt, d - R.bell), d - 24);
-    if (R.state === 'caught') this.bellAt = Math.min(this.bellAt + 13 * dt, d + 40);
-    if (R.state === 'done') this.bellAt += 13 * dt;
-    const last = GAPS.at(-1);
-    if (R.state === 'done' && this.bellAt > last.a + 1) {
-      this.bellAt = Math.min(this.bellAt, last.b - 1.9);
-      this.bellV -= 26 * dt;
-      this.bellLift += this.bellV * dt;
-      if (this.bellLift < -6 && !this.rang) {
-        this.rang = true;
-        snd('great_bell', B.root.position);
-        shake(0.5, 0.8);
-      }
-    } else {
-      this.rang = false;
-      // it bounds over the small gaps
-      const g = GAPS.find(q => this.bellAt > q.a - 0.5 && this.bellAt < q.b + 0.5);
-      this.bellLift = g ? Math.sin(clamp((this.bellAt - g.a + 0.5) / (g.b - g.a + 1)) * Math.PI) * 1.5 : 0;
-    }
-    B.place(this.bellAt, R.state === 'caught' ? 0 : R.off * 0.35, this.bellLift, this.bellAt - was);
-    B.root.visible = this.bellLift > -50;
-    if (R.state !== 'running') return;
-    this.toll = (this.toll ?? 0) - dt;
-    if (this.toll <= 0) {
-      const close = R.near > 0;
-      this.toll = close ? 0.62 : 1.5;
-      snd('bell_toll', B.root.position, { volume: close ? 0.6 : 0.25, pitch: close ? 1.1 : 0.9 });
-      if (close) {
-        shake(0.1, 0.2);
-        fx('dust', spot(this.bellAt, 0, 0.1, _a), { count: 8, scale: 1.5 });
-      }
-    }
   }
   #camera(P, dt, d) {
     const R = this.run,
       C = P.camera,
       W = this.view,
       tall = C.aspect < 0.9,
-      near = clamp((17 - R.bell) / 12.5);
+      near = clamp((17 - R.behind) / 14);
     let pos, look, fov, k;
     if (R.state === 'ready') {
-      // in front of him, looking back at what is about to come loose
+      // in front of him, looking back at who is coming
       pos = spot(d + (tall ? 6.4 : 5.4), tall ? -1.1 : -2.4, 1.5, _a);
       look = spot(d - 3, tall ? 0.3 : 1.4, tall ? 1.9 : 1.6, _b);
       fov = tall ? 58 : 46;
@@ -395,6 +364,7 @@ export class BellRun extends Zone {
     if (won) {
       snd('puzzle_solved');
       fx('levelup', P.position);
+      this.toast.do('Cheer', 2.4);
     }
     const s = this.kept,
       news = settle(s, R);
@@ -408,6 +378,9 @@ export class BellRun extends Zone {
       choose: k => {
         choose(s, k);
         keep(s);
+        this.toast.grow(s.ranks);
+        this.toast.do('Cheer', 1.2);
+        snd('toast_cheep', P.position);
       },
     });
     if (pick === 'leave') return this.leave();
@@ -420,6 +393,8 @@ export class BellRun extends Zone {
   dispose() {
     this.swipes.dispose();
     this.hud.dispose();
+    this.mother.dispose();
+    this.toast.dispose();
     for (const p of this.pals) p.actor.dispose?.();
     super.dispose();
   }

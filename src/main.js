@@ -12,7 +12,7 @@ import { Battle } from './battle/index.js';
 import { Overworld } from './world/overworld.js';
 import { Undercroft } from './world/dungeon.js';
 import { TollingRoad } from './world/road.js';
-import { BellRun } from './world/dash.js';
+import { SkyRun } from './world/dash.js';
 import { newState, load, save, hasSave, flag, setFlag } from './data/state.js';
 import { joinParty, healAll } from './data/party.js';
 import { beat } from './data/story.js';
@@ -25,7 +25,7 @@ import { RELEASE } from './version.js';
 window.G = G;
 window.THREE = THREE;
 if (RELEASE) G.params.delete('dev');
-const ZONES = { overworld: Overworld, undercroft: Undercroft, road: TollingRoad, dash: BellRun },
+const ZONES = { overworld: Overworld, undercroft: Undercroft, road: TollingRoad, dash: SkyRun },
   P = G.params;
 
 G.flow = {
