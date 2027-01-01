@@ -35,6 +35,7 @@ export const MOVE = {
   cut: 3.6,
   terminal: 26,
   coyote: 0.12,
+  kindly: 1.5, // on a touch screen, where a thumb cannot feel the button, both of these are this much longer
   buffer: 0.13,
   glideSink: 2.2,
   glideSpeed: 9,
@@ -86,6 +87,7 @@ const _f = V(),
   _b = V(),
   _h = V(),
   _o = V();
+const kindly = () => (G.input.device === 'touch' ? MOVE.kindly : 1);
 export class Player {
   constructor() {
     this.char = createActor('knight');
@@ -399,7 +401,7 @@ export class Player {
       }
     }
     if (on) {
-      if (i.pressed('jump')) this.buf = MOVE.buffer;
+      if (i.pressed('jump')) this.buf = MOVE.buffer * kindly();
       if (i.pressed('attack')) this.#attack();
       if (i.pressed('pound')) this.#pound();
       if (i.pressed('lock')) this.#toggleLock();
@@ -499,7 +501,7 @@ export class Player {
       }
     } else this.stuck = 0;
     if (b.grounded) {
-      this.coyote = MOVE.coyote;
+      this.coyote = MOVE.coyote * kindly();
       if (g0 && !b.ground) this.carry.set(0, 0, 0);
       if (b.ground) {
         this.carryNow ??= V();

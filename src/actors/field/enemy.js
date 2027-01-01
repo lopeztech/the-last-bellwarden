@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { G, clamp, damp, dampAngle, wait, rng } from '../../core/ctx.js';
 import { createActor } from '../character.js';
 import { stamp, plate, ball } from './parts.js';
+import { wayOf, ringYaw } from './ways.js';
 import { V, sys, snd, fx, opened, markOpen, seedOf, flat } from './common.js';
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)),
   DOWN = V(0, -1, 0),
@@ -59,6 +60,7 @@ export function enemy(zone, opts) {
     return zone.entities.add({ id, kind: 'enemy', pos: pos.clone(), radius: 0, defeated: true });
   const s = sys(zone),
     a = createActor(actor, actorOpts),
+    way = wayOf(actor),
     R = rng(seedOf(id ?? pos.x + ',' + pos.z)),
     home = pos.clone(),
     pick = k => CLIPS[k].find(c => a.has(c)) ?? 'Idle',
@@ -86,7 +88,8 @@ export function enemy(zone, opts) {
     step = 0,
     engaged = false,
     vis = true,
-    spd = 0;
+    spd = 0,
+    side = R() < 0.5 ? -1 : 1;
   const go = (n, d = 0) => {
       st = n;
       t = d;
@@ -95,6 +98,14 @@ export function enemy(zone, opts) {
       const c = pick(k);
       if (a.currentName !== c || o?.restart) a.play(c, o);
     };
+  /** the warning before it strikes */
+  const gather = () => {
+    go('wind', way.wind);
+    stuck = 0;
+    anim('wind', { loop: false, restart: true, speed: 0.49 / way.wind });
+    snd('enemy_wind', e.pos);
+    a.flash(0xff8a5a, 0.7);
+  };
   const e = {
     id,
     kind: 'enemy',
@@ -204,28 +215,50 @@ export function enemy(zone, opts) {
         } else if (st === 'chase') {
           face = dirP;
           want = speed;
+          if (way.bounce && vy === 0 && e.pos.y <= gy + 0.02 && spd > 2) {
+            hop = way.bounce;
+            sqv = 2.5;
+          }
           lost = d > sight * 1.5 || Math.abs(dy) > 3.4 ? lost + dt : 0;
           if (lost > 1.4 || stuck > 0.6 || flat(e.pos, home) > roam + 17) {
             go('home', 14);
             snd('enemy_lose', e.pos);
-          } else if (d < 2.9 && Math.abs(dy) < 2 && P.invuln <= 0) {
-            go('wind', 0.36);
-            anim('wind', { loop: false, restart: true, speed: 1.35 });
-            snd('enemy_wind', e.pos);
-            a.flash(0xff8a5a, 0.7);
+          } else if (d < way.reach && Math.abs(dy) < 2 && P.invuln <= 0) {
+            if (way.ring) go('ring', way.ringT * (0.7 + R() * 0.6));
+            else gather();
+          }
+        } else if (st === 'ring') {
+          face = ringYaw(dirP, d, way.ring, side);
+          want = 4.6;
+          if (stuck > 0.1) {
+            side = -side;
+            stuck = 0;
+          }
+          if (d > way.reach + 3 || Math.abs(dy) > 3) go('chase', 9);
+          else if (t <= 0 && P.invuln <= 0) {
+            side = R() < 0.5 ? -1 : 1;
+            gather();
           }
         } else if (st === 'wind') {
           face = dirP;
           sq = damp(sq, -0.2, 14, dt);
           if (t <= 0) {
-            go('lunge', 0.34);
+            go('lunge', way.rushT);
+            if (way.leap) hop = way.leap;
             snd('enemy_lunge', e.pos);
             fx('dust', e.pos, { count: 5 });
             sqv = 4;
           }
         } else if (st === 'lunge') {
-          want = 11.5;
-          if (t <= 0) go('tired', 0.85);
+          want = way.rush;
+          if (stuck > 0 && way.crash) {
+            stuck = 0;
+            go('stun', way.crash);
+            anim('dizzy', { loop: false });
+            snd('enemy_hit', e.pos);
+            fx('dust', e.pos, { count: 9 });
+            sqv = -6;
+          } else if (t <= 0) go('tired', way.rest);
         } else if (st === 'tired') {
           anim('idle');
           if (t <= 0) go(d < sight * 1.5 ? 'chase' : 'home', 9);
@@ -248,7 +281,7 @@ export function enemy(zone, opts) {
           e.start(behind ? 'ambush' : 'normal');
         }
       } else if (!engaged && st !== 'hit') anim('idle');
-      if (face !== null) yaw = dampAngle(yaw, face, st === 'lunge' ? 2 : 8, dt);
+      if (face !== null) yaw = dampAngle(yaw, face, st === 'lunge' ? way.turn : 8, dt);
       if (st === 'hit') {
         want = 0;
         e.pos.addScaledVector(e.knock, dt);
@@ -273,7 +306,7 @@ export function enemy(zone, opts) {
         } else {
           spd = 0;
           if (st === 'roam') go('idle', 0.6);
-          else if (st === 'chase' && d > 4) stuck += dt;
+          else if ((st === 'chase' && d > 4) || st === 'ring' || st === 'lunge') stuck += dt;
         }
         anim(spd > 3.4 ? 'run' : 'walk', { speed: spd > 3.4 ? spd / 5.2 : 1.15 });
       }
