@@ -3,7 +3,7 @@ import { LANE } from '../../src/world/dash/course.js';
 /** Call before every step. `skill` false: runs straight on and never acts. */
 export function helm(run, { chase = true } = {}) {
   const v = Math.max(6, run.speed),
-    next = run.rows.find(r => r.d > run.d - 0.5),
+    next = run.rows.find(r => r.d + (r.len ?? 0) > run.d - 0.5),
     stray = run.strays.find(s => s.state === 'running' && s.d > run.d);
   let to = run.lane;
   // after a creature he takes a low hurdle in his stride
@@ -17,7 +17,7 @@ export function helm(run, { chase = true } = {}) {
           : 'right'
         : ['log', 'wave'].includes(run.lesson)
           ? 'jump'
-          : ['blade', 'strike'].includes(run.lesson)
+          : ['blade', 'strike', 'reach'].includes(run.lesson)
             ? next.lane < run.lane
               ? 'left'
               : 'right'

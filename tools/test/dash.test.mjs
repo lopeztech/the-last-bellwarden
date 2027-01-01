@@ -10,9 +10,11 @@ import { wayOf, FLICK } from '../../src/ui/swipes.js';
 import { tale, longTale } from '../../src/world/dash/tales.js';
 import * as X from '../../src/world/dash/extras.js';
 import { FACES } from '../../src/ui/faces.js';
+import { COMPANY, ask, comes } from '../../src/world/dash/company.js';
+import { ERRANDS, asked, errandsDone, isDone } from '../../src/world/dash/errands.js';
 import { helm } from './dashbot.mjs';
 
-const KNOWS = { side: true, jump: true, roll: true, log: true, blade: true, strike: true, wave: true };
+const KNOWS = { side: true, jump: true, roll: true, log: true, blade: true, strike: true, wave: true, reach: true };
 const play = (n, { road, ranks, steer = helm, learned = { ...KNOWS } } = {}) => {
   const run = new Dash(C.layOut(n, road), ranks, learned),
     saw = [];
@@ -300,16 +302,17 @@ test('a creature caught often becomes a friend, once for each step, and its glin
     got = [];
   for (let n = 0; n < 15; n++) {
     const before = s.glints,
-      { closer } = S.settle(s, {
+      { closer, errands } = S.settle(s, {
         caught: ['murkling'],
         d: 400,
         state: 'caught',
         worth: 20,
         growth: 0,
+        did: {},
         course: C.layOut(0),
       });
     got.push(closer.murkling?.at ?? 0);
-    assert.equal(s.glints - before, 20 + (closer.murkling?.glints ?? 0));
+    assert.equal(s.glints - before, 20 + (closer.murkling?.glints ?? 0) + 60 * errands.length);
   }
   assert.deepEqual(
     got.filter(Boolean),
@@ -573,4 +576,149 @@ test('no line of the story comes after what it leads up to, and the ending chang
   assert.ok(!W.owns(s, 'cape', 'dawn'));
   s.ends.nest = 1;
   assert.ok(W.owns(s, 'cape', 'dawn'));
+});
+
+test('her claws mark the lane he is in, can be stepped out from under all along it, and do not reach into fire', () => {
+  const go = (lane, moves, ram = 0) => {
+    const rows = [{ d: 50, len: C.REACH.len, kinds: [null, null, null], way: 1, mark: 'reach', lane: 1 }],
+      run = new Dash({ ...C.layOut(3), rows, gaps: [], strays: [] }, {}, { ...KNOWS });
+    run.go();
+    run.lane = lane;
+    run.off = (lane - 1) * C.LANE;
+    let seen = 0;
+    while (run.d < 66 && run.state === 'running') {
+      if (ram) run.ram = ram;
+      run.step(1 / 60);
+      const r = run.rows[0];
+      if (r.aimed && run.d < 50) seen += 1 / 60;
+      if (moves && seen > 0.6 && run.lane === lane) run.act(r.lane < lane ? 'left' : 'right');
+    }
+    return { run, seen };
+  };
+  for (const lane of [0, 1, 2]) {
+    const still = go(lane, false),
+      moved = go(lane, true);
+    assert.ok(still.seen > 1, `${still.seen.toFixed(2)} s of warning`);
+    assert.deepEqual([still.run.knocks, still.run.did.reach], [1, 0]);
+    assert.deepEqual([moved.run.knocks, moved.run.did.reach], [0, 1]);
+    assert.equal(go(lane, false, 5).run.knocks, 0, 'not into hot breath');
+  }
+  for (const road of C.ROADS) {
+    const n = i => C.layOut(i, road).rows.filter(r => r.mark === 'reach');
+    assert.equal(n(0).length, 0, 'never in the first run');
+    const often = Array.from({ length: 26 }, (_, i) => n(i + 4).length);
+    assert.ok(often.filter(Boolean).length >= 23, `${road.id}: the chase should ask for a move, not ${often}`);
+    for (let i = 4; i < 30; i++) {
+      const { rows, gaps } = C.layOut(i, road);
+      for (const r of rows.filter(r => r.mark === 'reach')) {
+        assert.ok(!rows.some(q => q !== r && q.d > r.d - 4 && q.d < r.d + r.len + 6), `${road.id} ${i}: crowded`);
+        assert.ok(!gaps.some(g => g.b > r.d - 6 && g.a < r.d + r.len + 6));
+      }
+    }
+  }
+});
+test('every friend who comes along helps in a way of its own, and every road can be run with each', () => {
+  assert.deepEqual(Object.keys(COMPANY).sort(), Object.keys(STRAYS).sort());
+  const s = S.parse(null);
+  s.strays = { murkling: 4, rimeling: 5 };
+  assert.equal(ask(s, 'murkling'), '', 'a stranger does not come');
+  assert.equal(ask(s, 'rimeling'), 'rimeling');
+  assert.equal(comes(S.parse(JSON.stringify(s))), 'rimeling');
+  assert.equal(ask(s, 'rimeling'), '', 'asked again it stays at home');
+  assert.equal(S.parse('{"v":1,"with":"toString"}').with, '');
+  for (const id in COMPANY)
+    for (const road of C.ROADS)
+      for (let n = 0; n < 6; n++) {
+        const run = new Dash(C.layOut(n, road, { push: COMPANY[id].push ?? 0 }), {}, { ...KNOWS }, 0, {}, id);
+        run.go();
+        while (run.state === 'running') {
+          helm(run);
+          run.step(1 / 60);
+        }
+        assert.equal(`${run.state} ${run.knocks + run.saves}`, 'done 0', `${id} on ${road.id} ${n}`);
+      }
+  const idle = id => {
+      const run = new Dash(C.layOut(3), {}, { ...KNOWS }, 0, {}, id),
+        saw = [];
+      run.go();
+      while (run.state === 'running') saw.push(...run.step(1 / 60));
+      return { run, saw };
+    },
+    alone = idle('').run.d;
+  assert.ok(idle('dawnwick').run.d > alone && idle('dawnwick').saw.filter(n => n.what === 'rescue').length === 1);
+  assert.ok(idle('gloomwisp').run.saves === 1);
+  const low = new Dash(
+    { ...C.layOut(3), rows: [{ d: 20, kinds: ['low', 'low', 'low'], lane: 1 }] },
+    {},
+    {},
+    0,
+    {},
+    'thornback',
+  );
+  low.learned = { ...KNOWS };
+  low.go();
+  while (low.d < 24) low.step(1 / 60);
+  assert.deepEqual([low.knocks, low.did.smash], [0, 1]);
+  const count = id => {
+    const run = new Dash(C.layOut(3), {}, {}, 0, {}, id);
+    run.glints = 100;
+    run.caught = ['murkling', 'murkling'];
+    return run.worth;
+  };
+  assert.deepEqual(['', 'gildling', 'stormwick', 'thunderquill'].map(count), [100, 125, 150, 130]);
+});
+test('errands are asked three at a time, can all be done, and bring glints and capes that are not for sale', () => {
+  const s = S.parse(null);
+  assert.equal(new Set(ERRANDS.map(e => e.id)).size, ERRANDS.length);
+  assert.deepEqual(
+    asked(s, () => false).filter(e => e.road),
+    [],
+  );
+  for (const e of ERRANDS) assert.ok(FACES[e.who], `${e.who} has no face`);
+  const road = id => id === 'sunset',
+    before = { ...play(2).run.did };
+  assert.ok(before.jump > 0 && before.gap > 0, 'a run counts what is done in it');
+  s.glints = 1e6;
+  assert.equal(W.wear(s, 'cape', 'rose'), null, 'not for sale');
+  let n = 0;
+  for (; errandsDone(s) < ERRANDS.length && n < 400; n++) {
+    const now = asked(s, () => true);
+    assert.ok(now.length <= 3);
+    const kind = now.some(e => /Long Run/.test(e.text))
+        ? 'long'
+        : now.some(e => /Today/.test(e.text))
+          ? 'day'
+          : undefined,
+      want = { rain: 'storm', axes: 'vault', visit: 'nest', windmill: 'meadow' },
+      road = C.roadOf(want[now.find(e => want[e.id])?.id] ?? 'sunset');
+    S.settle(
+      s,
+      {
+        course: { road, kind, date: n },
+        state: 'done',
+        d: C.FINISH,
+        total: 4000,
+        caught: ['thornback', 'murkling', ['gloomwisp', 'dawnwick', 'gildling'][n % 3]],
+        left: [],
+        glints: 150,
+        worth: 150,
+        growth: 1,
+        knocks: 0,
+        saves: 0,
+        did: { jump: 20, roll: 10, smash: 3, reach: 2, gap: 6 },
+      },
+      0,
+      () => true,
+    );
+    assert.deepEqual(S.parse(JSON.stringify(s)).jobs, s.jobs);
+  }
+  assert.ok(
+    ERRANDS.every(e => isDone(s, e)),
+    `left: ${asked(s, () => true).map(e => e.id)}`,
+  );
+  assert.ok(n > 25, `all done after only ${n} good runs`);
+  assert.equal(W.wear(s, 'cape', 'moon'), 'worn');
+  // a road that is not theirs is never asked for
+  const f = S.parse(null);
+  for (const e of asked(f, road)) assert.ok(!e.road);
 });

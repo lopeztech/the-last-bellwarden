@@ -255,6 +255,27 @@ export const SHAPES = {
       stoneBlock(1.3, 0.8, 0.9, -0.1, 2.48, 0, 0.14, 0x372f58, 0x7a6ea0, 13, 0.14),
     ]),
 };
+/** Where her claws are about to come down: a strip along the lane, in pieces that follow the road */
+const PIECE = 1.3;
+SHAPES.reach = () => {
+  const side = x => tint(move(new THREE.BoxGeometry(0.16, 0.06, PIECE), x, 0.09, 0), 0xffffff),
+    slant = s => tint(move(new THREE.BoxGeometry(0.2, 0.05, 1.15).rotateY(s * 0.9), s * 0.4, 0.08, 0), 0xffffff);
+  return merge([
+    side(-1),
+    side(1),
+    slant(1),
+    slant(-1),
+    tint(move(new THREE.BoxGeometry(2, 0.03, PIECE), 0, 0.06, 0), 0x3a1020, 0x3a1020, { vary: 0 }),
+  ]);
+};
+const reachPaint = () =>
+  new THREE.MeshBasicMaterial({
+    color: new THREE.Color(3.2, 0.75, 0.4),
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.88,
+    depthWrite: false,
+  });
 /** Planks over every gap. show(open): takes them away where a run has its gaps. */
 export function planks(zone, road) {
   const all = road.gaps.map((g, i) => {
@@ -282,8 +303,8 @@ export function hurdles(zone, road, shapes = SHAPES, paints = {}) {
   const parts = {},
     { spot, stand } = placing(road);
   for (const [k, f] of Object.entries(shapes)) {
-    const m = (parts[k] = new THREE.InstancedMesh(f(), paints[k]?.() ?? paint(), 160));
-    m.castShadow = m.receiveShadow = !paints[k];
+    const m = (parts[k] = new THREE.InstancedMesh(f(), (k === 'reach' ? reachPaint : paints[k])?.() ?? paint(), 160));
+    m.castShadow = m.receiveShadow = !paints[k] && k !== 'reach';
     m.frustumCulled = false;
     m.count = 0;
     zone.root.add(m);
@@ -301,7 +322,14 @@ export function hurdles(zone, road, shapes = SHAPES, paints = {}) {
       for (const r of rows)
         if (d === -99 || (r.d > d - 12 && r.d < d + 130 && !(r.kinds[0] === 'wave' && r.d > d + 60)))
           r.kinds.forEach((k, i) => {
-            if (!k || r.broken[i]) return;
+            if (!k || (r.broken[i] && k !== 'reach')) return;
+            if (k === 'reach') {
+              // it is drawn from her end, and the nearer they are the wider it is
+              const w = 1 - 0.45 * clamp((r.d - d) / 16);
+              for (let a = PIECE / 2; a < r.len; a += PIECE)
+                parts[k].setMatrixAt(n[k]++, stand(r.d + a, (i - 1) * LANE).scale(_s.set(w, 1, 1)));
+              return null;
+            }
             if (k === 'wave')
               return parts[k].setMatrixAt(n[k]++, stand(r.d + Math.max(0, r.d - d) * RUSH, (i - 1) * LANE));
             if (!['log', 'blade', 'strike'].includes(k))

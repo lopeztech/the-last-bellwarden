@@ -353,6 +353,11 @@ export class WardenChaser {
     this.actor.play(clip, { loop: false });
     this.busy = seconds;
   }
+  /** His arm is long, and its shadow is longer */
+  reach() {
+    this.act('Smash', 1.6);
+    snd('dragon_roar', this.root.position, { volume: 0.5, pitch: 0.7 });
+  }
   roar(volume = 1) {
     this.act('Roar', 2);
     snd('dragon_roar', this.root.position, { volume, pitch: 0.55 });

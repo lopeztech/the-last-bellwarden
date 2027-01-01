@@ -188,6 +188,8 @@ const SWING = 26;
 export const RUSH = 0.9;
 /** Lightning marks its lanes when the runner is this near, and not before: it aims at the lane they are in, so nobody can know it ahead */
 export const WARN = 19;
+/** From the first run but one she reaches down for Toast: over the lane they are in, seen coming for this long in seconds, and all along it for so many units */
+export const REACH = { warn: 1.15, len: 13 };
 /** How far right of the middle whatever fills lane i of a row is, with the runner `ahead` units short of it */
 export function offOf(r, i, ahead) {
   const own = (i - 1) * LANE;
@@ -305,14 +307,15 @@ export function layOut(run, road = ROADS[0], more = {}) {
   let d = first ? 124 : run || !extra ? 40 : 70,
     last = '',
     todo = [],
-    big = null;
+    big = null,
+    reaches = run ? [R.range(0.14, 0.3), R.range(0.4, 0.54), R.range(0.86, 0.9)].slice(run < 3 ? 2 - run : 0) : [];
   const hard = climb(run, more.kind === 'long' ? ROADS[0] : road),
     flip = R() < 0.5;
   while (d < FINISH - 24) {
     const shut =
       GAPS.find(g => d > g.a - 9 && d < g.b + 9) ?? MEETINGS.find(m => d > m.a && d < m.b && (d = m.b) && false);
     if (shut) {
-      d = shut.b + 9.5 + 0.9 * (more.push ?? 0); // the faster he is, the further a jump carries him
+      d = shut.b + 9.5 + 0.9 * Math.max(0, more.push ?? 0); // the faster he is, the further a jump carries him
       continue;
     }
     if (MEETINGS.some(m => d > m.a - 1 && d < m.b)) {
@@ -327,6 +330,18 @@ export function layOut(run, road = ROADS[0], more = {}) {
       const f = R.pick(FIGURES),
         turned = R() < 0.5;
       todo = f.steps.map(text => ({ text, turned, rich: f.rich }));
+    }
+    // her claws come down where there is room for them: clear of a gap, and of an open stretch
+    if (!todo.length && k > reaches[0]) {
+      const a = d + 0.2 * pace(d, run, road, more),
+        b = a + REACH.len;
+      if (b < FINISH - 24 && ![...GAPS, ...MEETINGS].some(g => b > g.a - 9 && a < g.b + 9)) {
+        reaches.shift();
+        rows.push({ ...row(a, [null, null, null], 1), mark: 'reach', len: REACH.len, way: R.pick([-1, 1]) });
+        d = b + pace(d, run, road, more);
+        last = '';
+        continue;
+      }
     }
     if (todo.length) {
       const r = step(d, todo.shift(), extra, k, R);

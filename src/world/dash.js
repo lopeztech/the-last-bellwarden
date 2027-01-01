@@ -11,7 +11,7 @@ import { createActor } from '../actors/character.js';
 import { snd, fx, shake, solidBox, sys, V } from '../actors/field/common.js';
 import { Zone } from './zone.js';
 import { DashHud, pauseCard, resultCard, mapCard } from '../ui/dash.js';
-import { albumCard, wardrobeCard } from '../ui/dashbook.js';
+import { albumCard, wardrobeCard, errandsCard } from '../ui/dashbook.js';
 import { Swipes } from '../ui/swipes.js';
 import { checkOwned, locked, sells } from '../core/edition.js';
 import { layOut, roadOf, ROADS, HOME, LANE, FINISH, START, GIFTS } from './dash/course.js';
@@ -19,6 +19,7 @@ import { Dash } from './dash/rules.js';
 import { isOpen, load, keep, friendship, settle, offers, choose } from './dash/growth.js';
 import { CAPES, SHELVES, worn, zeal, gotHome } from './dash/wardrobe.js';
 import { today, dayOf, dayCourse, stretch, stretchRoad, PRESENT, pin } from './dash/extras.js';
+import { COMPANY, comes } from './dash/company.js';
 import { ADVENTURE } from '../adventure.js';
 import { hurdles, glintSwarm, planks } from './dash/build.js';
 import { PLACES } from './dash/places.js';
@@ -32,6 +33,8 @@ const buzz = ms => !calmMotion() && navigator.vibrate?.(ms);
 const shut = id => locked(`dash:${id}`);
 /** Set while a run from extras.js is on, because each of its stretches is built afresh: {kind: 'long', turn, n, last} or {kind: 'day', day} */
 let extra = null;
+/** Which roads they may run now */
+const theirs = kept => id => isOpen(kept, id) && !shut(id);
 const _a = V(),
   _b = V();
 
@@ -73,6 +76,8 @@ export class SkyRun extends Zone {
       pages: {
         map: () => this.map(),
         album: () => this.#page(() => albumCard({ kept: this.kept })),
+        errands: () => this.#page(() => errandsCard({ kept: this.kept, has: theirs(this.kept) })),
+        day: () => this.#today(),
         wardrobe: () => this.#page(() => this.#wardrobe()),
       },
     });
@@ -94,7 +99,8 @@ export class SkyRun extends Zone {
   /** Sets out the next run and waits for a tap */
   #fresh() {
     const last = extra?.last,
-      push = zeal(this.kept.ranks);
+      friend = comes(this.kept),
+      push = zeal(this.kept.ranks) + (COMPANY[friend]?.push ?? 0);
     if (last) extra.last = null;
     this.run = new Dash(
       extra?.kind === 'long'
@@ -106,9 +112,12 @@ export class SkyRun extends Zone {
       this.kept.learned,
       this.kept.runs ? 0 : 1,
       Object.fromEntries(Object.keys(this.kept.strays).map(id => [id, friendship(this.kept, id)])),
+      friend,
     );
     for (const p of this.pals) this.#sendOff(p);
-    this.pals = [];
+    // all who will be met are built now, behind the wipe, and not in the middle of a run
+    this.pals = this.run.strays.map(s => this.#bring(s));
+    if (friend) this.pals.push(this.#bring({ id: friend, state: 'caught', along: true }));
     this.hurdles.lay(this.run.rows);
     this.planks.show(this.run.course.gaps);
     this.mother.fresh();
@@ -122,11 +131,14 @@ export class SkyRun extends Zone {
     this.easeIn = 1;
     this.pose = { lean: 0, yaw: this.way.heading(START) };
     this.ending = false;
-    this.hud.start(this.run, this.kept);
+    this.#ready();
     if (!last) return;
     this.run.follow(last);
     this.hud.go();
     this.hud.say(`${Math.round(this.run.total)} so far. Now faster!`);
+  }
+  #ready() {
+    this.hud.start(this.run, this.kept, extra ? null : today(this.kept, shut));
   }
   /** The end of a stretch: through the arch and out onto another road, still running */
   async #through() {
@@ -163,7 +175,7 @@ export class SkyRun extends Zone {
     if (pick === 'leave') {
       // what was earned so far is theirs
       if (this.run.state === 'running') {
-        settle(this.kept, this.run);
+        settle(this.kept, this.run, 0, theirs(this.kept));
         keep(this.kept);
       }
       return this.leave();
@@ -174,9 +186,13 @@ export class SkyRun extends Zone {
   /** Opens one of the pages of the ready screen, where nothing is running yet */
   async #page(open) {
     if (G.mode !== 'field' || this.run.state !== 'ready' || G.flow.busy) return;
+    const friend = comes(this.kept);
     await open();
     this.swipes.letGo();
-    if (this.run.state === 'ready') this.hud.start(this.run, this.kept);
+    if (this.run.state !== 'ready') return;
+    if (comes(this.kept) === friend) return this.#ready();
+    keep(this.kept);
+    this.#fresh();
   }
   /** Leo and Toast are in plain sight above the card, so what is tried on is shown on them */
   async #wardrobe() {
@@ -233,6 +249,13 @@ export class SkyRun extends Zone {
     keep(this.kept);
     await G.flow.goto('dash', 'start', { cover: 'iris' });
     return true;
+  }
+  /** From the ready screen straight onto Today's Road */
+  async #today() {
+    if (G.mode !== 'field' || this.run.state !== 'ready' || G.flow.busy) return;
+    pin(this.kept, today(this.kept, shut));
+    keep(this.kept);
+    await this.#extra('day');
   }
   async #extra(kind) {
     extra = kind === 'long' ? { kind, turn: this.kept.long.tries ?? 0, n: 0 } : { kind, day: today(this.kept, shut) };
@@ -320,10 +343,22 @@ export class SkyRun extends Zone {
       shake(0.16, 0.15);
     }
     if (n.what === 'mark') {
-      this.#at(n.row.d, (n.row.kinds.indexOf('strike') - 1) * LANE, 0.3, _a);
-      snd('crystal', _a, { volume: 0.5, pitch: 1.5 });
+      this.#at(n.row.d, (n.row.kinds.findIndex(Boolean) - 1) * LANE, 0.3, _a);
+      if (n.row.mark === 'reach') this.mother.reach(n.row);
+      else snd('crystal', _a, { volume: 0.5, pitch: 1.5 });
     }
     if (n.what === 'strike') this.#strike(n.row);
+    if (n.what === 'reach') this.#claws(n.row);
+    if (n.what === 'rescue') {
+      const q = this.pals.find(q => q.stray.along);
+      snd('resonance_ready', p);
+      buzz(50);
+      fx('levelup', p, { color: 0xffe08a });
+      shake(0.3, 0.4);
+      G.gfx.flash(0xffe9b0, 0.2, calmMotion() ? 0.08 : 0.3);
+      this.#smash(n);
+      this.hud.say(`${strayName(q.stray.id)} got you away!`);
+    }
     if (n.what === 'lesson') this.hud.lesson(n.act, n.to);
     if (n.what === 'stray') this.#meet(n.stray);
     if (n.what === 'strayhop') snd('bounce', this.#pal(n.stray)?.pos, { volume: 0.5, pitch: 1.3 });
@@ -381,6 +416,14 @@ export class SkyRun extends Zone {
     shake(0.18, 0.25);
     G.gfx.flash(0xcfe0ff, 0.14, calmMotion() ? 0.05 : 0.14);
   }
+  /** They close on the lane they marked, all along it */
+  #claws(row) {
+    const lane = row.kinds.indexOf('reach');
+    for (let i = 0; i < 4; i++)
+      fx('land', this.#at(row.d + 1 + (i * row.len) / 4, (lane - 1) * LANE, 0.1, _a), { scale: 1.2 });
+    snd('crumble_fall', _a, { volume: 0.7 });
+    shake(0.16, 0.25);
+  }
   #smash(n, how = 'break_wood') {
     if (!n.row) return;
     this.#at(n.row.d, (n.lane - 1) * 2.3, 0.7, _a);
@@ -394,33 +437,47 @@ export class SkyRun extends Zone {
   #pal(stray) {
     return this.pals.find(p => p.stray === stray);
   }
-  #meet(stray) {
+  /** Builds a creature, and keeps it out of sight until it is met */
+  #bring(stray) {
     const d = ENEMIES[stray.id],
       actor = createActor(d.actor, { look: d.look, scale: (d.scale ?? 1) * 0.85 }),
       root = new THREE.Group();
     root.add(actor.root);
     this.root.add(root);
     actor.play('Running_A');
-    const pal = { stray, actor, root, pos: root.position, t: 0, blob: sys(this).blobs.add({ pos: V(), r: 0.7 }) };
-    this.pals.push(pal);
+    root.position.copy(this.#at(START, 0, -300, _a));
+    return { stray, actor, root, pos: root.position, t: 0 };
+  }
+  #meet(stray) {
     snd('secret', null, { volume: 0.5 });
     this.hud.say(`Catch the ${strayName(stray.id)}!`);
   }
   #sendOff(p) {
     p.root.removeFromParent();
     p.actor.dispose?.();
-    sys(this).blobs.remove(p.blob);
+    if (p.blob) sys(this).blobs.remove(p.blob);
   }
   #strays(dt) {
     const R = this.run;
     let n = 0;
     for (const p of [...this.pals]) {
       const s = p.stray;
+      if (s.state === 'waiting') {
+        p.root.visible = R.state === 'ready'; // drawn once before the run, far below, so that the graphics card knows it
+        continue;
+      }
+      p.root.visible = true;
+      p.blob ??= sys(this).blobs.add({ pos: V(), r: 0.7 });
       p.t += dt;
       if (s.state === 'running') {
         const hop = Math.sin((1 - s.hop / 0.34) * Math.PI) * (s.hop > 0 ? 1.1 : 0) + Math.abs(Math.sin(p.t * 9)) * 0.28;
         this.#at(s.d, s.off, hop, p.pos);
         p.root.rotation.y = this.way.heading(s.d);
+      } else if (s.along && R.state === 'ready') {
+        this.#at(R.d + 0.9, 1.5, 0, p.pos);
+        p.root.rotation.y = this.way.heading(R.d);
+        p.root.scale.setScalar(0.5);
+        p.actor.play('Idle');
       } else if (s.state === 'caught') {
         // at his sides and small, so that none of them comes between him and the camera
         const back = 0.7 + 1.1 * n++,
@@ -446,7 +503,8 @@ export class SkyRun extends Zone {
           continue;
         }
       }
-      p.blob.pos.copy(p.pos).y = this.way.at(s.state === 'running' ? s.d : R.d - 2).y + 0.02;
+      p.blob.pos.copy(p.pos).y =
+        this.way.at(s.state === 'running' ? s.d : R.state === 'ready' ? R.d + 0.9 : R.d - 2).y + 0.02;
       p.actor.update(dt);
     }
   }
@@ -595,7 +653,7 @@ export class SkyRun extends Zone {
       this.toast.do('Cheer', 2.4);
     }
     const s = this.kept,
-      news = settle(s, R, PRESENT);
+      news = settle(s, R, PRESENT, theirs(s));
     const unsaved = !keep(s);
     await wait(won ? (this.home ? 5.6 : 3) : 1.3);
     const pick = await resultCard({

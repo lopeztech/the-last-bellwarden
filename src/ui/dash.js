@@ -12,7 +12,9 @@ import { FINISH, START, GIFTS, ROADS, HOME } from '../world/dash/course.js';
 import { UPGRADES } from '../world/dash/rules.js';
 import { isOpen, wanting, cost, MEDALS, medalsOf, PAGE } from '../world/dash/growth.js';
 import { canBuy, gotHome, stageOf, sizeOf, worn } from '../world/dash/wardrobe.js';
-import { extrasOpen, dayOf, TWISTS } from '../world/dash/extras.js';
+import { extrasOpen, TWISTS, PRESENT } from '../world/dash/extras.js';
+import { errandsDone, THANKS } from '../world/dash/errands.js';
+import { comes } from '../world/dash/company.js';
 import { tale, longTale } from '../world/dash/tales.js';
 
 const LESSONS = {
@@ -22,6 +24,7 @@ const LESSONS = {
   log: ['left up right', 'Jump the log, or dodge it', 'Jump the log, or dodge it'],
   blade: ['left right', 'Step away from the blade', 'Step away from the blade'],
   wave: ['up', 'Fire! Jump over it', 'Fire! Jump over it'],
+  reach: ['left right', 'Her claws! Change lanes', 'Her claws! Change lanes'],
   strike: ['left right', 'Lightning! Leave the ring', 'Lightning! Leave the ring'],
 };
 const MARKS = { hands: 'fist', ear: 'run', heart: 'heart', friends: 'feather', eyes: 'glint', nose: 'needle' };
@@ -40,7 +43,7 @@ const next = (kept, way, { kind, twist, date }) => {
 const hand = () => device() === 'touch';
 
 export class DashHud {
-  /** pages: what the ready screen leads to, {map, album, wardrobe} */
+  /** pages: what the ready screen leads to, {map, album, errands, wardrobe, day} */
   constructor({ way, onPause, pages }) {
     this.way = way;
     this.pages = pages;
@@ -63,7 +66,8 @@ export class DashHud {
     G.ui.root.prepend(this.el);
     document.body.classList.add('dashing', 'upright');
   }
-  start(run, kept) {
+  /** day: what today brings, if this is not it */
+  start(run, kept, day) {
     this.sayT = 0;
     this.was = {};
     this.el.classList.remove('near', 'running');
@@ -82,12 +86,22 @@ export class DashHud {
         'p',
         kept.runs ? next(kept, this.way, run.course) : 'There is a baby dragon on your head. Here comes its mother.',
       ),
+      comes(kept) ? h('p.dwith', `${strayName(comes(kept))} runs with you`) : '',
       h('b', hand() ? 'Tap to run' : 'Press Space to run'),
+      day && extrasOpen(kept) && !(kept.day.date === day.date && kept.day.done)
+        ? h(
+            'button.dtoday',
+            { onclick: this.pages.day },
+            h('b', `Today: ${day.road.name}`),
+            h('small', `${TWISTS[day.twist].text} ${PRESENT} glints and a stamp.`),
+          )
+        : '',
       kept.runs
         ? h(
             'div.dpages',
-            this.#page('map', 'map', 'Roads', extrasOpen(kept) && !(kept.day.date === dayOf() && kept.day.done)),
+            this.#page('map', 'map', 'Roads'),
             this.#page('album', 'feather', 'Creatures'),
+            this.#page('errands', 'quest', 'Errands'),
             this.#page('wardrobe', 'armor', 'Wardrobe', canBuy(kept)),
           )
         : '',
@@ -213,7 +227,20 @@ export const pauseCard = () =>
   );
 
 /** After a run: how it went, who was caught, and one upgrade to choose if Toast has grown enough */
-export const resultCard = ({ run, kept, closer, further, opened, given, medals, page, unsaved, offers, choose }) =>
+export const resultCard = ({
+  run,
+  kept,
+  closer,
+  further,
+  opened,
+  given,
+  medals,
+  page,
+  errands,
+  unsaved,
+  offers,
+  choose,
+}) =>
   card((box, end, focus) => {
     box.classList.add('dresult');
     const won = run.state === 'done',
@@ -233,7 +260,7 @@ export const resultCard = ({ run, kept, closer, further, opened, given, medals, 
       ),
     );
     const friends = Object.values(closer).reduce((n, f) => n + f.glints, 0),
-      extra = friends + given;
+      extra = friends + given + THANKS * errands.length;
     const lines = long
         ? longTale(kept.long.tries)
         : kind
@@ -271,16 +298,7 @@ export const resultCard = ({ run, kept, closer, further, opened, given, medals, 
         h(
           'div',
           h('b', run.worth + extra),
-          h(
-            'span',
-            given && kind
-              ? `Glints, ${given} for today`
-              : given
-                ? `Glints, ${given} for medals`
-                : extra
-                  ? `Glints, ${extra} from friends`
-                  : 'Glints',
-          ),
+          h('span', given && kind ? `Glints, ${given} for today` : extra ? `Glints, ${extra} given` : 'Glints'),
         ),
         h('div', h('b', long ? run.caught.length : `${run.caught.length} of 3`), h('span', 'Caught')),
       ),
@@ -289,6 +307,15 @@ export const resultCard = ({ run, kept, closer, further, opened, given, medals, 
         : kind === 'day'
           ? h('div.dstamps', stampsEl(kept, page), h('span', page ? 'A full page!' : 'Stamps'))
           : '',
+      errands.length
+        ? h(
+            'div.ddone',
+            ...errands.map(e => h('p', h('i', { html: icon('quest') }), h('span', h('b', e.who), ` ${e.text}`))),
+          )
+        : '',
+      errands.length && errandsDone(kept) % 12 < errands.length && errandsDone(kept) > 11
+        ? h('p', 'They sewed you a cape. It is in the wardrobe.')
+        : '',
       home && kept.ends[road.id] === 1 ? h('p', 'The dawn cape is yours. It is in the wardrobe.') : '',
       seen.length ? h('div.dpals', ...seen) : '',
       h('div.dgrow', called, h('div', grown)),
