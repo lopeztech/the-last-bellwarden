@@ -178,14 +178,40 @@ export function drawMap(cv, t = 0) {
   x.textAlign = 'center';
   x.lineJoin = 'round';
   const used = [];
-  const label = (txt, px, py, col = '#fff4dc', size = 21) => {
+  // places for the marks are taken first, so no name is written over one
+  const spots = [
+    ...Object.keys(NAMES[z.id] ?? {}).flatMap(k => (z.spawns[k] ? [z.spawns[k].pos] : [])),
+    ...z.entities.list.filter(e => NPC[e.id] || e.kind === 'savePoint').map(e => e.pos),
+    ...[goalPos(), G.player?.position].filter(Boolean),
+  ].map(p => {
+    const [a, b] = s.to(p);
+    return [a - 9, b - 9, a + 9, b + 9];
+  });
+  const free = b => ![...spots, ...used].some(u => b[0] < u[2] && b[2] > u[0] && b[1] < u[3] && b[3] > u[1]);
+  const label = (txt, px, mark, py, col = '#fff4dc', size = 21) => {
     x.font = `700 ${size}px "Alegreya Sans","Gill Sans",Carlito,sans-serif`;
     const w = x.measureText(txt).width / 2;
-    px = clamp(px, w + 12, cv.width - w - 12);
-    let y = py;
-    for (let n = 0; n < 6 && used.some(u => Math.abs(u[0] - px) < u[2] + w && Math.abs(u[1] - y) < size); n++)
-      y += size;
-    used.push([px, y, w]);
+    const at = (cx, y) => {
+      const m = clamp(cx, w + 12, cv.width - w - 12);
+      return { m, y, box: [m - w, y - size * 0.72, m + w, y + size * 0.2] }; // the text stands on y
+    };
+    const beside = w + 15,
+      level = mark + size * 0.28;
+    // its own side of the mark, then the other, then beside it, then a line further off
+    const spot =
+      [
+        [px, py],
+        [px, 2 * mark - py + size * 0.5],
+        [px + beside, level],
+        [px - beside, level],
+        [px, py + size],
+        [px, py - size],
+      ]
+        .map(q => at(...q))
+        .find(q => free(q.box)) ?? at(px, py);
+    used.push(spot.box);
+    const y = spot.y;
+    px = spot.m;
     x.strokeStyle = '#0a1524';
     x.lineWidth = 5;
     x.strokeText(txt, px, y);
@@ -202,7 +228,7 @@ export function drawMap(cv, t = 0) {
       x.lineTo(a, b + 7);
       x.lineTo(a - 6, b);
       x.fill();
-      label(n, a, b - 14, '#ffe2a0', 23);
+      label(n, a, b, b - 14, '#ffe2a0', 23);
     }
   for (const e of z.entities.list) {
     if (NPC[e.id]) {
@@ -215,7 +241,7 @@ export function drawMap(cv, t = 0) {
       x.beginPath();
       x.arc(a, b, 5.5, 0, 7);
       x.fill();
-      label(NPC[e.id], a, b + 25, '#d8f5e8', 18);
+      label(NPC[e.id], a, b, b + 25, '#d8f5e8', 18);
     } else if (e.kind === 'savePoint') {
       const [a, b] = s.to(e.pos);
       x.strokeStyle = '#5fe3e0';

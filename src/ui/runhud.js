@@ -9,7 +9,8 @@ export class RunHud {
     this.time = h('b');
     this.crates = h('span');
     this.el = h('div.runhud', this.time, this.crates);
-    G.ui.root.append(this.el);
+    this.cry = h('div.runcry');
+    G.ui.root.append(this.el, this.cry);
   }
   update(run) {
     this.el.classList.toggle('on', run.state === 'running' && G.mode === 'field');
@@ -19,8 +20,16 @@ export class RunHud {
     if (t !== this.t) this.time.textContent = this.t = t;
     if (c !== this.c) this.crates.textContent = this.c = c;
   }
+  /** A word of warning in the middle of the screen, for as long as it matters */
+  warn(text) {
+    this.cry.textContent = text;
+    this.cry.classList.remove('on');
+    void this.cry.offsetWidth;
+    this.cry.classList.add('on');
+  }
   dispose() {
     this.el.remove();
+    this.cry.remove();
     G.ui.root.classList.remove('onroad');
   }
 }

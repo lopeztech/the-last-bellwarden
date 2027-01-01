@@ -61,3 +61,23 @@ test('a save that did not fit says so', () => {
   store.full = true;
   assert.equal(S.save(true), false);
 });
+
+test('a save that went missing comes back from the one before', () => {
+  G.state.glints = 1;
+  S.save(true);
+  G.state.glints = 2;
+  S.save(true);
+  store.delete(KEY);
+  assert.equal(S.load().glints, 1);
+});
+test('numbers that cannot be right are mended, and a party that cannot be read is refused', () => {
+  const text = o => JSON.stringify({ v: 1, ...o });
+  const s = S.parse(
+    text({ glints: null, items: { potion: -2 }, party: [{ id: 'bram', level: 3, hp: null, mp: 4, xp: 9 }] }),
+  );
+  assert.equal(s.glints, 0);
+  assert.equal(s.items.potion, 0);
+  assert.deepEqual(s.party, [{ id: 'bram', level: 3, hp: 0, mp: 4, xp: 9 }]);
+  assert.equal(S.parse(text({ party: [null] })), null);
+  assert.equal(S.parse(text({ strays: [{ id: 'murkling' }] })), null);
+});

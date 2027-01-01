@@ -188,12 +188,13 @@ window.D = {
   },
 
   /** Runs the Tolling Road the way a player would: steers with the stick, jumps the gaps, keeps out of the spiked lanes. Returns how it went. */
-  async runRoad({ limit = 150, until = () => false } = {}) {
+  async runRoad({ limit = 150, until = () => false, dash = true } = {}) {
     const C = await import('/src/world/road/course.js'),
       z = G.zone,
       P = G.player,
       f = new THREE.Vector3();
     let hold = 0,
+      hurried = false,
       second = false;
     for (let t = 0; t < limit && z.run.state !== 'done' && !until(); t += 1 / 30) {
       const { d, off } = z.place,
@@ -219,7 +220,7 @@ window.D = {
       const crate = z.crates.find(
         c => !c.broken && Math.hypot(c.pos.x - P.position.x, c.pos.z - P.position.z) < 2.3 && c.roadD > d,
       );
-      if (crate && P.state !== 'attack' && P.body.grounded) D.tap('attack');
+      if (crate && P.state !== 'attack' && P.body.grounded && !P.dashing) D.tap('attack'); // a dash goes straight through
       if (G.mode === 'field' && !P.recovering && hold <= 0) {
         if (P.body.grounded) {
           second = false;
@@ -236,11 +237,15 @@ window.D = {
         zz = Math.cos(h) * go + Math.sin(h) * k;
       P.rig.forward(f);
       G.input.touch.move = { x: -x * f.z + zz * f.x, y: x * f.x + zz * f.z };
+      const hurry = dash && z.run.awake && C.surging(d);
+      if (hurry !== hurried) G.input[hurry ? 'press' : 'release']('dash', 'check');
+      hurried = hurry;
       await G.sim(1 / 30);
       if (hold > 0 && (hold -= 1 / 30) <= 0) G.input.release('jump', 'check');
     }
     G.input.touch.move = null;
     G.input.release('jump', 'check');
+    G.input.release('dash', 'check');
     return { state: z.run.state, time: z.run.time, falls: z.run.falls, crates: z.run.crates, d: z.place.d };
   },
 };

@@ -1057,6 +1057,16 @@ export function settingsRows(ui) {
       'Save battery draws half as often. The game runs cooler and lasts longer away from a charger.',
     ),
     choiceRow(
+      'Frame counter',
+      [
+        [false, 'Off'],
+        [true, 'On'],
+      ],
+      () => !!G.state.settings.meter,
+      s('meter'),
+      'Shows at the top of the screen how smoothly the game is running.',
+    ),
+    choiceRow(
       'Text size',
       [
         ['usual', 'Usual'],

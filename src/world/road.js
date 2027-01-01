@@ -70,6 +70,7 @@ export class TollingRoad extends Zone {
     this.#things();
     this.#sky();
     this.bell = new RunawayBell(this);
+    this.bell.onSurge = () => this.#surge();
     this.hud = new RunHud();
     this.spawns = {
       start: { pos: spot(6, 0, 0.1), yaw: heading(6) },
@@ -384,7 +385,7 @@ export class TollingRoad extends Zone {
       chase = this.facing,
       h = heading(d + (chase ? 2 : 4));
     return chase
-      ? { yaw: h, pitch: 0.46, dist: 12, lead: 3, along: h }
+      ? { yaw: h, pitch: 0.5, dist: 13.4, lead: 5, along: h }
       : { yaw: h + PI, pitch: 0.42, dist: 10.4, lead: 1, along: h };
   }
   /** Turns the view. The stick keeps its old meaning until the player lets go, so nobody runs back into the bell. */
@@ -471,6 +472,15 @@ export class TollingRoad extends Zone {
     this.#busy = false;
     P.position.y += 0.001;
     G.ui.toast('It is behind you. Run!', { icon: 'bell', sub: 'Run towards the camera' });
+  }
+  /** The bell puts on speed: heard, felt, and said in words */
+  #surge() {
+    const p = this.bell.root.position;
+    snd('groan', p);
+    snd('bell_toll', p, { pitch: 1.25 });
+    shake(0.3, 0.6);
+    fx('dust', p.clone().setY(p.y - 2.6), { count: 16, scale: 2.2 });
+    this.hud.warn('It is gaining. Dash!');
   }
   #caught() {
     const P = G.player;

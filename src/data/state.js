@@ -71,7 +71,18 @@ export function parse(text) {
       if (Array.isArray(v)) out[k] = v;
     } else out[k] = v;
   }
-  return out;
+  return sound(out);
+}
+/** Puts right small damage. A party or strays that cannot be read make the whole save unusable, so the one before is used. */
+function sound(s) {
+  const fine = m => plain(m) && typeof m.id === 'string' && Number.isFinite(m.level);
+  if (!s.party.every(fine) || !s.strays.every(fine)) return null;
+  const count = v => (Number.isFinite(v) ? Math.max(0, v) : 0);
+  s.glints = count(s.glints);
+  s.playtime = count(s.playtime);
+  for (const k in s.items) s.items[k] = count(s.items[k]);
+  for (const m of s.party) for (const k of ['hp', 'mp', 'xp']) m[k] = count(m[k]);
+  return s;
 }
 
 const read = k => {
@@ -108,7 +119,7 @@ function keepDamaged(text) {
   if (!read(DAMAGED)) write(DAMAGED, text);
 }
 
-/** The saved game. If it is damaged, the backup is used and the damaged text is kept. */
+/** The saved game. If it is damaged or missing, the backup is used. Damaged text is kept. */
 export function load() {
   const text = read(KEY);
   if (text) {
@@ -117,7 +128,7 @@ export function load() {
     keepDamaged(text);
   }
   const back = read(BACKUP);
-  return text && back ? parse(back) : null;
+  return back ? parse(back) : null;
 }
 export const hasSave = () => !!load();
 

@@ -1,5 +1,6 @@
 // The few browser things the game's rules touch, so they can be tested in plain Node.
 export const store = new Map();
+globalThis.matchMedia ??= () => ({ matches: false });
 globalThis.location ??= { search: '' };
 globalThis.localStorage ??= {
   getItem: k => store.get(k) ?? null,

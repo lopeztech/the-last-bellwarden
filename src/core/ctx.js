@@ -43,6 +43,7 @@ class Bus {
           f(d);
         } catch (e) {
           console.error('bus', t, e);
+          G.fault?.(e, `bus ${t}`);
         }
       }
   }

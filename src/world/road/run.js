@@ -69,7 +69,9 @@ export function record(old, r) {
   return { best, firsts, faster: r.time < was.time };
 }
 
-/** How fast the bell rolls, given how far ahead the runner is. It closes on a leader and never quite forgives a stop. */
-export const bellSpeed = lead => Math.min(9.6, Math.max(5.9, 4.9 + lead * 0.3));
+/** How fast the bell rolls, given how far ahead the runner is. It closes on a leader and never quite forgives a stop.
+ *  In a surge it outruns a run (7.5) but only just a dash (10.5). */
+export const bellSpeed = (lead, surge = false) =>
+  surge ? Math.min(11.6, 9.4 + lead * 0.25) : Math.min(9.6, Math.max(5.9, 4.9 + lead * 0.3));
 export const clock = s =>
   `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}.${Math.floor((s * 10) % 10)}`;

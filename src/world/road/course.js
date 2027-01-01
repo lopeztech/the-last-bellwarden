@@ -194,10 +194,19 @@ export const PIECES = (() => {
   return out;
 })();
 
+/** Stretches where the bell puts on speed. Running holds it off in the first; the later ones need a dash. */
+export const SURGES = [
+  { a: 201, b: 211 },
+  { a: 250, b: 260 },
+  { a: 271, b: 287 },
+  { a: 310, b: 325 },
+];
+export const surging = d => SURGES.some(s => d >= s.a && d < s.b);
+
 /** Best finishing time for each medal, in seconds */
 export const MEDALS = [
-  ['gold', 46],
-  ['silver', 58],
-  ['bronze', 80],
+  ['gold', 38],
+  ['silver', 52],
+  ['bronze', 75],
 ];
 export const medalFor = seconds => MEDALS.find(([, t]) => seconds <= t)?.[0] ?? 'finished';

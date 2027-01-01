@@ -76,6 +76,7 @@ export class UI {
     s.graphics ??= s.quality && s.quality !== 'high' ? s.quality : 'auto';
     if (!G.params.has('q') && s.graphics !== G.gfx.picked) G.gfx.setQuality(s.graphics);
     G.gfx.setSaver(s.frames === 'saver');
+    G.gfx.setMeter(!!s.meter);
     document.documentElement.dataset.text = s.text ?? 'usual';
   }
   setSetting(k, v) {

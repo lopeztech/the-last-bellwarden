@@ -2,6 +2,7 @@
 // Jump numbers are tuned to the contract and checked by /tmp-style tests: 2.6 / 4.6 apex, 6 / 10 / 14 gaps. Change them only together with the level teams.
 import * as THREE from 'three';
 import { G, clamp, damp, dampAngle, lerp, wait } from '../core/ctx.js';
+import { slip } from '../core/trouble.js';
 import { Physics } from '../core/physics.js';
 import { createActor } from './character.js';
 import { CameraRig } from './field/camera.js';
@@ -1171,7 +1172,7 @@ export class Player {
       this.body.velocity.set(0, 0, 0);
       this.prompted = null;
       G.ui.prompt(null);
-      Promise.resolve(f.interact()).catch(e => console.error('interact', f.id, e));
+      Promise.resolve(f.interact()).catch(e => slip(e, `use ${f.id ?? f.kind}`));
     }
   }
   /** 'grass'|'dirt'|'stone'|'wood'|'sand'. Zones may supply surfaceAt(pos) */

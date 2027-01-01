@@ -33,6 +33,11 @@ G.flow = {
     if (this.busy) return;
     if (locked(zoneId)) {
       if (!G.zone) return this.goto(FREE_SPOT.zone, FREE_SPOT.spawn, { cover });
+      this.busy = true; // a parent may have said yes since the game started
+      await checkOwned(1500);
+      this.busy = false;
+    }
+    if (locked(zoneId)) {
       if (!(await G.ui.offer())) return;
     }
     this.busy = true;
@@ -79,7 +84,8 @@ G.flow = {
   async battle(encounter, { advantage = 'normal', arena, source, noFlee, music } = {}) {
     if (this.busy) return { result: 'busy' };
     this.busy = true;
-    const before = G.mode;
+    const before = G.mode,
+      kept = JSON.stringify(G.state);
     let res;
     try {
       res = await this.fight(encounter, { advantage, arena, noFlee }, music);
@@ -90,6 +96,7 @@ G.flow = {
     } catch (e) {
       console.warn('battle', e);
       note(e, `battle ${encounter}`);
+      G.state = JSON.parse(kept); // items used, wounds taken and anything won go back to how they were
       res = { result: 'broken' };
     } finally {
       this.busy = false;
@@ -169,7 +176,7 @@ function step(rawDt) {
   G.input.update(rawDt);
   tickTimers(dt);
   if (G.zone && G.player.zone === G.zone && G.mode !== 'battle' && G.mode !== 'menu' && G.mode !== 'title') {
-    G.zone.update(G.mode === 'dialogue' ? dt : dt);
+    G.zone.update(dt);
     G.player.update(dt);
   }
   if (G.mode === 'field') {
@@ -237,7 +244,7 @@ async function boot() {
         last = t;
         return;
       }
-      const held = G.gfx.pacer.held && G.mode !== 'title';
+      const held = G.gfx.pacer.held && (G.mode !== 'title' || G.gfx.pacer.saver);
       if (t - last < (held ? 1000 / 30 - 4 : FASTEST)) return;
       let dt = Math.min(0.1, (t - last) / 1000);
       last = t;
