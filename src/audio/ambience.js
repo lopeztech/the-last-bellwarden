@@ -79,6 +79,14 @@ const ALSO = {
   ending: 'meadow',
 };
 export class Ambience {
+  /** @type {any} */
+  ctx;
+  /** @type {any} */
+  bank;
+  /** @type {any} */
+  out;
+  /** @type {any} */
+  wet;
   constructor(ctx, bank, out, wet) {
     Object.assign(this, { ctx, bank, out, wet });
     this.place = null;

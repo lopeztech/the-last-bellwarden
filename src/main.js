@@ -19,8 +19,7 @@ import { reached, waiting } from './data/vows.js';
 import { checkOwned, locked, FREE_SPOT } from './core/edition.js';
 import { RELEASE } from './version.js';
 
-window.G = G;
-window.THREE = THREE;
+Object.assign(window, { G, THREE });
 if (RELEASE) G.params.delete('dev');
 const ZONES = { ...PLACES, dash: SkyRun },
   P = G.params;
@@ -28,7 +27,7 @@ const ZONES = { ...PLACES, dash: SkyRun },
 G.flow = {
   busy: false,
   /** Leave the current zone and enter another at a named spawn */
-  async goto(zoneId, spawn = 'default', { cover = 'fade', scene } = {}) {
+  async goto(zoneId, spawn = 'default', { cover = 'fade', scene } = /** @type {any} */ ({})) {
     if (this.busy) return;
     if (locked(zoneId)) {
       if (!G.zone) return this.goto(FREE_SPOT.zone, FREE_SPOT.spawn, { cover });
@@ -83,7 +82,7 @@ G.flow = {
     if (!scene) G.ui.zoneCard(z.title); // a scene ends with the goal instead
   },
   /** Run a battle over the current field. source is the field enemy entity (removed on win). Returns the battle result. */
-  async battle(encounter, { advantage = 'normal', arena, source, noFlee, music } = {}) {
+  async battle(encounter, { advantage = 'normal', arena, source, noFlee, music } = /** @type {any} */ ({})) {
     if (this.busy) return { result: 'busy' };
     this.busy = true;
     const before = G.mode,

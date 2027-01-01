@@ -439,7 +439,7 @@ function cardGeometry(cards, r) {
   g.computeBoundingBox();
   return g;
 }
-function blobCards(blobs, r, { per = 26, size = 1, core = null } = {}) {
+function blobCards(blobs, r, { per = 26, size = 1, core = null } = /** @type {any} */ ({})) {
   const out = [],
     c = new THREE.Vector3();
   let cy0 = Infinity,
@@ -879,6 +879,7 @@ function sprout() {
         pb = b;
       });
     },
+    /** @param {number | number[]} glow */
     lathe(prof, seg, cols, ox = 0, oy = 0, oz = 0, glow = 0, w = 0, tilt = 0) {
       const b = P.length / 3;
       prof.forEach(([r, y], j) => {

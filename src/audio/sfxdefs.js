@@ -125,8 +125,17 @@ const shards = (b, R, { at = 0, dur = 0.5, n = 16, lo = 1400, hi = 5200, amp = 0
   }
   return b;
 };
-const tone = (b, { at = 0, dur = 0.2, f, env, wave = 'tri', amp = 0.4 }) =>
-  osc(b, SR, { at, dur, f, env: env ?? hump(0.01, dur * 0.3, dur * 0.6), wave, amp });
+const tone = (
+  b,
+  /** @type {{at?: number, dur?: number, f: any, env?: (t: number) => number, wave?: string, amp?: number}} */ {
+    at = 0,
+    dur = 0.2,
+    f,
+    env,
+    wave = 'tri',
+    amp = 0.4,
+  },
+) => osc(b, SR, { at, dur, f, env: env ?? hump(0.01, dur * 0.3, dur * 0.6), wave, amp });
 const creak = (b, R, { at = 0, dur = 0.5, f0 = 180, f1 = 260, amp = 0.4 }) => {
   const t = secs(dur, SR);
   let p = 0;

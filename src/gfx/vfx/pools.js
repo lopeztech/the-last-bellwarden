@@ -811,7 +811,7 @@ export class Flames extends Pool {
       return;
     }
     if (!n) this.a[3] = 0;
-    this.had = n;
+    this.had = n > 0;
     const ib = this.ib;
     ib.updateRanges.length = 0;
     this.r0.start = 0;
@@ -869,7 +869,7 @@ export class Ribbons {
     this.mesh.userData.noCollide = true;
     this.mesh.raycast = () => {};
     this.n = 0;
-    this.had = 0;
+    this.had = false;
     this.ranges = [g.attributes.position, g.attributes.a0, g.attributes.a1].map(at => ({
       at,
       r: { start: 0, count: 0 },

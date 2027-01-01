@@ -396,7 +396,12 @@ await packed('dist-app', UPRIGHT, 22, store(false));
 
 await packed('dist-page', { ...PHONE, hasTouch: false, isMobile: false }, 45, async ({ page, is, until, start }) => {
   await start('dev=1&zone=undercroft');
-  await until(`document.querySelector('.intro')`, 'confirm');
+  await page.evaluate(() => [...document.querySelectorAll('.titem')][1].click());
+  await until(`document.querySelector('.advc')`);
+  await page.evaluate(() =>
+    [...document.querySelectorAll('.advc .btn')].find(b => b.textContent === 'New game').click(),
+  );
+  await until(`document.querySelector('.intro')`);
   await until(`G.zone && !document.querySelector('.intro:not(.leaving)')`, 'cancel');
   await until(`G.state.flags.opened_eyes && G.mode === 'field' && !G.flow.busy`, 'confirm');
   is(

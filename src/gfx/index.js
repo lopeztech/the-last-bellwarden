@@ -122,6 +122,8 @@ const seen = new WeakSet(),
   _s2 = new THREE.Vector2();
 
 export class Gfx {
+  /** @type {any} */
+  _cm;
   constructor(canvas) {
     const r =
       (this.renderer =

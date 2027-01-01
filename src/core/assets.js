@@ -23,7 +23,7 @@ export class Assets {
     for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i);
     return this.loader.parseAsync(b.buffer, BASE);
   }
-  async loadAll(onProgress = () => {}) {
+  async loadAll(onProgress = (/** @type {number} */ _) => {}) {
     this.manifest = await (await fetch(BASE + 'manifest.json')).json();
     const jobs = [];
     let done = 0;
@@ -62,7 +62,7 @@ export class Assets {
     await Promise.all(jobs);
   }
   /** Clone of a prop, feet/base at origin. Prefixes: d_ dungeon, m_ medieval (tiny: scale ~x6-8), h_ halloween, w_ / ws_ weapons. */
-  prop(id, { scale = 1, pos, yaw = 0, shadow = true } = {}) {
+  prop(id, { scale = 1, pos, yaw = 0, shadow = true } = /** @type {any} */ ({})) {
     const s = this.props.get(id);
     if (!s) {
       console.warn('no prop', id);
@@ -85,7 +85,7 @@ export class Assets {
     return this.manifest.props[id]?.size;
   }
   /** One draw call per submesh for many copies. matrices: THREE.Matrix4[]. Returns a Group of InstancedMesh. */
-  instances(id, matrices, { shadow = true, material } = {}) {
+  instances(id, matrices, { shadow = true, material } = /** @type {any} */ ({})) {
     const s = this.props.get(id),
       g = new THREE.Group();
     g.name = 'inst_' + id;

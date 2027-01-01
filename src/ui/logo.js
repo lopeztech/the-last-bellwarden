@@ -69,14 +69,14 @@ function set(text) {
   return { list, width: x };
 }
 let uid = 0;
-export function logo({ anim = true } = {}) {
+export function logo({ anim = true } = /** @type {any} */ ({})) {
   const k = 'bl' + uid++,
     small = 0.52,
     top = set(TITLE[0].toUpperCase()),
     big = set(TITLE[1].toUpperCase()),
     left = (big.width - top.width * small) / 2,
     right = left + top.width * small,
-    draw = ([d, x], place) =>
+    draw = (/** @type {any[]} */ [d, x], place) =>
       d && `<path class="lt" fill-rule="${HOLED.has(d) ? 'evenodd' : 'nonzero'}" transform="${place(x)}" d="${d}"/>`;
   const glyphs =
     top.list.map(g => draw(g, x => `translate(${left + x * small} -92) scale(${small})`)).join('') +

@@ -5,7 +5,7 @@
   "description": "Developer checks only. The game itself has no build step and no runtime packages.",
   "scripts": {
     "format": "prettier --write src tools eslint.config.js",
-    "check:code": "prettier --check src tools eslint.config.js && eslint src tools && node tools/check/modules.mjs && node tools/check/adapt.mjs && node --test tools/test/*.test.mjs",
+    "check:code": "prettier --check src tools eslint.config.js && eslint src tools && node tools/check/modules.mjs && node tools/check/types.mjs && node tools/check/adapt.mjs && node --test tools/test/*.test.mjs",
     "check:assets": "node tools/check/assets.mjs",
     "check:play": "node tools/build.mjs --page && node tools/check/play.mjs",
     "build": "node tools/build.mjs",
@@ -24,6 +24,7 @@
     "globals": "17.15.1",
     "meshoptimizer": "1.3.0",
     "playwright": "1.63.0",
-    "prettier": "3.10.3"
+    "prettier": "3.10.3",
+    "typescript": "5.9.3"
   }
 }

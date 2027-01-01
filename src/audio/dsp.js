@@ -253,7 +253,13 @@ const formant = (f, list) => {
 
 // ---- time-domain generators (all ADD into b) ------------------------------------------------------------------------
 /** Decaying partials. list: [ratio, amp, t60, detuneHz?]; each may beat against a twin for life */
-export function partials(b, sr, f, list, { at = 0, amp = 1, R = null, beat = 0, a = 0.0008 } = {}) {
+export function partials(
+  b,
+  sr,
+  f,
+  list,
+  { at = 0, amp = 1, R = null, beat = 0, a = 0.0008 } = /** @type {any} */ ({}),
+) {
   const s0 = Math.floor(at * sr),
     na = Math.max(1, a * sr);
   for (const [r, am, t60, det = 0] of list) {
@@ -313,7 +319,20 @@ export function osc(b, sr, { at = 0, dur, f, env, wave = 'sine', amp = 1, ph = 0
   return b;
 }
 /** Filtered noise burst. f: Hz | t=>Hz */
-export function noise(b, sr, R, { at = 0, dur, f = 1000, q = 0.8, type = 'bp', env, amp = 1 }) {
+export function noise(
+  b,
+  sr,
+  R,
+  /** @type {{at?: number, dur: number, f?: number | ((t: number) => number), q?: number, type?: string, env?: (t: number) => number, amp?: number}} */ {
+    at = 0,
+    dur,
+    f = 1000,
+    q = 0.8,
+    type = 'bp',
+    env,
+    amp = 1,
+  },
+) {
   const n = Math.floor(dur * sr),
     t = new Float32Array(n);
   for (let i = 0; i < n; i++) t[i] = R.n();
@@ -336,7 +355,7 @@ export const hump = (a, h, r) => t =>
         : 0; // smooth rise, hold, smooth fall
 export const glide = (a, b, d) => t => a * (b / a) ** Math.min(1, t / d);
 /** Plucked string (Karplus-Strong). t60 seconds, bright 0..1, pos pluck point 0..1 */
-export function pluck(R, sr, f, dur, { t60 = 3, bright = 0.5, pos = 0.18, soft = 3000 } = {}) {
+export function pluck(R, sr, f, dur, { t60 = 3, bright = 0.5, pos = 0.18, soft = 3000 } = /** @type {any} */ ({})) {
   const n = Math.floor(dur * sr),
     b = new Float32Array(n),
     s = 0.5 - 0.46 * bright,
@@ -393,7 +412,7 @@ export function blown(
     trem = 0.1,
     delay = 0.45,
     voices = [0],
-    bright = () => 1,
+    bright = (/** @type {number} */ _) => 1,
     amp = t => Math.min(1, t / 0.05),
     breath = 0,
     breathF = 2,

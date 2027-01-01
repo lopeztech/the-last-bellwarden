@@ -57,7 +57,7 @@ export class Hud {
     b.on('glints', d => {
       this.addT = 0.9;
       this.pend = (this.pend ?? 0) + d.n;
-      this.wake('gl');
+      this.wake();
       if (d.n > 0) {
         this.plus.textContent = '+' + this.pend;
         this.plus.classList.remove('go');
@@ -178,7 +178,7 @@ export class Hud {
     this.pr.innerHTML = `<span class="pg">${glyph(o.action ?? 'interact')}</span><b>${esc(o.text)}</b>`;
     this.pr.classList.add('on');
   }
-  toast(text, { icon: ic, sub, kind = '' } = {}) {
+  toast(text, { icon: ic, sub, kind = '' } = /** @type {any} */ ({})) {
     const svg = ITEMS[ic]
       ? art(ITEMS[ic].icon)
       : ({ chime: icon('chime'), gear: icon('gear') }[ic] ??
