@@ -42,7 +42,8 @@ export class DashHud {
       'div.dtop',
       h('div.dcount', h('span', { html: icon('glint') }), this.count),
       h('div.dway', this.fill, ...this.stars),
-      h('button.dpause', { 'aria-label': 'Pause', onclick: onPause }, h('i')),
+      // at the first touch: a click comes late, and a phone may swallow one that follows a swipe
+      h('button.dpause', { 'aria-label': 'Pause', onpointerdown: onPause, onclick: onPause }, h('i')),
     );
     this.el = h('div.dash', h('div.dedge'), this.top, this.gifts, this.line, this.teach, this.open);
     G.ui.root.prepend(this.el);

@@ -920,7 +920,8 @@ check(
     const at = await page.evaluate(() => G.zone.run.d);
     await sim(page, 1);
     await reach('the pause card');
-    assert(await page.evaluate(d => G.mode === 'menu' && G.zone.run.d === d, at), 'the run goes on while paused');
+    const paused = await page.evaluate(() => [G.mode, G.zone.run.d, G.zone.run.state]);
+    assert(paused[0] === 'menu' && paused[1] === at, `the run goes on while paused: from ${at} to ${paused}`);
     await F.tap('.dcard .btn', 'Keep running');
     assert(await page.evaluate(() => G.mode === 'field'), 'the run did not go on');
     await page.evaluate(() => dispatchEvent(new Event('blur'))); // a call comes in
