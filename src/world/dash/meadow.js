@@ -37,6 +37,7 @@ const GRASS = {
 };
 /** One unbroken stretch of the ridge. Every face has one colour, so the tracks have clean edges. */
 export function ridge(road, a, b, seed, tones = GRASS) {
+  /** @type {[number, number, string?][]} */
   const half = [
     [0, 0, 'dirt'],
     [TRACK, 0, 'mid'],

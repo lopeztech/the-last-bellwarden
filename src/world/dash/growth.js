@@ -82,7 +82,7 @@ function clean(s) {
 }
 /** Text of a record to a record. Anything unreadable in it is as good as new. */
 export function parse(text, paid = false) {
-  const out = { ...fresh(), ...(paid && { paid }) };
+  const out = { ...fresh(), ...(paid && { paid: Boolean(paid) }) };
   let s;
   try {
     s = JSON.parse(text);

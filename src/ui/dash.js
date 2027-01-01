@@ -182,7 +182,7 @@ export class DashHud {
 }
 
 /** Shows a card over the run and resolves to what was pressed */
-export function card(build, { back } = {}) {
+export function card(build, { back } = /** @type {{ back?: string }} */ ({})) {
   return new Promise(done => {
     const was = G.mode;
     G.mode = 'menu';
@@ -398,7 +398,7 @@ const LOOKS = {
 const way = (id, name, text, end, more) =>
   h('button.dextra', { nav: true, onclick: () => end(id) }, h('b', name), h('small', text), more);
 /** The roads, highest last. Resolves to the id of the one picked, 'day' or 'long' for a run of another kind, or null. day: what today brings. fresh: a road that has only just opened */
-export const mapCard = ({ kept, here, day, fresh, openAll }) =>
+export const mapCard = ({ kept, here, day, fresh = null, openAll = false }) =>
   card(
     (box, end) => {
       box.append(

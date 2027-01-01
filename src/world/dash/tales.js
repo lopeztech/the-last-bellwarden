@@ -95,7 +95,7 @@ const BEATEN = [
 ];
 /** [who, what they say, ...] for the card after a run: the story goes on with the `n`th finish of a road, and a lost run, the `n`th try, has lines of its own.
  * past: a road further up has been finished, so the lines of this one would come too late. home: the story is over. */
-export const tale = (road, n, won, { past, home } = {}) =>
+export const tale = (road, n, won, { past, home } = /** @type {{ past?: boolean, home?: boolean }} */ ({})) =>
   home && (!['nest', 'pass'].includes(road) || n > 5 || (road === 'pass' && !won)) && !(road === 'nest' && !won)
     ? (won ? RACE : BEATEN)[n % (won ? RACE : BEATEN).length]
     : won
