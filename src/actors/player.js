@@ -1295,9 +1295,11 @@ export class Player {
         -1,
         1,
       );
-      c.head.rotateY(a * 0.75 * this.lookT);
+      c.nudge(c.head, 0, a * 0.75 * this.lookT);
     } else if (this.idleT > 3 && c.head)
-      c.head.rotateY(
+      c.nudge(
+        c.head,
+        0,
         Math.sin(G.time.now * 0.55) * 0.4 * clamp((this.idleT - 3) / 2) * (Math.sin(G.time.now * 0.23) > 0 ? 1 : 0.2),
       );
     c.root.visible = !(this.invuln > 0 && !this.rollInv && G.mode === 'field' && Math.sin(G.time.now * 44) > 0.25);
@@ -1309,6 +1311,7 @@ export class Player {
     this.gw = damp(this.gw ?? 0, this.gliding ? 1 : 0, this.gliding ? 14 : 10, dt);
     if (this.gw < 0.01) return;
     const c = this.char;
+    for (const n of ['upperarm.l', 'upperarm.r', 'lowerarm.l', 'lowerarm.r']) if (c.bone(n)) c.nudge(c.bone(n));
     for (const s of ['l', 'r']) {
       const u = c.bone('upperarm.' + s),
         l = c.bone('lowerarm.' + s);
@@ -1321,7 +1324,7 @@ export class Player {
       ['upperleg.l', Math.sin(t) * 0.18 + 0.12],
       ['upperleg.r', Math.sin(t + 2) * 0.18 + 0.12],
     ])
-      c.bone(n)?.rotateX(a * this.gw);
+      if (c.bone(n)) c.nudge(c.bone(n), a * this.gw);
   }
   #footsteps(clip, dt, sp) {
     const a = this.char.current;

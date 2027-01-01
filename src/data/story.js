@@ -8,9 +8,11 @@ import { QUESTS, featherCount } from './quests.js';
 import { WATCHES, stood, nextWatch, watchesStood } from './watches.js';
 import { ENCOUNTERS } from './encounters.js';
 import { STRAY_IDS } from './strays.js';
+import { LOOKS } from './looks.js';
 import { slip } from '../core/trouble.js';
 export { QUESTS };
 
+const villager = id => ({ npc: id, actor: LOOKS[id].actor, opts: LOOKS[id].actorOpts });
 /** Who can speak. pitch = voice blip, colour = nameplate, look = which 3D head to photograph */
 export const CAST = {
   bram: { name: 'Bram', pitch: 1, color: '#7fb2ff', look: { actor: 'knight' } },
@@ -20,26 +22,22 @@ export const CAST = {
     name: 'Elder Maren',
     pitch: 0.84,
     color: '#9fe0c0',
-    look: { npc: 'maren', actor: 'mage', opts: { recolor: { from: 235, width: 70, to: 158, sat: 0.55, light: 1.15 } } },
+    look: villager('maren'),
   },
-  tobin: { name: 'Tobin', pitch: 0.92, color: '#ffd166', look: { npc: 'tobin', actor: 'barbarian' } },
-  pell: { name: 'Pell', pitch: 1.75, color: '#8fe3ff', look: { npc: 'pell', actor: 'villager' } },
+  tobin: { name: 'Tobin', pitch: 0.92, color: '#ffd166', look: villager('tobin') },
+  pell: { name: 'Pell', pitch: 1.75, color: '#8fe3ff', look: villager('pell') },
   isolde: {
     name: 'Isolde',
     pitch: 1.05,
     color: '#ff9fb0',
-    look: {
-      npc: 'isolde',
-      actor: 'villager',
-      opts: { recolor: { from: 135, width: 60, to: 345, sat: 0.7, light: 1.05 } },
-    },
+    look: villager('isolde'),
   },
-  gruff: { name: 'Gruff', pitch: 0.62, color: '#c3ccd8', look: { npc: 'gruff', actor: 'barbarian' } },
+  gruff: { name: 'Gruff', pitch: 0.62, color: '#c3ccd8', look: villager('gruff') },
   wick: {
     name: 'Wick',
     pitch: 0.74,
     color: '#d7e38a',
-    look: { npc: 'wick', actor: 'villager', opts: { recolor: { from: 135, width: 60, to: 75, sat: 0.5, light: 0.8 } } },
+    look: villager('wick'),
   },
   ghost: { name: 'Ambrose', pitch: 0.96, color: '#bfeee9', look: { npc: 'ghost', actor: 'skel_minion' } },
   marshal: { name: 'The Grave Marshal', pitch: 0.55, color: '#ff8f7d', look: { actor: 'skel_warrior' } },

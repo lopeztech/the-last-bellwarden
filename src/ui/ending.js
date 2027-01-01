@@ -1,4 +1,5 @@
 // OWNER: UI/story team. The bell rings, the islands rise, the rope is handed over, credits.
+import { LOOKS } from '../data/looks.js';
 import * as THREE from 'three';
 import { G, wait, tween, ease, lerp } from '../core/ctx.js';
 import { h, hint, Nav } from './dom.js';
@@ -31,10 +32,7 @@ export async function runEnding(ui) {
     odile: d.add('mage', 3.4, 0.3, Math.PI + 0.1),
     bram: d.add('knight', 5.6, 0.1, Math.PI + 0.02, { at: 0.5 }),
     sable: d.add('rogue', 7.7, 0.6, Math.PI - 0.15, { at: 0.9 }),
-    maren: d.add('villager', 0.6, 1.4, Math.PI - 0.5, {
-      at: 0.3,
-      recolor: { from: 135, width: 60, to: 275, sat: 0.4, light: 1.2 },
-    }),
+    maren: d.add(LOOKS.maren.actor, 0.6, 1.4, Math.PI - 0.5, { at: 0.3, ...LOOKS.maren.actorOpts }),
   };
   const from = { p: new THREE.Vector3(9.5, 3.2, 11), l: new THREE.Vector3(5.8, 4.2, -3) },
     look = from.l.clone();

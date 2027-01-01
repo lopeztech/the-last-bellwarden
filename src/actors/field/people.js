@@ -23,8 +23,7 @@ export function lookAt(actor, yaw, target, st, dt, amt = 1) {
   st.x = damp(st.x ?? 0, tx, 6, dt);
   const h = actor.head;
   if (h?.isBone) {
-    h.rotateY(st.y * 0.8);
-    h.rotateX(st.x);
+    actor.nudge(h, st.x, st.y * 0.8);
   } else if (h) {
     h.rotation.y = st.y * 0.7;
   }
