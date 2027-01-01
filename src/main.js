@@ -269,11 +269,13 @@ async function boot() {
     };
     requestAnimationFrame(loop);
     await checkOwned();
+    document.body.classList.add('upright'); // the title can be read either way up
     document.getElementById('boot').remove();
     G.ready = true;
     G.bus.emit('ready');
     // ?dev=1&zone=undercroft&spawn=hall&battle=enc&party=all&flags=a,b jumps straight in
     if (P.has('dev')) {
+      document.body.classList.remove('upright');
       const party = (P.get('party') ?? 'bram,odile,sable').split(',');
       party.forEach(joinParty);
       (P.get('flags') ?? '')
@@ -290,6 +292,7 @@ async function boot() {
     G.mode = 'title';
     G.audio.music('title');
     const pick = takeResume() && hasSave() ? 'continue' : await G.ui.title();
+    if (pick !== 'run') document.body.classList.remove('upright');
     const settings = G.state.settings;
     if (pick === 'run') {
       G.state = { ...newState(), settings };

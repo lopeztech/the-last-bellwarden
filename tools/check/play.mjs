@@ -728,17 +728,29 @@ check(
             );
         }
       }, what);
+    // watched from the first frame, because the loading screen once asked for the phone to be turned
+    await page.addInitScript(() => {
+      window.turned = [];
+      const watch = () => {
+        const e = document.querySelector('.turnme');
+        if (e && getComputedStyle(e).display !== 'none') window.turned.push(window.G?.mode ?? 'loading');
+        requestAnimationFrame(watch);
+      };
+      watch();
+    });
+    const notTurned = async when => {
+      const seen = await page.evaluate(() => [...new Set(window.turned)]);
+      assert(!seen.length, `${when}, the game asked for the phone to be turned: ${seen}`);
+    };
     await open(page, '', 'light');
     await simUntil(page, `document.querySelector('.titem')`, { what: 'the title menu' });
     await sim(page, 1);
-    assert(
-      await page.evaluate(() => getComputedStyle(document.querySelector('.turnme')).display === 'none'),
-      'the title should not ask for the phone to be turned',
-    );
+    await notTurned('up to the title');
     await reach('the title');
     await still(page, 'run-title');
     await F.tap('.titem', 'Sky Run');
     await simUntil(page, `G.zone?.id === 'dash' && G.mode === 'field' && !G.flow.busy`, { what: 'the Sky Run' });
+    await notTurned('on the way into the run');
     await sim(page, 1);
     await still(page, 'run-ready');
     assert(await page.evaluate(() => G.zone.run.state === 'ready'), 'the run should wait for a tap');

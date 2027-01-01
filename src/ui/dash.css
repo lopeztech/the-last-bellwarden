@@ -2,6 +2,7 @@
 :root {
   --st: env(safe-area-inset-top, 0px);
 }
+body:has(#boot) .turnme,
 body.upright .turnme {
   display: none;
 }
