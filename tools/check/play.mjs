@@ -877,6 +877,28 @@ check(
     await notTurned('up to the title');
     await reach('the title');
     await still(page, 'run-title');
+    const face = await page.evaluate(() => {
+      let head = null;
+      G.scene.updateMatrixWorld(true);
+      G.scene.traverse(o => (head ??= o.isBone && o.name === 'head' ? o : null));
+      const at = head.localToWorld(new THREE.Vector3(0, 0.5, 0)),
+        front = head
+          .localToWorld(new THREE.Vector3(0, 0.5, 1))
+          .sub(at)
+          .normalize(),
+        toUs = G.camera.position.clone().sub(at).normalize(),
+        p = at.clone().project(G.camera);
+      return {
+        x: ((p.x + 1) / 2) * innerWidth,
+        y: ((1 - p.y) / 2) * innerHeight,
+        facing: front.dot(toUs),
+        menu: document.querySelector('.titem').getBoundingClientRect().top,
+      };
+    });
+    assert(
+      face.x > 50 && face.x < 350 && face.y > 200 && face.y < face.menu && face.facing > 0.5,
+      `the title should show Leo's face, clear of the name and the menu: ${JSON.stringify(face)}`,
+    );
     await F.tap('.titem', 'Sky Run');
     await simUntil(page, `G.zone?.id === 'dash' && G.mode === 'field' && !G.flow.busy`, { what: 'the Sky Run' });
     await notTurned('on the way into the run');
@@ -911,6 +933,13 @@ check(
       }),
       'a swipe to the right should move Leo to the right of the screen',
     );
+    const lane = (await did())[0];
+    await F.swipe(200, 600, -16, 2);
+    assert(
+      (await did()).join() === [lane - 1, false, false].join(),
+      'a short flick to the left should be a step, not a jump',
+    );
+    await F.swipe(200, 600, 16, 2);
     await F.swipe(200, 600, 6, -60);
     assert((await did())[1], 'a swipe up did not jump');
     await sim(page, 0.8);

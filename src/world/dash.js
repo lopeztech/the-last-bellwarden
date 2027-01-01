@@ -16,7 +16,7 @@ import { Swipes } from '../ui/swipes.js';
 import { checkOwned, locked } from '../core/edition.js';
 import { layOut, roadOf, ROADS, LANE, FINISH, START, GIFTS } from './dash/course.js';
 import { Dash } from './dash/rules.js';
-import { load, keep, settle, offers, choose } from './dash/growth.js';
+import { load, keep, friendship, settle, offers, choose } from './dash/growth.js';
 import { CAPES, SHELVES, worn } from './dash/wardrobe.js';
 import { ADVENTURE } from '../adventure.js';
 import { hurdles, glintSwarm } from './dash/build.js';
@@ -42,6 +42,7 @@ export class SkyRun extends Zone {
     const way = (this.way = roadOf(this.kept.road)),
       place = PLACES[way.id];
     this.preset = place.preset;
+    this.music = place.music ?? this.music;
     place.build(this, way);
     solidBox(this, this.#at(START, 0, -0.5), V(12, 1, 12));
     this.hurdles = hurdles(this, way, place.shapes, place.paints);
@@ -83,6 +84,7 @@ export class SkyRun extends Zone {
       this.kept.ranks,
       this.kept.learned,
       this.kept.runs ? 0 : 1,
+      Object.fromEntries(Object.keys(this.kept.strays).map(id => [id, friendship(this.kept, id)])),
     );
     for (const p of this.pals) this.#sendOff(p);
     this.pals = [];
@@ -90,6 +92,7 @@ export class SkyRun extends Zone {
     this.mother.fresh();
     this.home?.fresh();
     this.toast.grow(this.kept.ranks);
+    G.audio.music(this.music); // the nest ends on another song
     this.#dress();
     this.chain = { n: 0, t: -9 };
     this.view.cut = true;
@@ -245,6 +248,10 @@ export class SkyRun extends Zone {
       shake(0.2, 0.2);
       this.#smash(n);
       this.hud.say('Saved!');
+    }
+    if (n.what === 'mended') {
+      snd('toast_cheep', p);
+      this.hud.say('His shell has mended');
     }
     if (n.what === 'smash') {
       this.toast.do('Fire', 0.9);
@@ -504,6 +511,7 @@ export class SkyRun extends Zone {
       won = R.state === 'done',
       P = G.player;
     if (won) {
+      if (this.home) G.audio.music('ending', { fade: 1.5 });
       snd('puzzle_solved');
       fx('levelup', P.position);
       this.toast.do('Cheer', 2.4);

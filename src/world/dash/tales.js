@@ -1,4 +1,5 @@
 // One beat of story after each run, of three lines at most. It is on the card that is shown anyway, so it never holds the next run up.
+// The first three on each road carry the story, because the third finish opens the next road.
 const BEATS = {
   sunset: [
     ['Toast', 'Mama!', 'Leo', "I'm not your mama. That's your mama."],
@@ -9,30 +10,30 @@ const BEATS = {
   ],
   // why her fire misses comes out here, before anything is asked of the player's purse
   meadow: [
-    ['Pell', 'Toast ate a scarecrow.', 'Leo', 'Was it on fire?', 'Pell', 'It is now.'],
     ['Maren', 'Odd. Every side path is burnt shut. Only the road up is left.'],
+    ['Odile', 'Something is following the dragon.', 'Leo', 'Another dragon?', 'Odile', 'No. Something with no shadow.'],
     ['Leo', "She could have caught us ten times. She isn't hunting us.", 'Maren', 'No, love. She is walking you home.'],
+    ['Pell', 'Toast ate a scarecrow.', 'Leo', 'Was it on fire?', 'Pell', 'It is now.'],
     [
       'Sable',
       'If someone dropped an egg, hypothetically, would they be in trouble?',
       'Odile',
       'Hypothetically, hold out your hands.',
     ],
-    ['Odile', 'Something is following the dragon.', 'Leo', 'Another dragon?', 'Odile', 'No. Something with no shadow.'],
   ],
   vault: [
-    ['Pell', 'Who leaves axes swinging in a cellar?', 'Odile', 'Someone who has lost a key and his temper.'],
     ['Sable', 'All right. It was me. I took the egg. Then I dropped it on Leo.', 'Leo', 'From how high?'],
     ['Toast', 'Dark man.', 'Leo', 'What dark man?', 'Maren', 'He has no shadow, and he wants yours, small one.'],
     ['Maren', 'Her fire kept him off the road. We ran indoors, where she cannot reach.', 'Leo', 'Ah.'],
+    ['Pell', 'Who leaves axes swinging in a cellar?', 'Odile', 'Someone who has lost a key and his temper.'],
     ['Pell', 'She has torn the roof open.', 'Leo', 'For us?', 'Maren', 'For him.'],
   ],
   storm: [
-    ['Pell', 'The lightning is aiming at you.', 'Leo', 'I had noticed.'],
     ['Odile', 'That is no weather. Somebody is throwing it.', 'Leo', 'Who throws weather?'],
     ['Maren', 'The Hollow Warden. He ran out of fire an age ago. He wants Toast to light him again.', 'Toast', 'No.'],
-    ['Sable', 'He paid me for the egg. I am giving the money back.', 'Odile', 'To whom?', 'Sable', 'You are no help.'],
     ['Leo', 'She put her wing over us. In the worst of it.', 'Toast', 'Mama.', 'Leo', 'Yes. That one is.'],
+    ['Sable', 'He paid me for the egg. I am giving the money back.', 'Odile', 'To whom?', 'Sable', 'You are no help.'],
+    ['Pell', 'The lightning was aiming at you.', 'Leo', 'I had noticed.'],
   ],
   nest: [
     ['Toast', 'Mama!', 'Leo', 'Go on, then. Go to her.', 'Toast', 'Mama. Leo. Both.'],

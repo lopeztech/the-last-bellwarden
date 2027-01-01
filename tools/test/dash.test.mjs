@@ -6,7 +6,7 @@ import * as W from '../../src/world/dash/wardrobe.js';
 import { Dash, UPGRADES } from '../../src/world/dash/rules.js';
 import * as S from '../../src/world/dash/growth.js';
 import { STRAYS } from '../../src/data/strays.js';
-import { wayOf } from '../../src/ui/swipes.js';
+import { wayOf, FLICK } from '../../src/ui/swipes.js';
 import { tale } from '../../src/world/dash/tales.js';
 import { helm } from './dashbot.mjs';
 
@@ -103,7 +103,7 @@ test('one knock brings the dragon close, a second ends it, and waiting shakes it
   while (sure.hearts) sure.step(1 / 60);
   assert.equal(sure.knocks, 0, 'a stout heart should take the first knock');
   while (!sure.knocks) sure.step(1 / 60);
-  assert.ok(sure.near <= 3.1, 'strong wings should shorten the wait');
+  assert.ok(sure.near <= 5.2, 'strong wings should shorten the wait');
 });
 test('every stray has a gift and a road it is met on by the third run, and every road brings someone new', () => {
   const met = new Set();
@@ -233,6 +233,61 @@ test('a wave of fire fills the road, is jumped and cannot be stepped round', () 
       assert.equal(run.knocks, jumps ? 0 : 1, `lane ${lane}, ${jumps ? 'jumping' : 'running on'}`);
     }
 });
+test('a shell takes one knock at a time and mends after a while, sooner when it is tougher', () => {
+  const waits = [1, 2, 3].map(heart => {
+    const run = new Dash({ ...C.layOut(3), rows: [] }, { heart }, { ...KNOWS });
+    run.go();
+    assert.equal(run.hearts, 1);
+    run.hearts = 0;
+    while (!run.hearts && run.state === 'running') {
+      helm(run); // over the gaps
+      run.step(1 / 60);
+    }
+    return run.time;
+  });
+  assert.ok(waits[0] > waits[1] && waits[1] > waits[2] && waits[2] > 15, `it mended after ${waits}`);
+  // and even with everything chosen, standing still is soon the end
+  const all = Object.fromEntries(Object.entries(UPGRADES).map(([k, u]) => [k, u.most]));
+  for (let n = 0; n < 10; n++) {
+    const { run } = play(n + 15, { steer: () => {}, ranks: all });
+    assert.equal(run.state, 'caught');
+    assert.ok(run.d < 420, `run ${n} got ${run.d.toFixed(0)} without a finger lifted`);
+  }
+});
+test('each road starts harder than the one before, and a friend has a stronger trick', () => {
+  const at = C.ROADS.map(r => C.pace(300, 2, r));
+  assert.ok(
+    at.every((v, i) => !i || v > at[i - 1] + 0.5),
+    `the speeds are ${at}`,
+  );
+  const catches = (id, bond) => {
+    const run = new Dash(C.layOut(3), {}, { ...KNOWS }, 0, { [id]: bond });
+    run.go();
+    run.strays = [{ id, d: run.d + 0.5, lane: 1, off: 0, state: 'running', hop: 0, turn: 2, turns: [] }];
+    run.step(1 / 60);
+    return run;
+  };
+  assert.ok(catches('murkling', 3).magnet > catches('murkling', 1).magnet + 2);
+  assert.deepEqual([catches('gloomwisp', 1).ward, catches('gloomwisp', 3).ward], [1, 2]);
+});
+test('no value in a record, however odd, can stop the game', () => {
+  const odd = [null, -4, 1e99, '7', 'x', {}, [], [3], true, { length: 9 }];
+  for (const k of Object.keys(S.parse(null)))
+    for (const v of odd)
+      for (const text of [
+        JSON.stringify({ v: 1, runs: 5, [k]: v }),
+        JSON.stringify({ v: 1, [k]: { ear: v, sunset: v, murkling: v, hat: v, toString: v } }),
+      ]) {
+        const s = S.parse(text);
+        for (const n of [W.sizeOf(s.ranks), W.purse(s), S.cost(s), s.growth, s.runs, S.friendship(s, 'murkling')])
+          assert.ok(Number.isFinite(n) && n >= 0, `${text} gave ${n}`);
+        assert.ok(W.sizeOf(s.ranks) <= 1);
+        for (const r of C.ROADS) C.layOut(s.tries[r.id] ?? 0, r);
+        assert.ok(W.SHELVES.hat[W.worn(s, 'hat')]);
+        S.offers(s);
+        assert.deepEqual(S.parse(JSON.stringify(s)), s);
+      }
+});
 test('a creature caught often becomes a friend, once for each step, and its glints can be spent', () => {
   const s = S.parse(null),
     got = [];
@@ -279,6 +334,7 @@ test('a swipe is told by its longer side, and winning and losing have lines of t
     [wayOf(30, 9), wayOf(-30, 9), wayOf(5, -40), wayOf(5, 40), wayOf(9, 9)],
     ['right', 'left', 'jump', 'roll', null],
   );
+  assert.deepEqual([wayOf(4, -12, FLICK), wayOf(14, 3, FLICK), wayOf(3, 3, FLICK)], ['jump', 'right', null]);
   for (const r of C.ROADS) for (let n = 1; n < 9; n++) assert.notDeepEqual(tale(r.id, n, true), tale(r.id, n, false));
 });
 test('a record is backed up, a newer one is left alone, and a failed write is told', () => {

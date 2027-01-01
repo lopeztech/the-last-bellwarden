@@ -282,13 +282,23 @@ body.dashing .coach {
 }
 .dtale {
   margin: 10px 0 16px;
-  padding: 10px 14px;
+  padding: 6px 12px;
   text-align: left;
   border-left: 3px solid var(--brass);
   background: #ffffff0d;
 }
+#ui .dtale .pt {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: #ffffff1a;
+}
 .dcard .dtale p {
-  margin: 2px 0 !important;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 5px 0 !important;
 }
 .dtale b {
   margin-right: 8px;

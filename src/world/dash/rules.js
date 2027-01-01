@@ -13,7 +13,8 @@ const JUMP = 9.8,
 /** How far behind him her nose is: out of sight, and at his heels */
 export const BEHIND = { far: 17, near: 3.2 };
 const BREATH = 5;
-const NEAR = 9; // seconds she stays close after a knock
+const NEAR = 9, // seconds she stays close after a knock
+  MEND = [0, 40, 26, 16]; // seconds without a knock in which a broken shell grows back, for each step of Tough Shell
 const HEED = 4.6, // a lesson is given this far before what it is about, and the run stands still here until it is done
   HALT = 1.8;
 /** What each kind of hurdle teaches */
@@ -24,19 +25,27 @@ const FALLS = 2.4; // lightning comes down when he is this near
 export const UPGRADES = {
   hands: { name: 'Long Tail', text: 'Toast reaches glints further away', most: 3 },
   ear: { name: 'Strong Wings', text: 'Toast flaps, and you pull ahead sooner', most: 3 },
-  heart: { name: 'Tough Shell', text: 'Toast takes one more knock in every run', most: 3 },
+  heart: { name: 'Tough Shell', text: 'Toast takes a knock for you, and then his shell mends', most: 3 },
   friends: { name: 'Quick Learner', text: "Toast's tricks last longer", most: 3 },
   eyes: { name: 'Bright Eyes', text: 'Every glint is worth a tenth more', most: 5 },
   nose: { name: 'Keen Nose', text: 'Creatures are easier to catch', most: 3 },
 };
 
 export class Dash {
-  /** course from layOut, ranks {upgrade: steps}, learned {side, jump, roll, log}. gift: knocks forgiven on top of those earned */
-  constructor(course, ranks = {}, learned = {}, gift = 0) {
-    Object.assign(this, { course, learned });
+  /** course from layOut, ranks {upgrade: steps}, learned {side, jump, roll, log}. gift: knocks forgiven on top of those earned. bonds {stray: 0..3}: how good a friend each is */
+  constructor(course, ranks = {}, learned = {}, gift = 0, bonds = {}) {
+    Object.assign(this, { course, learned, bonds });
     this.ranks = { hands: 0, ear: 0, heart: 0, friends: 0, eyes: 0, nose: 0, ...ranks };
     Object.assign(this, { state: 'ready', time: 0, d: START, lane: 1, off: 0, h: 0, vy: 0, roll: 0, slow: 0 });
-    Object.assign(this, { near: 0, safe: 0, hearts: this.ranks.heart + gift, ward: false, magnet: 0, ram: 0 });
+    Object.assign(this, {
+      near: 0,
+      safe: 0,
+      hearts: Math.min(1, this.ranks.heart) + gift,
+      mend: 0,
+      ward: 0,
+      magnet: 0,
+      ram: 0,
+    });
     Object.assign(this, {
       glints: 0,
       knocks: 0,
@@ -161,6 +170,11 @@ export class Dash {
       this.act(w);
     }
     this.behind = damp(this.behind, this.near > 0 ? BEHIND.near : BEHIND.far, this.near > 0 ? 3.4 : 0.9, dt);
+    // one shell at a time: two knocks close together are always dangerous
+    if (this.ranks.heart && !this.hearts && this.near <= 0 && (this.mend += dt) >= MEND[this.ranks.heart]) {
+      this.hearts = 1;
+      this.#tell('mended');
+    }
     this.#rows();
     if (this.state !== 'running') return;
     this.#pick();
@@ -231,20 +245,22 @@ export class Dash {
   #knock(what, more) {
     this.lesson = null;
     if (this.ward || this.hearts > 0) {
-      if (this.ward) this.ward = false;
+      this.mend = 0;
+      if (this.ward) this.ward--;
       else this.hearts--;
       this.safe = 1.2;
       this.#tell('saved', { ...more, by: what });
       return;
     }
     this.knocks++;
+    this.mend = 0;
     if (this.near > 0) {
       this.state = 'caught';
       this.behind = 0;
       this.#tell('caught', more);
       return;
     }
-    this.near = NEAR - 2 * this.ranks.ear;
+    this.near = NEAR - 1.3 * this.ranks.ear;
     this.safe = 1.2;
     this.slow = 0.55;
     this.#tell(what, more);
@@ -288,8 +304,10 @@ export class Dash {
       s.state = 'caught';
       this.caught.push(s.id);
       const gift = giftOf(s.id),
-        time = (GIFTS[gift].time ?? 0) + 2 * this.ranks.friends;
-      if (gift === 'ward') this.ward = true;
+        // a friend tries harder: a second and a half more for each step past the first, or a second knock
+        bond = Math.max(0, (this.bonds[s.id] ?? 0) - 1),
+        time = (GIFTS[gift].time ?? 0) + 2 * this.ranks.friends + 1.5 * bond;
+      if (gift === 'ward') this.ward = bond > 1 ? 2 : 1;
       else this[gift] = time;
       this.#tell('catch', { stray: s, gift });
     } else if (ahead < -1) {

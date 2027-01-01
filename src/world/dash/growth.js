@@ -1,6 +1,6 @@
 // What a player keeps between Sky Runs. It has a key of its own, so the adventure's save is never touched.
 import { UPGRADES } from './rules.js';
-import { FINISH, ROADS, roadOf } from './course.js';
+import { FINISH, ROADS, STRAY_KINDS, roadOf } from './course.js';
 import { steps } from './wardrobe.js';
 /** Reaching the end of a road this often opens the next */
 export const TO_OPEN = 3;
@@ -44,6 +44,28 @@ export const friendship = (s, id) => FRIENDS.filter(f => (s.strays[id] ?? 0) >= 
 /** What the next step of Toast's growth takes. A good run is worth about one and a half. */
 export const cost = s => [1, 1.5, 2.2][steps(s.ranks) < 6 ? 0 : steps(s.ranks) < 12 ? 1 : 2];
 
+/** Keeps only what the game knows, as whole numbers that make sense, so that one bad value cannot stop it from starting */
+function clean(s) {
+  const whole = (o, known, most = 1e6) => {
+    const out = {};
+    for (const k of known) {
+      const n = Number.isFinite(o[k]) ? Math.min(most, Math.floor(o[k])) : 0;
+      if (n > 0) out[k] = n;
+    }
+    return out;
+  };
+  const roads = ROADS.map(r => r.id),
+    ranks = {};
+  for (const k in UPGRADES) Object.assign(ranks, whole(s.ranks, [k], UPGRADES[k].most));
+  s.ranks = ranks;
+  s.tries = whole(s.tries, roads);
+  s.ends = whole(s.ends, roads);
+  s.strays = whole(s.strays, STRAY_KINDS);
+  for (const k of ['runs', 'finished', 'glints', 'spent']) s[k] = Math.min(1e9, Math.floor(s[k]));
+  s.best = Math.min(1, s.best);
+  s.growth = Math.min(5, s.growth);
+  s.learned = Object.fromEntries(Object.entries(s.learned).filter(([, v]) => v === true));
+}
 /** Text of a record to a record. Anything unreadable in it is as good as new. */
 export function parse(text) {
   const out = fresh();
@@ -63,8 +85,8 @@ export function parse(text) {
     out.tries = { [ROADS[0].id]: out.runs };
     out.ends = { [ROADS[0].id]: out.finished };
   }
+  clean(out);
   if (!isOpen(out, out.road)) out.road = ROADS[0].id;
-  for (const k in out.ranks) if (!UPGRADES[k]) delete out.ranks[k];
   return out;
 }
 const read = k => {

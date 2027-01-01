@@ -3,7 +3,8 @@ import { G } from '../core/ctx.js';
 import { h, device } from './dom.js';
 import { icon } from './icons.js';
 import { locked } from '../core/edition.js';
-import { strayEl, thingEl } from './stage.js';
+import { portraitEl, strayEl, thingEl } from './stage.js';
+import { castId } from '../data/story.js';
 import { createActor } from '../actors/character.js';
 import { hat } from '../actors/hats.js';
 import { strayName } from '../data/strays.js';
@@ -130,7 +131,7 @@ export class DashHud {
     const now = [
       run.magnet > 0 && ['glint', Math.ceil(run.magnet), GIFTS.magnet.name],
       run.ram > 0 && ['fist', Math.ceil(run.ram), GIFTS.ram.name],
-      run.ward && ['diamond', '', GIFTS.ward.name],
+      run.ward > 0 && ['diamond', run.ward > 1 ? run.ward : '', GIFTS.ward.name],
       run.hearts > 0 && ['heart', run.hearts, UPGRADES.heart.name],
     ].filter(Boolean);
     set('gifts', now.join(), () =>
@@ -212,7 +213,8 @@ export const resultCard = ({ run, kept, closer, further, opened, unsaved, offers
     const extra = Object.values(closer).reduce((n, f) => n + f.glints, 0);
     const lines = tale(run.course.road.id, won ? kept.ends[run.course.road.id] : kept.tries[run.course.road.id], won),
       said = [];
-    for (let i = 0; i < lines.length; i += 2) said.push(h('p', h('b', lines[i]), lines[i + 1]));
+    for (let i = 0; i < lines.length; i += 2)
+      said.push(h('p', portraitEl(castId(lines[i])), h('span', h('b', lines[i]), lines[i + 1])));
     const again = () => {
       foot.replaceChildren(
         h(
@@ -330,11 +332,11 @@ export const mapCard = ({ kept, here, fresh, openAll }) =>
                 h('b', r.name),
                 h(
                   'small',
-                  open
-                    ? locked(`dash:${r.id}`)
-                      ? 'In the full game'
-                      : LOOKS[r.id]
-                    : `Reach the end of ${before.name} ${times(wanting(kept, r.id))}`,
+                  locked(`dash:${r.id}`)
+                    ? 'In the full game'
+                    : open
+                      ? LOOKS[r.id]
+                      : `Reach the end of ${before.name} ${times(wanting(kept, r.id))}`,
                 ),
               ),
               h('span.dpips', ...Array.from({ length: TO_OPEN }, (_, i) => h(i < ends ? 'i.on' : 'i'))),
