@@ -1761,6 +1761,74 @@ export const SFX = {
         { lp: 6500, r: 4, hp: 28 },
       ),
   },
+  dragon_roar: {
+    L: -15,
+    vars: 2,
+    rev: 0.5,
+    near: 14,
+    far: 120,
+    make: R =>
+      two(
+        R,
+        2.2,
+        b => {
+          growl(b, R, { dur: 1.8, f0: 118, f1: 58, amp: 1 });
+          growl(b, R, { at: 0.04, dur: 1.6, f0: 176, f1: 74, amp: 0.5 });
+          rumble(b, R, { dur: 1.8, f: 95, amp: 0.4 });
+          whoosh(b, R, { at: 0.1, dur: 1.2, f0: 700, f1: 1500, f2: 400, q: 0.6, amp: 0.35 });
+        },
+        { lp: 4600, r: 0.5 },
+      ),
+  },
+  dragon_wing: {
+    L: -25,
+    vars: 3,
+    rev: 0.15,
+    near: 10,
+    far: 70,
+    make: R => mk(0.6, b => whoosh(b, R, { dur: 0.5, f0: 120, f1: 420, f2: 110, q: 0.7, amp: 1, mid: 0.45 })),
+  },
+  dragon_fire: {
+    L: -21,
+    vars: 2,
+    rev: 0.2,
+    near: 12,
+    far: 80,
+    make: R =>
+      mk(1.1, b => {
+        fire(b, R, { dur: 0.9, f: 900, amp: 0.9 });
+        whoosh(b, R, { dur: 0.7, f0: 300, f1: 1500, f2: 500, q: 0.7, amp: 0.5 });
+      }),
+  },
+  dragon_burst: {
+    L: -22,
+    vars: 2,
+    rev: 0.35,
+    near: 12,
+    far: 80,
+    make: R =>
+      mk(1.2, b => {
+        rumble(b, R, { dur: 0.8, f: 90, amp: 0.8 });
+        fire(b, R, { at: 0.03, dur: 0.8, f: 700, amp: 0.8 });
+      }),
+  },
+  toast_cheep: {
+    L: -22,
+    vars: 3,
+    rev: 0.15,
+    make: R =>
+      mk(0.45, b => {
+        const up = 1 + R.n() * 0.06;
+        osc(b, SR, { dur: 0.16, f: t => (620 + 2600 * t) * up, env: perc(0.01, 0.07), amp: 0.5 });
+        osc(b, SR, {
+          at: 0.15,
+          dur: 0.24,
+          f: t => (900 + 900 * Math.sin(t * 13)) * up,
+          env: perc(0.01, 0.1),
+          amp: 0.6,
+        });
+      }),
+  },
   warden_roar: {
     L: -14.5,
     vars: 2,

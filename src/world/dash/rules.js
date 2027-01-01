@@ -1,4 +1,4 @@
-// The rules of the Sky Run: lanes, jumping, rolling, knocks, the bell behind and the strays ahead. Pure state, no drawing.
+// The rules of the Sky Run: lanes, jumping, rolling, knocks, the dragon behind and the strays ahead. Pure state, no drawing.
 import { clamp, damp } from '../../core/ctx.js';
 import { LANE, FINISH, START, GAPS, GIFTS, giftOf, pace } from './course.js';
 
@@ -10,16 +10,17 @@ const JUMP = 9.8,
   BUFFER = 0.2, // a swipe made this long before it can count still does
   LOW = 0.72, // feet must be this high over a hurdle
   WIDE = 0.95; // how far from the middle of a lane its hurdle still touches
-/** How far behind the bell rolls: out of sight, at his heels, and on top of him */
-export const BELL = { far: 17, near: 4.5 };
-const NEAR = 9; // seconds the bell stays close after a knock
+/** How far behind him her nose is: out of sight, and at his heels */
+export const BEHIND = { far: 17, near: 3.2 };
+const BREATH = 5;
+const NEAR = 9; // seconds she stays close after a knock
 
 /** What the player may choose after a run, and what each step of it does */
 export const UPGRADES = {
-  hands: { name: 'Open Hands', text: 'Pick up glints from further away', most: 3 },
-  ear: { name: 'Quick Feet', text: 'Pull ahead sooner after a knock', most: 3 },
-  heart: { name: 'Stout Heart', text: 'Shrug off one more knock in every run', most: 3 },
-  friends: { name: 'Old Friends', text: "Strays' gifts last longer", most: 3 },
+  hands: { name: 'Long Tail', text: 'Toast reaches glints further away', most: 3 },
+  ear: { name: 'Strong Wings', text: 'Toast flaps, and you pull ahead sooner', most: 3 },
+  heart: { name: 'Tough Shell', text: 'Toast takes one more knock in every run', most: 3 },
+  friends: { name: 'Quick Learner', text: "Toast's tricks last longer", most: 3 },
 };
 
 export class Dash {
@@ -29,7 +30,7 @@ export class Dash {
     this.ranks = { hands: 0, ear: 0, heart: 0, friends: 0, ...ranks };
     Object.assign(this, { state: 'ready', time: 0, d: START, lane: 1, off: 0, h: 0, vy: 0, roll: 0, slow: 0 });
     Object.assign(this, { near: 0, safe: 0, hearts: this.ranks.heart, ward: false, magnet: 0, ram: 0 });
-    Object.assign(this, { glints: 0, knocks: 0, caught: [], lesson: null, wish: null, wishT: 0, bell: BELL.far });
+    Object.assign(this, { glints: 0, knocks: 0, caught: [], lesson: null, wish: null, wishT: 0, behind: BEHIND.far });
     this.left = course.glints.map(g => ({ ...g, taken: false }));
     this.rows = course.rows.map(r => ({ ...r, broken: [false, false, false], met: false }));
     this.strays = course.strays.map(s => ({ ...s, state: 'waiting', off: (s.lane - 1) * LANE, hop: 0, turn: 0 }));
@@ -107,7 +108,7 @@ export class Dash {
       this.wish = null;
       this.act(w);
     }
-    this.bell = damp(this.bell, this.near > 0 ? BELL.near : BELL.far, this.near > 0 ? 3.4 : 0.9, dt);
+    this.behind = damp(this.behind, this.near > 0 ? BEHIND.near : BEHIND.far, this.near > 0 ? 3.4 : 0.9, dt);
     this.#rows();
     if (this.state !== 'running') return;
     this.#pick();
@@ -128,7 +129,7 @@ export class Dash {
     this.h += this.vy * dt;
     if (gap) {
       if (this.h > -0.9) return;
-      // lost his footing: the updraft throws him back, but the bell gains
+      // lost his footing: the updraft throws him back, but she gains
       this.#knock('fall');
       if (this.state === 'running') {
         this.h = 0.02;
@@ -150,7 +151,8 @@ export class Dash {
         this.#tell('lesson', { act: r.teach });
       }
       if (ahead < 0 && this.lesson === r.teach) this.lesson = null;
-      if (Math.abs(ahead) > 0.45) continue;
+      // Toast's fire reaches a little way ahead
+      if (ahead < -0.45 || ahead > (this.ram > 0 ? BREATH : 0.45)) continue;
       r.kinds.forEach((k, i) => {
         if (!k || r.broken[i] || Math.abs(this.off - (i - 1) * LANE) > WIDE) return;
         if (k === 'low' && this.h > LOW) return;
@@ -162,7 +164,7 @@ export class Dash {
       });
     }
   }
-  /** A hurdle or a fall. Friends and a stout heart take it; otherwise the bell comes close, and twice is too often. */
+  /** A hurdle or a fall. Friends and a stout heart take it; otherwise she comes close, and twice is too often. */
   #knock(what, more) {
     this.lesson = null;
     if (this.ward || this.hearts > 0) {
@@ -175,7 +177,7 @@ export class Dash {
     this.knocks++;
     if (this.near > 0) {
       this.state = 'caught';
-      this.bell = 0;
+      this.behind = 0;
       this.#tell('caught', more);
       return;
     }

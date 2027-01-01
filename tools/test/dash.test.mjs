@@ -57,7 +57,7 @@ test('the first run waits for each lesson, and not again once it is learned', ()
   assert.equal(run.knocks, 0);
   assert.ok(!play(0).saw.some(n => n.what === 'lesson'));
 });
-test('one knock brings the bell close, a second ends it, and waiting shakes it off', () => {
+test('one knock brings the dragon close, a second ends it, and waiting shakes it off', () => {
   const run = new Dash(C.layOut(3), {}, {});
   run.go();
   while (!run.knocks) run.step(1 / 60);
@@ -67,7 +67,7 @@ test('one knock brings the bell close, a second ends it, and waiting shakes it o
   while (sure.hearts) sure.step(1 / 60);
   assert.equal(sure.knocks, 0, 'a stout heart should take the first knock');
   while (!sure.knocks) sure.step(1 / 60);
-  assert.ok(sure.near <= 3.1, 'a bell ear should shorten the wait');
+  assert.ok(sure.near <= 3.1, 'strong wings should shorten the wait');
 });
 test('every stray has a gift, and all twelve turn up within a dozen runs', () => {
   const met = new Set();
@@ -89,4 +89,17 @@ test('a finished run always earns a choice, choices run out, and a broken record
   assert.deepEqual(S.parse(JSON.stringify(s)), s);
   assert.equal(S.parse('{"v":1,"runs":"x","strays":[]}').runs, 0);
   assert.equal(S.parse('{').runs, 0);
+});
+
+test("Toast's hot breath burns a hurdle before Bram reaches it, and only in his lane", () => {
+  const run = new Dash(C.layOut(3));
+  run.go();
+  run.ram = 6;
+  const row = run.rows.find(r => r.kinds[1]),
+    others = row.kinds.map((k, i) => i !== 1 && k);
+  run.d = row.d - 4.9;
+  run.step(1 / 60);
+  assert.ok(row.broken[1], 'the hurdle ahead should have burned');
+  assert.ok(!others.some((k, i) => k && row.broken[i]), 'the lanes beside him should be left standing');
+  assert.equal(run.knocks, 0);
 });

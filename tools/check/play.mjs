@@ -862,15 +862,15 @@ check(
     await simUntil(page, `G.zone.run.near > 0 && G.zone.run.near < 5.5`, { limit: 60, what: 'a knock' });
     await still(page, 'run-close');
     const seen = await page.evaluate(() => {
-      const b = G.zone.bell.root.position.clone().project(G.player.camera);
+      const b = G.zone.mother.actor.headG.getWorldPosition(new THREE.Vector3()).project(G.player.camera);
       return Math.abs(b.x) < 1 && Math.abs(b.y) < 1;
     });
-    assert(seen, 'the bell at his heels should be in the picture');
+    assert(seen, 'the dragon at his heels should be in the picture');
     await simUntil(page, `G.zone.run.state === 'caught'`, { limit: 60, what: 'the second knock' });
     await sim(page, 0.3);
     await still(page, 'run-under');
-    await simUntil(page, `document.querySelector('.dcard')`, { limit: 60, what: 'the bell to catch Bram' });
-    assert(await page.evaluate(() => G.zone.run.state === 'caught'), 'the bell should have caught him');
+    await simUntil(page, `document.querySelector('.dcard')`, { limit: 60, what: 'the dragon to catch Bram' });
+    assert(await page.evaluate(() => G.zone.run.state === 'caught'), 'the dragon should have caught him');
     await sim(page, 0.5);
     await still(page, 'run-caught');
     page.doing = 'leaving';
