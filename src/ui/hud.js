@@ -200,6 +200,22 @@ export class Hud {
   }
   zoneCard(title, sub) {
     if (!title) return;
+    this.cardT = 4.2;
+    this.due = [title, sub];
+    if (G.mode === 'field') this.#showCard();
+  }
+  /** The place's name never lies over people talking: it waits, or comes back if they cut in early */
+  #minding(dt) {
+    if (!this.due) return;
+    const on = this.card.classList.contains('go');
+    if (G.mode !== 'field') {
+      if (on) this.card.classList.remove('go');
+    } else if (!on) this.#showCard();
+    else if ((this.cardT -= dt) <= 1.2) this.due = null;
+  }
+  #showCard() {
+    const [title, sub] = this.due;
+    this.cardT = 4.2;
     this.card.replaceChildren(
       h('div.zt', {
         html: [...title].map((c, i) => `<span style="--i:${i}">${c === ' ' ? '&nbsp;' : c}</span>`).join(''),
@@ -275,6 +291,7 @@ export class Hud {
     this.barkT = 38;
   }
   update(dt) {
+    this.#minding(dt);
     for (const e of [...this.toasts.children]) {
       e._t -= dt;
       if (e._t <= 0 && !e._out) {

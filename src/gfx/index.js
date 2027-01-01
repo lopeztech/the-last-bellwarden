@@ -640,15 +640,16 @@ export class Gfx {
     WATER.uHistVP.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse);
     WATER.uHistOn.value = 1;
   }
-  /** the 0 key shows how the game is running, to read out or photograph when it stutters */
-  toggleMeter() {
-    if (this.meter) {
+  /** how the game is running, to read out or photograph when it stutters. Settings or the 0 key turn it on. */
+  setMeter(on) {
+    if (on === !!this.meter) return;
+    if (!on) {
       this.meter.remove();
       this.meter = null;
       return;
     }
     this.meter = document.createElement('div');
-    this.meter.className = 'meter';
+    this.meter.className = 'framemeter';
     document.body.append(this.meter);
     this._mt = this._mn = this._mw = 0;
   }

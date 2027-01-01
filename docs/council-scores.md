@@ -4,8 +4,20 @@ Six judges score the game out of 10 with the rubric in [council.md](council.md).
 
 | Commit | Play | Role-playing | Look and sound | Software engineering | Speed and cost | Release and business |
 |---|---|---|---|---|---|---|
+| `9ff1fd7` | 7 | 7 | 7 | 7.5 | 7.5 | 6 |
 | `2baa329` | 6 | 6.5 | 7 | 6 | 6.5 | 5 |
 | `0c22d83` | 5 | 5 | 6 | 5 | 6 | 3 |
+
+## `9ff1fd7`, version 0.12.0
+
+After the split into a free and a paid part, the night watch, rewards for strays, talk cameras, battle tests played by a robot and the code laid out by Prettier. What holds each score down most:
+
+- **Play**: the bell was no threat, gold was too easy, hazards showed late, field foes all behave alike, sword, roll and pound never taught, no help with jumps.
+- **Role-playing**: ordinary fights could not hurt anyone, twelve strays share three bodies and barely grow, heroes offer no choice of growth, thin side quests.
+- **Look and sound**: some speakers seen from behind, a crowded battle view on phones, repeated faces, a place's name drawn over talks, one battle song.
+- **Software engineering**: faults in scenes only reached the console, a fight that broke could cost items, saves barely checked, very long functions, no type checks.
+- **Speed and cost**: frame counter only on a keyboard, arenas not measured on Light, everything loaded before the title, all checks run for changes to text.
+- **Release and business**: no iPhone or desktop project, start-up waits for a store that may not answer, no tagged releases, no support or privacy page.
 
 ## `2baa329`, version 0.8.1
 

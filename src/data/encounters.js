@@ -425,7 +425,7 @@ Object.assign(ENEMIES, {
   }),
 });
 
-/** arena is only a default: flow.battle passes the zone's own. xpScale keeps early fights brisk. */
+/** arena is only a default: flow.battle passes the zone's own. grit makes foes sturdier (and hit a little harder) without paying more. */
 export const ENCOUNTERS = {
   tutorial: {
     foes: ['murkling', 'murkling'],
@@ -435,35 +435,61 @@ export const ENCOUNTERS = {
     arena: 'meadow',
     drops: [['potion', 1, 1]],
   },
-  field_murk: { foes: ['murkling', 'murkling', 'murkling'], level: 2, arena: 'meadow', drops: [['potion', 1, 0.4]] },
+  field_murk: {
+    foes: ['murkling', 'murkling', 'murkling'],
+    level: 2,
+    grit: 1.25,
+    arena: 'meadow',
+    drops: [['potion', 1, 0.4]],
+  },
   field_bones: {
     foes: ['skel_minion', 'skel_minion'],
     level: 2,
+    grit: 1.6,
     arena: 'meadow',
     drops: [
       ['potion', 1, 0.4],
       ['bomb', 1, 0.2],
     ],
   },
-  field_wisps: { foes: ['gloomwisp', 'murkling', 'gloomwisp'], level: 2, arena: 'meadow', drops: [['ether', 1, 0.35]] },
+  field_wisps: {
+    foes: ['gloomwisp', 'murkling', 'gloomwisp'],
+    level: 2,
+    grit: 1.4,
+    arena: 'meadow',
+    drops: [['ether', 1, 0.35]],
+  },
   field_mixed: {
     foes: ['thornback', 'gloomwisp', 'murkling'],
     level: 3,
+    grit: 1.8,
     arena: 'meadow',
     drops: [
       ['potion', 1, 0.4],
       ['bomb', 1, 0.25],
     ],
   },
-  wild_cinder: { foes: ['cinderkin', 'murkling'], level: 2, arena: 'meadow', drops: [['bomb', 1, 0.4]] },
-  wild_rime: { foes: ['rimeling', 'rimeling'], level: 2, arena: 'meadow', drops: [['ether', 1, 0.3]] },
-  wild_gild: { foes: ['gildling'], level: 4, arena: 'meadow', drops: [['hi_potion', 1, 0.5]] },
-  wild_frostwick: { foes: ['frostwick', 'gloomwisp'], level: 3, arena: 'meadow', drops: [['ether', 1, 0.4]] },
-  wild_stormwick: { foes: ['stormwick', 'stormwick'], level: 4, arena: 'meadow', drops: [['ether', 1, 0.4]] },
-  wild_dawn: { foes: ['dawnwick'], level: 5, arena: 'meadow', drops: [['hi_potion', 1, 0.5]] },
-  wild_ember: { foes: ['cinderkin', 'emberback'], level: 4, arena: 'meadow', drops: [['bomb', 1, 0.5]] },
-  wild_moss: { foes: ['mossback', 'rimeling'], level: 4, arena: 'meadow', drops: [['potion', 2, 0.5]] },
-  wild_thunder: { foes: ['thunderquill'], level: 5, arena: 'meadow', drops: [['hi_potion', 1, 0.5]] },
+  wild_cinder: { foes: ['cinderkin', 'murkling'], level: 2, grit: 1.6, arena: 'meadow', drops: [['bomb', 1, 0.4]] },
+  wild_rime: { foes: ['rimeling', 'rimeling'], level: 2, grit: 1.6, arena: 'meadow', drops: [['ether', 1, 0.3]] },
+  wild_gild: { foes: ['gildling'], level: 4, grit: 2.8, arena: 'meadow', drops: [['hi_potion', 1, 0.5]] },
+  wild_frostwick: {
+    foes: ['frostwick', 'gloomwisp'],
+    level: 3,
+    grit: 1.8,
+    arena: 'meadow',
+    drops: [['ether', 1, 0.4]],
+  },
+  wild_stormwick: {
+    foes: ['stormwick', 'stormwick'],
+    level: 4,
+    grit: 1.8,
+    arena: 'meadow',
+    drops: [['ether', 1, 0.4]],
+  },
+  wild_dawn: { foes: ['dawnwick'], level: 5, grit: 2.5, arena: 'meadow', drops: [['hi_potion', 1, 0.5]] },
+  wild_ember: { foes: ['cinderkin', 'emberback'], level: 4, grit: 1.8, arena: 'meadow', drops: [['bomb', 1, 0.5]] },
+  wild_moss: { foes: ['mossback', 'rimeling'], level: 4, grit: 1.8, arena: 'meadow', drops: [['potion', 2, 0.5]] },
+  wild_thunder: { foes: ['thunderquill'], level: 5, grit: 2.5, arena: 'meadow', drops: [['hi_potion', 1, 0.5]] },
   sable_rescue: {
     foes: ['skel_minion', 'skel_rogue', 'skel_minion'],
     level: 2,
@@ -475,6 +501,7 @@ export const ENCOUNTERS = {
   crypt_guard: {
     foes: ['skel_warrior', 'skel_minion', 'skel_warrior'],
     level: 5,
+    grit: 2,
     arena: 'undercroft',
     drops: [
       ['hi_potion', 1, 0.3],
@@ -484,12 +511,14 @@ export const ENCOUNTERS = {
   crypt_mages: {
     foes: ['skel_mage', 'skel_minion', 'skel_mage'],
     level: 5,
+    grit: 2,
     arena: 'undercroft',
     drops: [['ether', 1, 0.5]],
   },
   crypt_mixed: {
     foes: ['skel_rogue', 'skel_warrior', 'skel_mage'],
     level: 5,
+    grit: 1.9,
     arena: 'undercroft',
     drops: [
       ['potion', 1, 0.5],
@@ -499,6 +528,7 @@ export const ENCOUNTERS = {
   crypt_elite: {
     foes: ['skel_minion', 'skel_warrior', 'skel_mage', 'skel_rogue'],
     level: 6,
+    grit: 1.9,
     noFlee: true,
     arena: 'undercroft',
     drops: [

@@ -1,4 +1,4 @@
-// Battle rules: no three.js, no DOM. The presentation (battle/index.js) and the headless balance simulator (battle/sim.mjs) both drive this.
+// Battle rules: no three.js, no DOM. The presentation (battle/index.js) and the bot that checks balance (tools/test/bot.mjs) both drive this.
 import { HEROES, HARMONIES, ITEMS, memberStats, memberChimes, memberHarmonies } from '../data/party.js';
 import { ENEMIES, ENCOUNTERS } from '../data/encounters.js';
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -81,8 +81,9 @@ export class Combat {
     const d = ENEMIES[id],
       L = level,
       same = this.foes.filter(f => f.id === id).length;
-    const mult = d.boss ? 1 : 1;
-    const hp = Math.round(scaleStat(d.hp, L, 0.17) * mult);
+    const grit = this.enc.grit ?? 1,
+      hit = 1 + (grit - 1) * 0.6;
+    const hp = Math.round(scaleStat(d.hp, L, 0.17) * grit);
     const f = {
       uid: 'f' + this.seq++,
       side: 'foe',
@@ -95,8 +96,8 @@ export class Combat {
       hpMax: hp,
       mp: 0,
       mpMax: 0,
-      str: scaleStat(d.str, L),
-      mag: scaleStat(d.mag, L),
+      str: scaleStat(d.str, L) * hit,
+      mag: scaleStat(d.mag, L) * hit,
       def: scaleStat(d.def, L, 0.12),
       spr: scaleStat(d.spr, L, 0.12),
       spd: d.spd + (L - 1) * 0.28,

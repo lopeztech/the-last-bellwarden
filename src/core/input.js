@@ -62,7 +62,8 @@ export class Input {
     this.invertY = false;
     this.dragging = false;
     addEventListener('keydown', e => {
-      if (e.code === 'Digit0' && !e.repeat && !(e.target instanceof HTMLInputElement)) G.gfx?.toggleMeter();
+      if (e.code === 'Digit0' && !e.repeat && !(e.target instanceof HTMLInputElement))
+        G.ui?.setSetting('meter', !G.state.settings.meter);
       const a = KEYS[e.code];
       if (!a) return;
       if (!(e.target instanceof HTMLInputElement)) e.preventDefault();

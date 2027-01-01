@@ -57,7 +57,34 @@ test('a record keeps the best of each run, and firsts are paid once', () => {
   assert.equal(c.best.time, 50);
   assert.equal(c.best.medal, 'gold');
 });
-test('the bell gains on a dasher, loses to a steady runner who is near, and never stops', () => {
-  assert.ok(bellSpeed(15) > 9 && bellSpeed(5) < 7.5 && bellSpeed(0) > 5);
+/** Runs from where the bell wakes to the last gap. pace(d, inSurge seconds) is the runner's speed. Returns the closest the bell came. */
+function chase(pace) {
+  const dt = 1 / 60;
+  let d = 156,
+    bell = 141,
+    v = 0,
+    near = 99,
+    since = 0;
+  for (let t = 0; d < C.GAPS.at(-1).a && near > 2.7; t += dt) {
+    const surge = C.surging(d);
+    since = surge ? since + dt : 0;
+    d += pace(d, since) * dt;
+    if (t > 1.1) v += (bellSpeed(d - bell, surge) - v) * (1 - Math.exp(-2.6 * dt));
+    bell += v * dt;
+    near = Math.min(near, d - bell);
+  }
+  return near;
+}
+test('the bell catches a runner who never dashes, and not one who dashes when it surges', () => {
+  assert.ok(chase(() => 7.5) <= 2.7);
+  const quick = chase(d => (C.surging(d) ? 10.5 : 7.4)),
+    late = chase((d, since) => (since > 0.5 ? 10.5 : 7.4));
+  assert.ok(late > 3.5 && quick > late, `${late} ${quick}`);
   assert.equal(clock(65.25), '1:05.2');
+});
+test('no surge begins on top of a hazard', () => {
+  for (const s of C.SURGES) {
+    assert.ok(C.solid(s.a) && C.solid(s.a + 4));
+    for (const k of C.SPIKES) assert.ok(Math.abs(k.d - s.a) > 1.5);
+  }
 });

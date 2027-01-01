@@ -4,7 +4,7 @@ import { h } from './dom.js';
 import { price, buy, restore } from '../core/edition.js';
 
 const SAID = {
-  waiting: 'The request has been sent. The door opens once it is approved.',
+  waiting: 'The request has been sent. Come back to this door once it is approved.',
   failed: 'The store could not be reached. Nothing was paid. Try again in a while.',
   none: 'No earlier payment was found on this account.',
   cancelled: 'Nothing was paid.',

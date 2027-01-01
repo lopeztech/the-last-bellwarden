@@ -41,6 +41,7 @@ async function perform({ name, run, device }) {
   page.on('pageerror', e => note(`page error: ${e.message}\n${e.stack ?? ''}`));
   page.on('console', m => {
     if (m.location().url && !m.location().url.startsWith(server.url)) return;
+    if (/broke for the check/.test(m.text())) return; // a fault the check itself made
     if (m.type() === 'error' || /^no prop/.test(m.text())) note(`console: ${m.text()}`);
   });
   page.on('response', r => {
@@ -317,7 +318,7 @@ check('a save keeps its Graphics choice, and Auto suits the machine', async page
   await start(null);
   assert(await page.evaluate(() => G.gfx.pacer.held), 'a 2018 MacBook Air should start at a steady 30 frames a second');
   await page.keyboard.press('0');
-  assert(await page.evaluate(() => !!document.querySelector('.meter')), 'the 0 key should show the frame rate');
+  assert(await page.evaluate(() => !!document.querySelector('.framemeter')), 'the 0 key should show the frame rate');
   await page.keyboard.press('0');
   // what Auto learnt has to outlive walking into another zone
   const kept = await page.evaluate(() => {
@@ -1147,6 +1148,10 @@ check('battle that breaks off lets the player go on', async page => {
   await page.evaluate(fail => {
     G.battle.perform = () => {
       delete G.battle.perform;
+      // by now the player had used a potion, taken a blow and won some glints
+      G.state.items.potion--;
+      G.state.party[0].hp -= 5;
+      G.state.glints += 9;
       new Function(fail)();
     };
   }, fail);
@@ -1166,6 +1171,70 @@ check('battle that breaks off lets the player go on', async page => {
     ),
     'both faults should be remembered',
   );
+});
+
+check('explore how the name of a place waits while people talk', async page => {
+  await intoZone(page, 'overworld');
+  const on = () => page.evaluate(() => document.querySelector('.zcard').classList.contains('go'));
+  await page.evaluate(async () => {
+    G.ui.zoneCard('Larkfall Meadow', 'For the check');
+    await G.sim(0.2);
+  });
+  assert(await on(), 'the name should show');
+  await page.evaluate(async () => {
+    G.mode = 'dialogue';
+    await G.sim(0.2);
+  });
+  assert(!(await on()), 'the name should leave when a talk starts');
+  await page.evaluate(async () => {
+    G.mode = 'field';
+    await G.sim(0.2);
+  });
+  assert(await on(), 'the name should come back after the talk');
+  const over = await page.evaluate(async () => {
+    G.state.settings.meter = true;
+    G.ui.applySettings();
+    G.ui.openMenu('party');
+    await G.sim(0.5);
+    const m = document.querySelector('.layer .meter');
+    return [getComputedStyle(m).position, !!document.querySelector('.framemeter')];
+  });
+  assert(over[0] !== 'fixed' && over[1], `the frame counter should leave the Party page alone: ${over}`);
+});
+
+check('explore a scene that breaks is remembered and lets the player go on', async page => {
+  await intoZone(page, 'overworld');
+  const r = await page.evaluate(async () => {
+    const talk = G.ui.dialogue,
+      out = [];
+    const { beat, talkTo } = await import('/src/data/story.js');
+    for (const go of [
+      () => talkTo('maren'),
+      () => {
+        delete G.state.flags.opened_eyes;
+        return beat('opening');
+      },
+    ]) {
+      G.ui.dialogue = () => {
+        G.ui.dialogue = talk;
+        throw new Error('broke for the check');
+      };
+      let over = false;
+      go().then(() => (over = true));
+      for (let i = 0; i < 40 && !over; i++) await G.sim(0.5);
+      await G.sim(0.5);
+      out.push([
+        over,
+        G.mode,
+        G.player.control,
+        !!document.querySelector('.hud, #ui')?.textContent.includes('Something went wrong there'),
+      ]);
+    }
+    return { out, kept: JSON.parse(localStorage.getItem('bellfall.trouble.v1')).map(f => f.where) };
+  });
+  for (const [over, mode, can, told] of r.out)
+    assert(over && mode === 'field' && can && told, `after a broken scene: ${JSON.stringify(r.out)}`);
+  assert(r.kept.includes('talk maren') && r.kept.includes('beat opening'), `kept: ${r.kept}`);
 });
 
 const keepTime = page =>

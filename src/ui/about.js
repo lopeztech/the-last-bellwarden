@@ -3,11 +3,18 @@ import { G } from '../core/ctx.js';
 import { h } from './dom.js';
 import { report } from '../core/trouble.js';
 import { VERSION } from '../version.js';
+import { sells, restore } from '../core/edition.js';
 
 const PRIVACY =
   'Your game and settings stay on this device. The Last Bellwarden has no adverts, no accounts and no tracking, and it sends nothing to anyone.';
 const ART =
   'Models by Kay Lousberg (KayKit) and Kenney, given freely under CC0. Typefaces: Alegreya Sans and Grenze Gotisch. Built with three.js.';
+
+const PAID = {
+  bought: 'Found it. The whole game is open.',
+  none: 'No earlier payment was found on this account.',
+  failed: 'The store could not be reached. Try again in a while.',
+};
 
 /** The licenses travel with the packed game. From source they are in vendor/licenses. */
 async function licenses() {
@@ -59,6 +66,11 @@ export function aboutCard(ui) {
               ? 'Copied. Paste it into a message to whoever gave you the game.'
               : 'Select the text above to copy it.';
           }),
+          sells() &&
+            button('I have paid before', async () => {
+              said.textContent = 'Asking the store\u2026';
+              said.textContent = PAID[await restore()];
+            }),
           button('Licenses', async () => {
             said.textContent = '';
             show(await licenses());

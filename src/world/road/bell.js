@@ -4,7 +4,7 @@ import { damp } from '../../core/ctx.js';
 import { snd, fx, shake } from '../../actors/field/common.js';
 import { mesh, glow } from '../overworld/util.js';
 import { greatBell } from '../overworld/shapes.js';
-import { at, solid, BELL_REST } from './course.js';
+import { at, solid, surging, BELL_REST } from './course.js';
 import { bellSpeed } from './run.js';
 
 const SIZE = 6.2,
@@ -38,6 +38,7 @@ export class RunawayBell {
     this.angle = 0;
     this.rolling = false;
     this.gone = false;
+    this.surge = false;
     this.toll = 0;
     this.root.visible = true;
     this.#place();
@@ -59,7 +60,10 @@ export class RunawayBell {
       this.rolling = true;
       snd('bell_toll', this.root.position);
     }
-    this.v = damp(this.v, bellSpeed(runner.d - this.d), 2.6, dt);
+    const surge = surging(runner.d);
+    if (surge && !this.surge) this.onSurge?.();
+    this.surge = surge;
+    this.v = damp(this.v, bellSpeed(runner.d - this.d, surge), 2.6, dt);
     this.d += this.v * dt;
     this.angle += (this.v / R) * dt;
     if (this.d > end) {

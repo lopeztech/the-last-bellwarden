@@ -30,17 +30,34 @@ const remembered = () => {
 };
 let paid = false;
 
-/** Ask the store once at the start. If it cannot be reached, what it said last time stands. */
-export async function checkOwned() {
+/** Ask the store, at the start and again at the door. If it cannot be reached in time, what it said last time stands. */
+export async function checkOwned(wait = 4000) {
   if (!shop()) return true;
+  let late = false,
+    timer;
   try {
-    paid = remember((await shop().owned()) === true);
+    const answer = shop()
+      .owned()
+      .then(yes => {
+        if (yes === true || !late) paid = remember(yes === true); // a late yes still opens the door
+      });
+    const slow = new Promise((_, no) => {
+      timer = setTimeout(() => {
+        late = true;
+        no(new Error('the store did not answer in time'));
+      }, wait);
+    });
+    await Promise.race([answer, slow]);
   } catch (e) {
     note(e, 'shop owned');
     paid = remembered();
+  } finally {
+    clearTimeout(timer);
   }
   return paid;
 }
+/** Is there anything to buy here at all? */
+export const sells = () => !!shop();
 export const locked = zone => !!shop() && !paid && PAID.has(zone);
 
 /** The price in the store's own words, or null if the store cannot be reached */

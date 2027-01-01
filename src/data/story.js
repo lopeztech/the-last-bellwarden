@@ -8,6 +8,7 @@ import { QUESTS, featherCount } from './quests.js';
 import { WATCHES, stood, nextWatch, watchesStood } from './watches.js';
 import { ENCOUNTERS } from './encounters.js';
 import { STRAY_IDS } from './strays.js';
+import { slip } from '../core/trouble.js';
 export { QUESTS };
 
 /** Who can speak. pitch = voice blip, colour = nameplate, look = which 3D head to photograph */
@@ -397,7 +398,7 @@ export async function beat(id) {
     try {
       await f();
     } catch (e) {
-      console.error('beat', id, e);
+      slip(e, `beat ${id}`);
     } finally {
       running = null;
     }
@@ -1072,7 +1073,7 @@ export async function talkTo(npcId) {
   try {
     await f();
   } catch (e) {
-    console.error('talk', npcId, e);
+    slip(e, `talk ${npcId}`);
   } finally {
     talking = false;
     G.ui.release?.();

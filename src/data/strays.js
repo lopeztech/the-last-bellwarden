@@ -72,7 +72,7 @@ export const STRAYS = {
   },
   mossback: {
     gift: { name: 'Green Hour', kind: 'heal', fx: 'mend', target: 'allies', magic: 13, haste: 8 },
-    home: 'Very still, in the grove to the east.',
+    home: 'Very still, in the grove to the east, once the Grave Marshal is beaten.',
     note: 'Three birds live on it. It has named them.',
   },
   thunderquill: {
@@ -151,9 +151,10 @@ export function strayFighter(s) {
     gauge: 0,
   };
 }
+const WITH = { fire: 'fire', ice: 'ice', bolt: 'lightning', light: 'light', murk: 'murk', earth: 'earth' };
 export const giftText = id => {
   const g = STRAYS[id].gift;
   if (g.kind === 'heal') return `Heals the party${g.haste ? ' and quickens it' : ''}.`;
   if (g.kind === 'ward') return 'Shields the whole party.';
-  return `${g.target === 'foes' ? 'Strikes every foe' : 'Strikes one foe'}${g.drain ? ' and heals the caller' : g.status?.burn ? ' and may burn' : g.status?.chill ? ' and may chill' : g.stagger ? ' and shakes its footing' : ''}.`;
+  return `${g.target === 'foes' ? 'Strikes every foe' : 'Strikes one foe'} with ${WITH[g.element]}${g.drain ? ' and heals the caller' : g.status?.burn ? ' and may burn' : g.status?.chill ? ' and may chill' : g.stagger ? ' and shakes its footing' : ''}.`;
 };

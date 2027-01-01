@@ -111,6 +111,15 @@ test('nobody who is new, late with every press and in the clothes they came in l
     assert.equal(r.wins, 1, `${id} is lost ${Math.round((1 - r.wins) * 100)}% of the time`);
   }
 });
+test('no ordinary fight is over before the party has all had a turn, and the crypt costs an average player something', () => {
+  for (const [id, e] of Object.entries(ENCOUNTERS)) {
+    if (e.boss || e.tutorial || id.startsWith('watch_')) continue;
+    const r = odds(e.level, id, { n: 40, kit: e.level <= 3 ? 'start' : 'shop' });
+    assert.ok(r.turns >= 4 && r.turns <= 16, `${id} takes ${r.turns} turns`);
+    if (id.startsWith('crypt_'))
+      assert.ok(r.left < 0.94 && r.left > 0.7, `${id} leaves ${r.left} of the party's health`);
+  }
+});
 test('the Hollow Warden can be lost, but not often by someone who has been shopping', () => {
   const bare = odds(7, 'warden', { kit: 'start', skill: 0, chimes: false }),
     geared = odds(7, 'warden');

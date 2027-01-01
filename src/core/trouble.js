@@ -27,6 +27,17 @@ export function note(e, where = '') {
   return fault;
 }
 
+/** A scene, a talk or a switch that broke. It is kept and the player hears of it, because something they expected did not happen. */
+export function slip(e, where) {
+  console.error(where, e);
+  note(e, where);
+  G.ui?.toast?.('Something went wrong there', {
+    sub: 'You can carry on. Settings, About can copy a report.',
+    icon: 'bell',
+  });
+}
+G.fault = note; // for the event bus, which sits below this file
+
 /** What someone fixing the game would need to know, as plain text. The player decides whether to pass it on. */
 export function report() {
   let faults = [];
