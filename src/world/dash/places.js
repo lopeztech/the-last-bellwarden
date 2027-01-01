@@ -6,5 +6,5 @@ import { buildMeadow, MEADOW_SHAPES } from './meadow.js';
 export const PLACES = {
   sunset: { preset: 'title', build: buildBridge },
   meadow: { preset: 'skystair', build: buildMeadow, shapes: MEADOW_SHAPES },
-  vault: { preset: 'crypt_warm', build: buildVault, shapes: VAULT_SHAPES },
+  vault: { preset: 'vault', build: buildVault, shapes: VAULT_SHAPES },
 };
