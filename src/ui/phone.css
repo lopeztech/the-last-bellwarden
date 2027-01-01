@@ -347,7 +347,7 @@ body[data-device='touch'] #ui .bt:has(.bt-cmd:is(.d2, .d3, .aiming):not(.sus) .b
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 0 0.5rem;
-    width: 24rem;
+    width: 23rem;
   }
 } /* battle.css loads later, so these need the extra word to win */
 @media (max-height: 500px) and (orientation: landscape) {
@@ -447,5 +447,66 @@ body[data-device='touch'] #ui .bt:has(.bt-cmd:is(.d2, .d3, .aiming):not(.sus) .b
   .mbody[data-tab='quests'] .icol .mlist {
     overflow: visible;
     flex: none;
+  }
+}
+
+/* a fight on a phone: the menu in the left corner, the party in one row beside it, and nothing over the foes */
+@media (max-height: 500px) and (orientation: landscape) {
+  html .bt-party {
+    flex-direction: row;
+    gap: 0.35rem;
+    right: 0.5rem;
+    bottom: max(0.5rem, calc(var(--sb) * 0.6));
+  }
+  html .bt-row {
+    width: 10.25rem;
+  }
+  html .bt-row.act {
+    transform: translateY(-0.5rem);
+  }
+  html .bt-row::before {
+    left: 1.2rem;
+  }
+  html .bt-face {
+    width: 2.8rem;
+    height: 2.8rem;
+  }
+  html .bt-rb {
+    padding: 0.2rem 0.8rem 0.25rem 0.3rem;
+  }
+  html .bt-nm .hpn {
+    font-size: 1.15rem;
+  }
+  html .mpn {
+    min-width: 2.9rem;
+  }
+  html .bt .bt-tip,
+  html .bt.chrome:has(.bt-boss:not([hidden])) .bt-tip {
+    top: auto;
+    bottom: calc(5.4rem + max(0.5rem, var(--sb) * 0.6));
+    left: auto;
+    right: calc(var(--sr) + 0.5rem);
+    transform: none;
+  }
+  html .bt-boss {
+    top: 3.6rem;
+  }
+  /* while a target is chosen the menu is away, and Back takes its place under the thumb */
+  body[data-device='touch'] #ui .bt:has(.bt-cmd.aiming:not(.sus)) .bt-back {
+    top: auto;
+    bottom: max(0.8rem, var(--sb));
+  }
+  /* large text leaves no room for the portraits */
+  html[data-text='large'] .bt-face {
+    display: none;
+  }
+  html[data-text='large'] .bt-row {
+    width: 8.5rem;
+  }
+  html[data-text='large'] .bt-row::before {
+    left: 0;
+  }
+  html[data-text='large'] .bt-rb {
+    padding-left: 0.6rem;
   }
 }
