@@ -8,7 +8,7 @@ import XCTest
 final class LeoTests: XCTestCase {
     private var window: UIWindow!
 
-    private func open(_ progress: Progress) async throws -> Game {
+    private func open(_ progress: SavedProgress) async throws -> Game {
         let game = Game(progress: progress)
         window = UIWindow(frame: UIScreen.main.bounds)
         window.rootViewController = UIViewController()
@@ -34,10 +34,10 @@ final class LeoTests: XCTestCase {
         throw CancellationError()
     }
 
-    private func clean(_ name: String) -> Progress {
+    private func clean(_ name: String) -> SavedProgress {
         let file = URL.temporaryDirectory.appending(path: "\(name).json")
         try? FileManager.default.removeItem(at: file)
-        return Progress(file: file)
+        return SavedProgress(file: file)
     }
 
     override func setUp() async throws {
@@ -54,11 +54,11 @@ final class LeoTests: XCTestCase {
         XCTAssertEqual(sound, true, "the sound failed")
         try await ask(game, "localStorage.setItem('bellfall.test', 'kept')")
         try await Task.sleep(for: .seconds(1))
-        XCTAssertEqual(Progress(file: file).kept["bellfall.test"], "kept")
+        XCTAssertEqual(SavedProgress(file: file).kept["bellfall.test"], "kept")
 
         await WKWebsiteDataStore.default().removeData(
             ofTypes: [WKWebsiteDataTypeLocalStorage], modifiedSince: .distantPast)
-        let again = try await open(Progress(file: file))
+        let again = try await open(SavedProgress(file: file))
         let back = try await ask(again, "return localStorage.getItem('bellfall.test')") as? String
         XCTAssertEqual(back, "kept", "progress was lost with the page's storage")
     }

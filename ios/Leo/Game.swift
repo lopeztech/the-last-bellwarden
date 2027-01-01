@@ -13,9 +13,10 @@ struct GameView: UIViewRepresentable {
 final class Game: NSObject, ObservableObject {
     let web: WKWebView
     let shop = Shop()
-    let progress: Progress
+    let progress: SavedProgress
 
-    init(progress: Progress = Progress()) {
+    init(progress saved: SavedProgress? = nil) {
+        let progress = saved ?? SavedProgress()
         self.progress = progress
         let setup = WKWebViewConfiguration()
         setup.setURLSchemeHandler(Pack(), forURLScheme: Pack.scheme)

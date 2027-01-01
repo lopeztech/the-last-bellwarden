@@ -4,7 +4,7 @@ import WebKit
 /// Keeps a copy of what the game stores, in a file that iOS backs up. The page's own storage can be cleared when a phone runs short of space.
 /// What the page still has is always believed first; the copy only fills in what is missing.
 @MainActor
-final class Progress: NSObject, WKScriptMessageHandler {
+final class SavedProgress: NSObject, WKScriptMessageHandler {
     private let file: URL
     private(set) var kept: [String: String]
 
