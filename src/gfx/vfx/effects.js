@@ -1834,95 +1834,6 @@ export const BURSTS = {
   leaves(F) {
     leavesOut(F, F.x, F.y, F.z, 15, 5.4 * F.k, F.pal ?? PAL.leaf, { size: 0.27 * F.k });
   },
-  grass_cut(F) {
-    const p = F.pal ?? PAL.grass,
-      k = F.k;
-    for (let i = F.n(11); i--;) {
-      F.dirn(0.75);
-      F.sp
-        .s(S('blade'))
-        .p(F.x + F.r(-0.45, 0.45) * k, F.gy + F.r(0.15, 0.5), F.z + F.r(-0.45, 0.45) * k)
-        .v(F.rx * 2.6 + F.dx * (F.hasDir ? 1.6 : 0), F.r(2.2, 4.6), F.rz * 2.6 + F.dz * (F.hasDir ? 1.6 : 0))
-        .g(-11, 1.3)
-        .life(F.r(0.55, 0.95))
-        .size(0.25 * k, 0.22 * k, 1, 0.25)
-        .asp(1.5)
-        .rot(F.r(0, 6), F.r(-8, 8))
-        .pal(p, 1)
-        .fade(0, 0.95)
-        .halo(0)
-        .lit()
-        .floor(F.gy);
-    }
-    for (let i = F.n(2); i--;)
-      F.sp
-        .s(S(F.pick(PF)))
-        .p(F.x, F.gy + 0.25, F.z)
-        .v(F.r(-1, 1), 0.7, F.r(-1, 1))
-        .g(0, 3)
-        .life(0.35)
-        .size(0.12 * k, 0.4 * k, 4)
-        .pal([0xf4ffd0, 0xbfe08a, 0x9fd06c], 0.9)
-        .fade(0.02, 0.1)
-        .halo(0)
-        .lit()
-        .dim()
-        .soft();
-  },
-  splash(F) {
-    const p = F.pal ?? PAL.water,
-      k = F.k,
-      y = F.y;
-    F.sp
-      .s(S('crown'))
-      .p(F.x, y + 0.42 * k, F.z)
-      .v(0, 0.5, 0)
-      .life(0.42)
-      .size(0.45 * k, 1.05 * k, 4)
-      .pal(p, 1)
-      .add(0)
-      .fade(0, 0.35)
-      .halo(0.2);
-    F.sp
-      .s(S('crown'))
-      .p(F.x, y + 0.7 * k, F.z)
-      .v(0, 1, 0)
-      .g(-4)
-      .life(0.36, 0.04)
-      .size(0.25 * k, 0.7 * k, 4)
-      .asp(-1.4)
-      .pal(p, 1.1)
-      .add(0)
-      .fade(0, 0.3)
-      .halo(0.2);
-    for (let i = 0; i < 3; i++)
-      F.ar
-        .s(ARC.bell)
-        .p(F.x, y + 0.05, F.z)
-        .life(0.7, i * 0.13)
-        .r(0.5 * k, (1.9 - i * 0.3) * k)
-        .scale(0.2, 1, 2.2)
-        .pal(p, 1)
-        .add(0.35)
-        .fade(0, 0.3);
-    for (let i = F.n(13); i--;) {
-      const a = F.r(0, TAU),
-        v = F.r(1.2, 3.4);
-      F.sp
-        .s(S('drop'))
-        .p(F.x + Math.sin(a) * 0.3 * k, y + 0.1, F.z + Math.cos(a) * 0.3 * k)
-        .v(Math.sin(a) * v, F.r(3.5, 7) * Math.sqrt(k), Math.cos(a) * v)
-        .g(-17)
-        .life(F.r(0.45, 0.75))
-        .size(0.13 * k, 0.08 * k)
-        .vel(1.8)
-        .pal(p, 1.1)
-        .add(0.1)
-        .fade(0, 0.85)
-        .halo(0.2)
-        .floor(y);
-    }
-  },
   dust(F) {
     const k = F.k;
     dustRing(F, F.x, F.gy, F.z, 9, 3.6 * k, 0.55 * k, F.pal ?? PAL.dust, { life: 0.8, rise: 1.3 });
@@ -2008,13 +1919,6 @@ function firePlace(size, y0, pal, { embers = 2.5, glow = 1.35, speed = 1, width 
 }
 export const EMITTERS = {
   torch_fire: firePlace(0.62, 0, PAL.fire),
-  candle_fire: firePlace(0.17, 0, [0xfffbe0, 0xffc24a, 0xf0641c], {
-    embers: 0,
-    glow: 1.4,
-    speed: 0.7,
-    width: 0.72,
-    range: 45,
-  }),
   warden_fire: {
     range: 90,
     tick(F, e, dt) {
@@ -2233,15 +2137,6 @@ export const EMITTERS = {
       );
     },
   },
-  chimney_smoke: {
-    range: 110,
-    warm(F, e) {
-      for (let i = 0; i < 7; i++) puffStack(F, -i * 0.62);
-    },
-    tick(F, e, dt) {
-      mote(F, e, 0, 1.6, dt, () => puffStack(F, 0));
-    },
-  },
   portal: {
     range: 90,
     tick(F, e, dt) {
@@ -2393,78 +2288,6 @@ export const EMITTERS = {
       );
     },
   },
-  item_glow: {
-    range: 45,
-    tick(F, e, dt) {
-      const p = F.pal ?? PAL.gold,
-        k = F.k,
-        V = F.v,
-        b = 1 + Math.sin(e.age * 3) * 0.08;
-      if (V.hold(F.sp, e, 'g'))
-        F.sp
-          .s(S('glow'))
-          .p(F.x, F.y, F.z)
-          .life(1e5)
-          .size(1.15 * k)
-          .pal(p, 0.7)
-          .add(1)
-          .halo(1)
-          .fade(0.3, 0.999);
-      F.sp.p(F.x, F.y, F.z).size(1.15 * k * b);
-      if (V.hold(F.sp, e, 'r')) F.sp.s(S('fan')).life(1e5).rot(0, 0.35).pal(p, 1).add(1).fade(0.3, 0.999).halo(0.85);
-      F.sp.p(F.x, F.y, F.z).size(1.15 * k * (2 - b));
-      mote(F, e, 0, 3.4, dt, () =>
-        twinkles(F, F.x, F.y, F.z, 1, 0.65 * k, p, { size: 0.17 * k, life: 0.7, up: 0.7, spread: 0 }),
-      );
-    },
-  },
-  shard_glow: {
-    range: 90,
-    tick(F, e, dt) {
-      const p = F.pal ?? PAL.res,
-        k = F.k,
-        V = F.v,
-        b = 1 + Math.sin(e.age * 2.1) * 0.1;
-      if (V.hold(F.sp, e, 'g')) F.sp.s(S('glow')).life(1e5).pal(p, 0.85).add(1).halo(1).fade(0.4, 0.999);
-      F.sp.p(F.x, F.y, F.z).size(3.1 * k * b);
-      if (V.hold(F.sp, e, 'r')) F.sp.s(S('fan')).life(1e5).rot(0, 0.2).pal(p, 1).add(1).fade(0.4, 0.999).halo(1.7);
-      F.sp.p(F.x, F.y, F.z).size(3.6 * k * (2 - b));
-      if (V.hold(F.sp, e, 's'))
-        F.sp.s(S('fan')).life(1e5).rot(1, -0.27).pal(PAL.gold, 1).add(1).fade(0.4, 0.999).halo(1.3);
-      F.sp.p(F.x, F.y, F.z).size(2.5 * k * b);
-      if (V.hold(F.ar, e, 'l'))
-        F.ar.s(ARC.beam).life(1e5).pal([0xbdf6f4, 0x4fe6e2, 0x0f7fb4], 0.24).add(1).scale(1, 1).fade(0.6);
-      F.ar.p(F.x, F.y - 1.2 * k, F.z).r(0.35 * k, 0.7 * k, 0, 9 * k);
-      mote(F, e, 0, 0.75, dt, () =>
-        ringFace(F, F.x, F.y, F.z, 2.6 * k, F.r(0, 1) < 0.5 ? PAL.gold : p, 1.3, 0, 0.5, ARC.bell),
-      );
-      mote(F, e, 1, 1.6, dt, () => {
-        const a = F.r(0, TAU);
-        F.sp
-          .s(S(F.pick(RU)))
-          .p(F.x + Math.sin(a) * 1.5 * k, F.y + F.r(-0.7, 0.7) * k, F.z + Math.cos(a) * 1.5 * k)
-          .orbit(F.x, F.y, F.z, 1)
-          .life(2.4)
-          .size(0.19 * k)
-          .pal(p, 1.5)
-          .add(0.7)
-          .fade(0.4, 0.65);
-      });
-      mote(F, e, 2, 8, dt, () => {
-        F.dirn();
-        const r = F.r(1.4, 2.4) * k;
-        F.sp
-          .s(S('dot'))
-          .p(F.x + F.rx * r, F.y + F.ry * r, F.z + F.rz * r)
-          .to(F.x, F.y, F.z)
-          .life(F.r(0.9, 1.5))
-          .size(0.08 * k, 0.03)
-          .pal(p, 1.7)
-          .add(0.6)
-          .fade(0.2, 0.9);
-      });
-    },
-  },
   petals: area(
     (F, x, y, z, e, d, H) =>
       F.sp
@@ -2501,85 +2324,7 @@ export const EMITTERS = {
         .lit(),
     { count: 18, life: 5.5, height: 5 },
   ),
-  fireflies: area(
-    (F, x, y, z, e, d) =>
-      F.sp
-        .s(S('dot'))
-        .p(x, y, z)
-        .v(F.r(-0.2, 0.2), F.r(-0.05, 0.2), F.r(-0.2, 0.2))
-        .life(F.r(3.6, 5), d)
-        .size(0.0, F.r(0.055, 0.09), 8, 0.5)
-        .wob(0.9, F.r(0.7, 1.5))
-        .pal(F.pal ?? PAL.firefly, 2)
-        .add(0.6)
-        .fade(0.8, 0.55)
-        .halo(1),
-    { count: 24, life: 4.4, height: 2.4 },
-  ),
-  dust_motes: area(
-    (F, x, y, z, e, d) =>
-      F.sp
-        .s(S('dot'))
-        .p(x, y, z)
-        .v(F.r(-0.1, 0.1), F.r(-0.08, 0.1), F.r(-0.1, 0.1))
-        .life(6, d)
-        .size(F.r(0.018, 0.045))
-        .wob(0.5, F.r(0.3, 0.8))
-        .pal(F.pal ?? PAL.sun, 0.85)
-        .add(0.8)
-        .fade(1.6, 0.6)
-        .dim()
-        .halo(0.7),
-    { count: 40, life: 6 },
-  ),
-  murk_mist: area(
-    (F, x, y, z, e, d) => {
-      const s = F.r(1.1, 2.1) * F.k;
-      F.sp
-        .s(S(F.pick(PF)))
-        .p(x, F.y + F.r(0.1, 0.7), z)
-        .v(F.r(-0.25, 0.25), 0.05, F.r(-0.25, 0.25))
-        .life(7, d)
-        .size(s * 0.7, s, 1)
-        .asp(F.pick([0.5, -0.5]))
-        .rot(F.r(-0.15, 0.15), F.r(-0.05, 0.05))
-        .pal(F.pal ?? [0x9a6ae0, 0x5a34a4, 0x2c1660], 0.8)
-        .fade(2, 0.45)
-        .dim()
-        .soft()
-        .halo(0.3);
-      if (Math.random() < 0.5)
-        F.sp
-          .s(S('dot'))
-          .p(x, y, z)
-          .v(0, 0.3, 0)
-          .life(3, d)
-          .size(0.05, 0.02)
-          .wob(0.4, 1.5)
-          .pal(PAL.murk, 1.7)
-          .add(0.6)
-          .fade(0.6, 0.7);
-    },
-    { count: 20, life: 7, height: 1.6 },
-  ),
 };
-function puffStack(F, d) {
-  const k = F.k,
-    s = F.r(0.55, 0.8) * k;
-  F.sp
-    .s(S(F.pick(PF)))
-    .p(F.x + F.r(-0.06, 0.06), F.y, F.z + F.r(-0.06, 0.06))
-    .v(0.55 * k, 1.25 * k, 0.3 * k)
-    .g(0, 0.16)
-    .life(F.r(3.6, 4.6), d)
-    .size(s * 0.28, s * 1.25, 1.4)
-    .rot(F.r(-0.3, 0.3), F.r(-0.22, 0.22))
-    .asp(F.pick([1, -1]))
-    .pal(F.pal ?? PAL.smoke, 1)
-    .fade(0.25, 0.35)
-    .halo(0)
-    .lit();
-}
 
 // ---------------------------------------------------------------- projectiles: a held head shape that points along its flight, a comet ribbon, shed particles
 function head(F, s, key, spr, size, pal, glow, add, spin = null, asp = 1, turn = -PI / 2) {

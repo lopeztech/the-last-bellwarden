@@ -25,7 +25,6 @@ export const MOVE = {
   brake: 52,
   air: 27,
   airBrake: 9,
-  turnAir: 20,
   jump: 12.82,
   jump2: 11.25,
   up: 32,

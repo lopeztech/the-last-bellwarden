@@ -8,7 +8,7 @@ import { sells, restore } from '../core/edition.js';
 
 const PRIVACY = `Your game and settings stay on this device. ${GAME} has no adverts, no accounts and no tracking, and it sends nothing to anyone.`;
 const ART =
-  'Models by Kay Lousberg (KayKit) and Kenney, given freely under CC0. Typefaces: Alegreya Sans and Grenze Gotisch. Built with three.js.';
+  'Models by Kay Lousberg (KayKit), given freely under CC0. Typefaces: Alegreya Sans and Grenze Gotisch. Built with three.js.';
 
 const PAID = {
   bought: 'Found it. The whole game is open.',

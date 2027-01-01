@@ -1,12 +1,10 @@
 // OWNER: dungeon team. The Undercroft: a drowned bell-foundry turned crypt. Rooms live in world/dungeon/*.js.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { G } from '../core/ctx.js';
 import { Zone } from './zone.js';
 import { setQuest } from '../data/state.js';
-import { stylize } from '../gfx/materials.js';
 import { LightVolume, LightPool, Flames, Glows, createShafts, createMotes, createMist } from './dungeon/lightvol.js';
-import { crystalMaterial, crystalGeometry, WARM, CYAN } from './dungeon/builder.js';
+import { crystalMaterial, crystalGeometry } from './dungeon/builder.js';
 import { gearGeometry, Mesher, PAL, mulc, mixc } from './dungeon/geo.js';
 import { linkGeo } from './dungeon/mech.js';
 import { buildDescent, buildHall } from './dungeon/hall.js';
@@ -68,7 +66,6 @@ export class Undercroft extends Zone {
     const k = color.join();
     if (!this.gems.has(k)) this.gems.set(k, { color, m: [] });
     this.gems.get(k).m.push(m);
-    void room;
   }
   mist(room, o) {
     const m = createMist(o);
@@ -183,16 +180,9 @@ export class Undercroft extends Zone {
     this.here = best;
     G.bus.emit('room', { id: best.id, from: was?.id });
   }
-  roomAt() {
-    return this.here?.id;
-  }
   dispose() {
     for (const f of this.offs ?? []) f();
     super.dispose();
     this.vol.dispose();
-    void mergeGeometries;
-    void stylize;
-    void WARM;
-    void CYAN;
   }
 }

@@ -2,12 +2,12 @@
 import { HEROES, HARMONIES, ITEMS, memberStats, memberChimes, memberHarmonies } from '../data/party.js';
 import { ENEMIES, ENCOUNTERS } from '../data/encounters.js';
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
-export const GAUGE_RATE = 1 / 32; // gauge per second per point of speed: spd 10 -> 3.2 s
+const GAUGE_RATE = 1 / 32; // gauge per second per point of speed: spd 10 -> 3.2 s
 export const BREAK_TIME = 4.2,
   BREAK_DMG = 1.5,
   WARD_CUT = 0.6,
   GUARD_CUT = 0.5;
-export const TIMING = { none: { atk: 1, def: 1 }, good: { atk: 1.18, def: 0.72 }, perfect: { atk: 1.35, def: 0.5 } };
+const TIMING = { none: { atk: 1, def: 1 }, good: { atk: 1.18, def: 0.72 }, perfect: { atk: 1.35, def: 0.5 } };
 export const STATUS = {
   burn: { name: 'Burn', bad: true, t: 10 },
   chill: { name: 'Chill', bad: true, t: 9 },

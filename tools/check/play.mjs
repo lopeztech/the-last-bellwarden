@@ -2,7 +2,8 @@
 //   node tools/check/play.mjs            everything
 //   node tools/check/play.mjs battle     only the checks whose name contains "battle"
 // The game clock is stepped by hand (G.sim), so results do not depend on how fast the machine draws.
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { availableParallelism } from 'node:os';
 import { chromium } from 'playwright';
 import { serve } from './serve.mjs';
@@ -16,7 +17,10 @@ const only = process.argv[2] ?? '',
 const LIMIT = 240_000; // real milliseconds one check may take
 mkdirSync(OUT, { recursive: true });
 
-const server = await serve();
+// The art comes from the packed page, so a prop or an animation that the packer wrongly left out is missed here.
+const PACKED = resolve('dist-page');
+if (!existsSync(join(PACKED, 'assets'))) throw new Error('Run "node tools/build.mjs --page" first.');
+const server = await serve(undefined, { assets: PACKED });
 const browser = await chromium.launch({
   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
   executablePath: process.env.CHROMIUM_PATH || undefined,
@@ -42,7 +46,7 @@ async function perform({ name, run, device }) {
   page.on('console', m => {
     if (m.location().url && !m.location().url.startsWith(server.url)) return;
     if (/broke for the check/.test(m.text())) return; // a fault the check itself made
-    if (m.type() === 'error' || /^no prop/.test(m.text())) note(`console: ${m.text()}`);
+    if (m.type() === 'error' || /^no (prop|clip)\b/.test(m.text())) note(`console: ${m.text()}`);
   });
   page.on('response', r => {
     if (r.status() >= 400) note(`${r.status()}: ${r.url()}`);
@@ -102,7 +106,7 @@ const assert = (ok, message) => {
   if (!ok) throw new Error(message);
 };
 const open = async (page, query = '', quality = 'low') => {
-  await page.goto(`${server.url}?q=${quality}${query}`);
+  await page.goto(`${server.url}?q=${quality}${query}`, { timeout: 120_000 }); // as long as the start below: a busy machine once missed the usual 30 s
   // A module that will not parse never sets G, so stop at the first page error too.
   await Promise.race([
     page.crashed,

@@ -9,7 +9,7 @@ import { SFX, SPOTS } from './sfxdefs.js';
 import { Ambience, isPlace, isCave } from './ambience.js';
 
 /** Other names in use around the code -> [id, { pitch, volume }] */
-export const SFX_ALIAS = {
+const SFX_ALIAS = {
   secret: ['quest'],
   bell_small: ['crystal', { pitch: 0.6 }],
   bell_great: ['great_bell'],
@@ -40,6 +40,27 @@ export const SFX_ALIAS = {
   chimes: ['chimes', { volume: 3 }],
   thunder: ['thunder', { volume: 2 }],
 };
+/** What the running level plays most. Any other sound is made the first time it is asked for. */
+const RUN_SFX = [
+  'jump',
+  'land',
+  'dash',
+  'glint',
+  'hurt',
+  'block',
+  'bounce',
+  'quest',
+  'levelup',
+  'resonance_ready',
+  'puzzle_solved',
+  'break_crate',
+  'break_pot',
+  'toast_cheep',
+  'dragon_roar',
+  'dragon_fire',
+  'dragon_wing',
+  'dragon_burst',
+];
 const ZONE_TRACKS = new Set(['village', 'field', 'skystair', 'dungeon']),
   NOOP = { stop() {}, set() {}, playing: false },
   curve = (v, unity) => (clamp(v ?? unity) / unity) ** 1.7;
@@ -57,7 +78,8 @@ const warned = new Set(),
   };
 
 export class Audio {
-  constructor() {
+  /** adventure: false when only the running level is in the game */
+  constructor({ adventure = true } = {}) {
     this.ctx = null;
     this.dead = false;
     this.vol = { music: 0.7, sfx: 0.8 };
@@ -76,7 +98,7 @@ export class Audio {
     this.space = null;
     try {
       this.bank = new Bank();
-      this.#preload();
+      this.#preload(adventure);
     } catch (e) {
       this.dead = true;
       console.warn('audio: off', e);
@@ -91,7 +113,7 @@ export class Audio {
     });
   }
   /** Title score first, then what the first minutes need, then the rest, one small job at a time off the main thread */
-  #preload() {
+  #preload(adventure) {
     const b = this.bank,
       notes = id => songKeys(id).forEach(([i, k]) => b.want('note', i, k)),
       fx = id => {
@@ -101,6 +123,10 @@ export class Audio {
     notes('title');
     ['ui_move', 'ui_confirm', 'ui_cancel', 'ui_open', 'ui_close', 'ui_error', 'blip', 'text_done'].forEach(fx);
     b.want('ir', 'open', 0, { o: SPACES.open });
+    if (!adventure) {
+      RUN_SFX.forEach(fx);
+      return notes('skystair');
+    }
     notes('village');
     [
       'jump',

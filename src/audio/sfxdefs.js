@@ -392,24 +392,6 @@ export const SFX = {
     L: -31,
     rev: 0.1,
   },
-  step_water: {
-    ...steps4(R =>
-      mk(0.32, b => {
-        noise(b, SR, R, {
-          dur: 0.25,
-          f: t => 700 + 1600 * Math.exp(-t / 0.05),
-          q: 0.7,
-          env: perc(0.008, 0.05),
-          amp: 0.6,
-        });
-        for (let i = 0; i < 4; i++) {
-          const f = R.r(420, 1100);
-          osc(b, SR, { at: R.r(0.01, 0.14), dur: 0.1, f: t => f * (1 + 3 * t), env: perc(0.003, 0.018), amp: 0.25 });
-        }
-      }),
-    ),
-    L: -30,
-  },
   skid: {
     L: -28,
     vars: 2,

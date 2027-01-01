@@ -131,8 +131,8 @@ function card(build, { back } = {}) {
     const was = G.mode;
     G.mode = 'menu';
     G.input.freePointer();
-    let over = false;
-    let L = null; // build may ask for the focus before there is a layer
+    let over = false,
+      L = null; // a card may ask for the focus while it is still being built
     const end = v => {
       if (over) return;
       over = true;

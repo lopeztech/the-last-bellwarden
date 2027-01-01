@@ -295,8 +295,7 @@ export function createShafts(list) {
     u = [],
     c = [];
   for (const s of list) {
-    const dir = s.bottom.clone().sub(s.top),
-      n = 4;
+    const n = 4;
     for (let i = 0; i < n; i++) {
       const a = (Math.PI * i) / n,
         x = Math.cos(a),
@@ -310,7 +309,6 @@ export function createShafts(list) {
       u.push(0, 1, 0, 0, 1, 0, 0, 1, 1, 0, 1, 1);
       for (let k = 0; k < 6; k++) c.push(s.color[0] * s.k, s.color[1] * s.k, s.color[2] * s.k);
     }
-    void dir;
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));

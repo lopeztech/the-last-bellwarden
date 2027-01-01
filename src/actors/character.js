@@ -5,7 +5,7 @@ import { G } from '../core/ctx.js';
 import { stylize, setCharFx } from '../gfx/materials.js';
 import { createCreature, CREATURES } from './creatures.js';
 import { wearable } from './wear.js';
-export const LOADOUT = {
+const LOADOUT = {
   // rig meshes hidden/shown per look; the rest of the props are hidden
   knight: ['Knight_', '1H_Sword', 'Badge_Shield'],
   mage: ['Mage_', '2H_Staff'],
@@ -15,7 +15,7 @@ export const LOADOUT = {
 };
 // Recolour one hue band of a character atlas. {from:120,width:50,to:28,sat:1,light:1} (degrees). Cached per character.
 const recolored = new Map();
-export const RECOLOR = {
+const RECOLOR = {
   rogue: { from: 135, width: 60, to: 24, sat: 0.95, light: 1.05 },
   villager: { from: 135, width: 60, to: 205, sat: 0.6, light: 1.05 },
 };

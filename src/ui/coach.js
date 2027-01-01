@@ -14,7 +14,7 @@ export const LESSONS = [
 ];
 
 /** Later lessons wait for a moment when the move is of use. near: {calm, winding, crate}, each how far off, or Infinity. */
-export const MOMENTS = [
+const MOMENTS = [
   {
     flag: 't_roll',
     when: n => n.winding < 10,

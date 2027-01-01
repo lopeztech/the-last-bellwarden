@@ -92,41 +92,6 @@ export function layout() {
   }
   return out;
 }
-const RUN = 7.5,
-  GR = 32,
-  v1 = Math.sqrt(2 * GR * 2.6),
-  t1 = v1 / GR;
-const reach = (kind, dy) => {
-  if (kind === 'single') return dy > 2.6 ? -1 : RUN * (t1 + Math.sqrt((2 * (2.6 - dy)) / GR));
-  if (kind === 'double') return dy > 4.6 ? -1 : RUN * (t1 + Math.sqrt((2 * 2) / GR) + Math.sqrt((2 * (4.6 - dy)) / GR));
-  const v = 20,
-    h = (v * v) / 64;
-  return dy > h ? -1 : RUN * (v / GR + Math.sqrt((2 * (h - dy)) / GR));
-};
-/** every required jump against 75% of the contract metrics. returns a table */
-export function checkCourse(nodes = layout()) {
-  const rows = [];
-  const maxDy = { single: 2.6 * 0.75, double: 4.6 * 0.75, spring: 6.25 * 0.78 };
-  for (let i = 1; i < nodes.length; i++) {
-    const b = nodes[i],
-      a = nodes[i - 1],
-      e = a.exit ?? a.pos;
-    const gap = Math.hypot(b.pos.x - e.x, b.pos.z - e.z) - a.r - b.r,
-      dy = b.pos.y - e.y;
-    const cap = reach(b.jump, dy) * 0.75;
-    rows.push({
-      i,
-      t: b.t,
-      jump: b.jump,
-      gap: +gap.toFixed(2),
-      dy: +dy.toFixed(2),
-      cap: +cap.toFixed(2),
-      ok: gap <= cap && dy <= maxDy[b.jump] + 1e-6,
-      y: +b.pos.y.toFixed(1),
-    });
-  }
-  return rows;
-}
 
 export function isletGeometry(r, seed, { depth = r * 1.5, h } = {}) {
   const i = new Island({

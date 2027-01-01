@@ -135,14 +135,6 @@ body {
   background-clip: text;
   color: transparent;
 }
-#boot .bootbell {
-  width: 6.5rem;
-  height: 6.5rem;
-  color: var(--brass);
-  transform-origin: 50% 6%;
-  animation: toll 2.6s ease-in-out infinite;
-  filter: drop-shadow(0 0.6rem 1.2rem #0008);
-}
 #boot .bar {
   width: min(22rem, 70vw);
   height: 0.5rem;
@@ -3204,10 +3196,6 @@ body[data-device='touch'] .hparty {
   align-items: center;
   text-shadow: 0 0.08rem 0.2rem #000;
 }
-.tfoot .cc {
-  color: #cdd6ea;
-  font-size: 0.95rem;
-}
 .title.go .tcol {
   transition: 0.5s;
   opacity: 0;
@@ -3349,11 +3337,6 @@ body[data-device='touch'] .hparty {
   0% {
     opacity: 0;
   }
-}
-.icap .iq {
-  font: 600 clamp(1.7rem, 3vw, 2.5rem)/1.2 var(--display);
-  color: var(--brass-hi);
-  margin-top: 0.5rem !important;
 }
 .ibar {
   position: absolute;

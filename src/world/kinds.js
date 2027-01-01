@@ -24,12 +24,10 @@
 //  spikes{pos,yaw,period,phase,size=4}            up for the last 40% of each period, half a second of warning. period 0 = always up
 //  blockHit{id,pos,contents}                      pos = centre; hang it so pos.y-.7 is 3 to 4.4 above the floor
 //
-//  ALSO: lightPool(zone).add({pos,color,intensity,range,flicker,on}) shares the pooled point lights (two live at once, nearest win) with torches. Do not create PointLights of your own.
+//  ALSO: sys(zone).lights.add({pos,color,intensity,range,flicker,on}) shares the pooled point lights (two live at once, nearest win) with torches. Do not create PointLights of your own.
 export { chest, glint, glintTrail, breakable, shard, feather, blockHit } from '../actors/field/pickups.js';
 export { spring, platform, crumble, spikes, updraft } from '../actors/field/movers.js';
 export { plate, pushBlock, torch, crystalSwitch, door, trigger } from '../actors/field/puzzle.js';
 export { npc, sign, savePoint } from '../actors/field/people.js';
 export { enemy } from '../actors/field/enemy.js';
-import { sys, dropGlints } from '../actors/field/common.js';
-export const lightPool = zone => sys(zone).lights;
-export { dropGlints };
+export { dropGlints } from '../actors/field/common.js';

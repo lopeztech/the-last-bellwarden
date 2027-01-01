@@ -1,11 +1,12 @@
-// Packs the game for release into dist/: one script and one stylesheet in place of over a hundred files, with nothing fetched from anywhere else.
-//   node tools/build.mjs          for the apps and the desktop download
-//   node tools/build.mjs --page   for a web page whose host adds scripts of its own, so without the content policy
+// Packs the game: one script and one stylesheet in place of over a hundred files, only the art it uses, and nothing fetched from anywhere else.
+//   node tools/build.mjs          the release, into dist/: the running level alone, for the apps and the desktop download
+//   node tools/build.mjs --page   the web page, into dist-page/: the adventure too, and no content policy, because the host adds scripts of its own
 // The source still runs as it is, without this step. Each version has a folder of its own, so a browser can never run an old copy after an update.
 // Paths matter: the script sits two folders deep, as src/core/ does, so that ../../assets/ is right in both.
 import { build, transform } from 'esbuild';
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { trimArt } from './art.mjs';
 import { ROOT, entry, html, importMap } from './page.mjs';
 import { VERSION } from '../src/version.js';
 
@@ -21,8 +22,18 @@ const release = {
     });
   },
 };
+// The release leaves the adventure out. This stands in for src/adventure.js and must export the same names.
+const runOnly = {
+  name: 'run-only',
+  setup(b) {
+    b.onLoad({ filter: /src[\\/]adventure\.js$/ }, () => ({
+      contents: 'export const ADVENTURE = false, PLACES = {}, PAGES = {}, startBattles = () => null;',
+      loader: 'js',
+    }));
+  },
+};
 const page = process.argv.includes('--page'),
-  OUT = join(ROOT, 'dist'),
+  OUT = join(ROOT, page ? 'dist-page' : 'dist'),
   HOME = `app/${VERSION}`,
   APP = join(OUT, HOME),
   at = (...p) => join(ROOT, ...p);
@@ -42,7 +53,7 @@ await build({
   entryPoints: [resolve(ROOT, entry)],
   outfile: join(APP, 'game.js'),
   format: 'esm',
-  plugins: [importMap, release],
+  plugins: [importMap, release, ...(page ? [] : [runOnly])],
   keepNames: false,
 });
 const sheets = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)">\n/g)];
@@ -60,9 +71,10 @@ writeFileSync(
 );
 for (const f of ['dsp.js', 'sfxdefs.js']) cpSync(at('src/audio', f), join(APP, f));
 cpSync(at('assets'), join(OUT, 'assets'), { recursive: true });
+const left = await trimArt(join(OUT, 'assets'), readFileSync(join(APP, 'game.js'), 'utf8'));
 
 const art = [
-  ...readdirSync(at('assets/kits')).map(f => 'kits/' + f),
+  ...JSON.parse(readFileSync(join(OUT, 'assets/manifest.json'), 'utf8')).kits.map(k => `kits/${k}.json`),
   'chars/anims_hero.json',
   'chars/anims_skel.json',
   'manifest.json',
@@ -101,5 +113,5 @@ const files = readdirSync(OUT, { recursive: true })
   size = f => statSync(f).size,
   mb = n => (n / 1048576).toFixed(1);
 console.log(
-  `Built ${VERSION}: ${files.length} files, ${mb(files.reduce((n, f) => n + size(f), 0))} MB, of which the script is ${mb(size(join(APP, 'game.js')))} MB.`,
+  `Built ${VERSION}: ${files.length} files, ${mb(files.reduce((n, f) => n + size(f), 0))} MB, of which the script is ${mb(size(join(APP, 'game.js')))} MB. The art keeps ${left.props} props and ${left.clips} animations.`,
 );

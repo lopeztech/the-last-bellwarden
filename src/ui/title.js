@@ -6,12 +6,14 @@ import { logo } from './logo.js';
 import { load, keepEarlier, earlier, bringBackEarlier } from '../data/state.js';
 import { VERSION } from '../version.js';
 import { QUESTS } from '../data/quests.js';
-import { settingsRows, confirmBox, clock } from './menu.js';
+import { settingsRows, confirmBox, clock } from './settings.js';
+import { ADVENTURE } from '../adventure.js';
 import { Diorama } from './diorama.js';
 export async function runTitle(ui) {
   ui.setHudVisible(false);
-  const s = load(),
-    old = earlier();
+  // the running level keeps its own record, so without the adventure there is no game to continue
+  const s = ADVENTURE ? load() : null,
+    old = ADVENTURE ? earlier() : null;
   if (s?.settings) ui.applySettings({ ...s.settings, ...ui.readSettings() });
   let dio = null;
   try {
@@ -44,20 +46,23 @@ export async function runTitle(ui) {
     const list = h(
       'div.tlist',
       cont,
-      item('New game', null, async () => {
-        if (s) {
-          const c = await confirmBox(
-            ui,
-            'Start again?',
-            'Your current game will be set aside. You can bring it back from this screen.',
-            ['Keep it', 'Start again'],
-          );
-          if (c !== 1) return;
-          keepEarlier();
-        }
-        end('new');
-      }),
-      item('Sky Run', 'New. Hold your phone upright', () => end('run'), '.trun'),
+      ADVENTURE &&
+        item('New game', null, async () => {
+          if (s) {
+            const c = await confirmBox(
+              ui,
+              'Start again?',
+              'Your current game will be set aside. You can bring it back from this screen.',
+              ['Keep it', 'Start again'],
+            );
+            if (c !== 1) return;
+            keepEarlier();
+          }
+          end('new');
+        }),
+      ADVENTURE
+        ? item('Sky Run', 'New. Hold your phone upright', () => end('run'), '.trun')
+        : item('Play', null, () => end('run'), '.trun'),
       old
         ? item('Earlier game', `${QUESTS[old.quest]?.title ?? ''}, ${clock(old.playtime)}`, async () => {
             const c = await confirmBox(
@@ -71,7 +76,7 @@ export async function runTitle(ui) {
         : null,
       h(
         'div.trow',
-        item('Controls', null, () => controlsCard(ui)),
+        ADVENTURE && item('Controls', null, () => controlsCard(ui)),
         item('Settings', null, () => settingsCard(ui)),
         item('About', null, () => aboutCard(ui)),
       ),
@@ -81,10 +86,7 @@ export async function runTitle(ui) {
       h('div.tshade'),
       h('div.tcol', h('div.tlogo', { html: logo() }), list),
       h('div.tfoot', {
-        html:
-          hint('confirm', 'Select') +
-          '<span class="cc">Art: Kay Lousberg and Kenney (CC0)</span>' +
-          `<span class="ver">${VERSION}</span>`,
+        html: hint('confirm', 'Select') + `<span class="ver">${VERSION}</span>`,
       }),
     );
     const L = ui.push(el, {});
@@ -112,7 +114,7 @@ const HANDS = {
   look: ['Right', 'Drag to look around, even while holding Jump'],
   turn: null,
 };
-export function controlsCard(ui) {
+function controlsCard(ui) {
   return new Promise(done => {
     const touch = device() === 'touch';
     const row = ([a, t]) => {

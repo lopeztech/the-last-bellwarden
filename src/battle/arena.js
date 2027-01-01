@@ -339,7 +339,7 @@ export function bellGeo(s = 1, seg = 40, thick = 0.09) {
   return g;
 }
 let _brass;
-export const brassMat = () =>
+const brassMat = () =>
   (_brass ??= stylize(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.55, roughness: 0.38 }), {
     kind: 'prop',
     keepRoughness: true,
