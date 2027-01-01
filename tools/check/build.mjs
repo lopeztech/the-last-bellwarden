@@ -235,6 +235,10 @@ await packed('dist', UPRIGHT, 22, async ({ page, is, until, start }) => {
     await page.evaluate(() => /Kay Lousberg/.test(document.querySelector('.about').textContent)),
     'About names no artist',
   );
+  await F.tap('.about .btn', 'Privacy');
+  await page
+    .waitForFunction(() => /collects nothing/.test(document.querySelector('.atext').textContent))
+    .catch(() => is(false, 'About does not show the privacy policy'));
   await F.tap('.about .btn', 'Done');
   await until(`!document.querySelector('.about')`);
   await F.tap('.titem', 'Play');

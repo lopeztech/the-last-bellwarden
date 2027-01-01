@@ -173,6 +173,9 @@ if (/src\/|vendor\/|https?:\/\/(?!www\.w3)/.test(out))
   throw new Error('the packed page still points outside the package');
 writeFileSync(join(OUT, 'index.html'), out);
 
+// a plain text, so the marks of the document go
+writeFileSync(join(OUT, 'privacy.txt'), readFileSync(at('PRIVACY.md'), 'utf8').replace(/^#+ |\*\*/gm, ''));
+
 const texts = readdirSync(at('vendor/licenses')).filter(f => f.endsWith('.txt'));
 writeFileSync(
   join(OUT, 'licenses.txt'),

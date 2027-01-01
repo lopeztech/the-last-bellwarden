@@ -1,0 +1,48 @@
+# App Store text
+
+Ready to paste into App Store Connect. Apple's limits are in brackets. What is still missing is at the end.
+
+- **Name** (30): Leo and the Dragon's Egg
+- **Subtitle** (30): Run, catch and raise a dragon
+- **Category**: Games. Second: Action, Casual. Not the Kids category, which has rules of its own.
+- **Price**: free, with one payment inside.
+- **Promotional text** (170): A baby dragon hatched in your arms. Its mother wants it back. Run.
+- **Keywords** (100): runner,sky,knight,creatures,collect,offline,one thumb,swipe,jump,cute,adventure,fantasy
+
+## Description (4,000)
+
+A baby dragon hatches in Leo's arms and decides that Leo is its mum. Its real mum does not agree.
+
+Run through the sky with Toast, the baby dragon, riding on your helmet. Swipe to change lanes, jump the gaps, roll under what you cannot jump, and keep ahead of the fire.
+
+- Made for one thumb, with the phone held upright
+- Five roads, each with a danger and a big moment of its own
+- Creatures to catch and befriend, each with a trick to teach Toast
+- A dragon that grows as you play, through five stages
+- Medals, capes and hats, all earned by running
+- The Long Run, which ends only when you do, and a new road every day
+- A story with an ending
+
+No adverts. No accounts. Nothing is random and for sale, and there is nothing to buy twice. The game plays without a network.
+
+The first two roads, the Long Run and Today's Road are free. One payment opens every road, for good.
+
+## The payment
+
+- **Product**: `com.lopeztech.leo.roads`, non-consumable, shared with the family
+- **Name** (30): All roads
+- **Description** (45): Opens every road of the Sky Run, for good.
+- **Price**: US$4.99
+
+## Answers Apple asks for
+
+- **Privacy**: no data collected. Policy: https://github.com/lopeztech/the-last-bellwarden/blob/main/PRIVACY.md
+- **Encryption**: none (the app says so itself)
+- **Age questions**: mild cartoon danger, occasionally. Everything else: none.
+- **Notes for the reviewer**: No account is needed. To see the offer, tap Play, then the map, then a road with a price. About, on the title, restores an earlier payment.
+
+## Still missing
+
+- The address players can write to (Support URL)
+- Screenshots from the finished version, 6.9 inch, of the run itself
+- Apple's developer account, and the agreement for paid apps with bank and tax details

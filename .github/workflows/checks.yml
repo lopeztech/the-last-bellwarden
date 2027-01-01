@@ -119,17 +119,43 @@ jobs:
             dist-page/
           retention-days: ${{ github.ref == 'refs/heads/main' && 90 || 7 }}
 
+  # Builds the iPhone app around the packed game and plays it in a simulator, with Apple's test shop. It needs no Apple account.
+  iphone:
+    name: iPhone app
+    needs: build
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: leo-and-the-dragons-egg
+      # iOS 26.4 and later simulators do not reach the test shop from the command line, so this one is named in full
+      - name: Play the app and buy the roads
+        run: |
+          VERSION=$(sed -n "s/.*VERSION = '\(.*\)'.*/\1/p" src/version.js)
+          xcodebuild test -project ios/Leo.xcodeproj -scheme Leo \
+            -destination 'platform=iOS Simulator,OS=26.2,name=iPhone 17 Pro' \
+            MARKETING_VERSION="$VERSION" > xcode.log 2>&1 && code=0 || code=$?
+          grep -E "error:|Test Case|TEST" xcode.log || true
+          exit "$code"
+      - name: Say what went wrong
+        if: failure()
+        run: grep -E "error|XCT|Fatal" xcode.log | sort -u | head -15 | while read -r l; do echo "::error::$l"; done
+
   # The one check that main requires. It fails unless every job above passed, so a skipped
   # or cancelled job can never count as a pass.
   ready:
     name: Ready to merge
     if: always()
-    needs: [code, play, build]
+    needs: [code, play, build, iphone]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
       - env:
-          PASSED: ${{ needs.code.result == 'success' && needs.play.result == 'success' && needs.build.result == 'success' }}
+          PASSED: ${{ needs.code.result == 'success' && needs.play.result == 'success' && needs.build.result == 'success' && needs.iphone.result == 'success' }}
         run: |
           echo "Every check passed: $PASSED"
           test "$PASSED" = true

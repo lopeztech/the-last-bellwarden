@@ -16,6 +16,16 @@ const PAID = {
   failed: 'The store could not be reached. Try again in a while.',
 };
 
+/** The whole policy travels with the packed game too, as the App Store asks */
+async function privacy() {
+  try {
+    const r = await fetch('./privacy.txt');
+    if (r.ok) return await r.text();
+  } catch {
+    /* not packed */
+  }
+  return PRIVACY;
+}
 /** The licenses travel with the packed game. From source they are in vendor/licenses. */
 async function licenses() {
   try {
@@ -71,6 +81,10 @@ export function aboutCard(ui) {
               said.textContent = 'Asking the store\u2026';
               said.textContent = PAID[await restore()];
             }),
+          button('Privacy', async () => {
+            said.textContent = '';
+            show(await privacy());
+          }),
           button('Licenses', async () => {
             said.textContent = '';
             show(await licenses());
