@@ -487,8 +487,8 @@ body.dashing .coach {
   align-items: center;
   gap: 12px;
   width: 100%;
-  min-height: 74px;
-  padding: 8px 14px;
+  min-height: 66px;
+  padding: 7px 14px;
   box-sizing: border-box;
   text-align: left;
   border-radius: 12px;
@@ -501,6 +501,9 @@ body.dashing .coach {
 }
 #ui .droad.nest {
   background: linear-gradient(100deg, #3a1a24, #d8541c);
+}
+#ui .droad.pass {
+  background: linear-gradient(100deg, #3f63a8, #a9c4ea);
 }
 #ui .droad.storm {
   background: linear-gradient(100deg, #1b2358, #5c6fb8);

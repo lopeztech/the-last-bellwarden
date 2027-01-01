@@ -298,6 +298,14 @@ export class SkyRun extends Zone {
       fx('jump', p);
       P.char.play('Jump_Start', { loop: false, fade: 0.05, speed: 1.9 });
     }
+    if (n.what === 'fly') {
+      snd('dragon_wing', p, { pitch: 1.6 });
+      snd('toast_cheep', p);
+      fx('jump', p, { scale: 1.6 });
+      buzz(30);
+      this.toast.do('Fly', 3);
+      this.hud.say('Hold on to Toast!');
+    }
     if (n.what === 'roll') {
       snd('roll', p);
       fx('dash', p, { dir: V(Math.sin(P.yaw), 0, Math.cos(P.yaw)) });
@@ -534,10 +542,10 @@ export class SkyRun extends Zone {
     P.char.update(dt);
     P.char.root.visible = !(R.safe > 0 && R.state === 'running' && Math.sin(G.time.now * 44) > 0.3);
     P.blob.pos.copy(p).y = this.way.at(d).y + 0.02;
-    P.blob.visible = !R.course.gaps.some(g => d > g.a && d < g.b);
+    P.blob.visible = !R.flying && !R.course.gaps.some(g => d > g.a && d < g.b);
     P.blob.r = 0.8;
     P.ringM.visible = false;
-    if (R.ram > 0 && G.time.frame % 4 === 0) fx('dust', p, { scale: 1.2 });
+    if (R.ram > 0 && R.h < 0.5 && G.time.frame % 4 === 0) fx('dust', p, { scale: 1.2 });
     this.mother.update(dt, R, d, this.after);
     this.home?.update(dt, R.state === 'done' ? this.after : 0, d);
     // at the nest he goes to his mother by himself
@@ -607,8 +615,10 @@ export class SkyRun extends Zone {
     } else {
       const back = tall ? lerp(7.4, 11.6, near) : lerp(7.6, 11, near),
         up = tall ? lerp(5, 7.8, near) : lerp(4, 6.4, near);
-      pos = this.#at(d - back, R.off * 0.62, up + Math.max(0, R.h) * 0.18, _a);
-      look = this.#at(d + (tall ? 6.5 : 7), R.off * 0.7, tall ? 0.6 : 0.9, _b);
+      // in a flight it goes up with them
+      this.air = dt ? damp(this.air ?? 0, R.flying ? R.h : 0, 5, dt) : 0;
+      pos = this.#at(d - back, R.off * 0.62, up + (R.flying ? 0 : Math.max(0, R.h) * 0.18) + this.air * 0.8, _a);
+      look = this.#at(d + (tall ? 6.5 : 7), R.off * 0.7, (tall ? 0.6 : 0.9) + this.air * 0.72, _b);
       fov = (tall ? 70 : 58) + (calmMotion() ? 0 : (R.speed / 15) * 4);
       k = R.time < 1.1 ? 5 : 14;
     }

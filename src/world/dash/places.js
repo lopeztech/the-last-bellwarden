@@ -4,6 +4,7 @@ import { buildVault, VAULT_SHAPES } from './vault.js';
 import { buildStorm, STORM_SHAPES, STORM_PAINTS } from './storm.js';
 import { buildNest, NEST_SHAPES, NEST_PAINTS, WardenChaser } from './nest.js';
 import { buildMeadow, MEADOW_SHAPES } from './meadow.js';
+import { buildPass, PASS_SHAPES } from './pass.js';
 
 export const PLACES = {
   sunset: { preset: 'title', build: buildBridge },
@@ -18,4 +19,5 @@ export const PLACES = {
     paints: NEST_PAINTS,
     chaser: WardenChaser,
   },
+  pass: { preset: 'highpass', step: 'grass', music: 'village', build: buildPass, shapes: PASS_SHAPES },
 };

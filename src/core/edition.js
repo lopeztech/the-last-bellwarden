@@ -13,6 +13,7 @@ const PAID = new Set([
   'undercroft', // and the ending that follows it
   'dash:storm',
   'dash:nest',
+  'dash:pass',
   'dash:vault', // the roads of the Sky Run above the meadow
 ]);
 /** Where someone wakes if their save is in a part they do not own, as after a refund */

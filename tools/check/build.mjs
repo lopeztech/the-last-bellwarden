@@ -269,9 +269,9 @@ await packed('dist', UPRIGHT, 22, async ({ page, is, until, start }) => {
     [...document.querySelectorAll('.layer:last-child .btn')].find(b => b.textContent === 'Back').click(),
   );
   // every road finds its art in the package
-  for (const road of ['meadow', 'vault', 'storm', 'nest']) {
+  for (const road of ['meadow', 'vault', 'storm', 'nest', 'pass']) {
     await page.evaluate(road => {
-      const ends = { sunset: 3, meadow: 3, vault: 3, storm: 3 };
+      const ends = { sunset: 3, meadow: 3, vault: 3, storm: 3, nest: 3 };
       localStorage.setItem('bellfall.dash.v1', JSON.stringify({ v: 1, runs: 9, road, ends }));
       document.querySelector('.dpick')?.click();
       G.flow.goto('dash').catch(e => console.error(e));
@@ -291,7 +291,7 @@ await packed('dist', UPRIGHT, 22, async ({ page, is, until, start }) => {
   is((await soft()) && (await page.evaluate(() => !!G.gfx.post.ao)), 'a fast computer gets no soft shadows');
   await page.evaluate(() => G.gfx.setQuality('low'));
   // every creature and hat has its picture
-  for (const [name, least] of Object.entries({ Creatures: 12, Wardrobe: 4 })) {
+  for (const [name, least] of Object.entries({ Creatures: 15, Wardrobe: 4 })) {
     await page.evaluate(
       name =>
         [...document.querySelectorAll('.dash button, .dhud button, #ui button')]

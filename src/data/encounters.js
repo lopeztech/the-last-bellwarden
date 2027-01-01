@@ -409,6 +409,22 @@ Object.assign(ENEMIES, {
     desc: 'Sat down for a rest one spring.',
     moves: [{ name: 'Slow Ram' }, { name: 'Acorn Toss' }],
   }),
+  // these three live on the High Pass of the Sky Run, and nowhere in the adventure
+  skyling: kin('murkling', {
+    name: 'Skyling',
+    look: { hue: -0.13, sat: 1.1, light: 1.25, deck: 'halo' },
+    desc: 'Bounced once and never quite came down.',
+  }),
+  snowwick: kin('gloomwisp', {
+    name: 'Snowwick',
+    look: { hue: 0.08, sat: 0.35, light: 1.7, deck: 'flowers' },
+    desc: 'Keeps one window lit, all winter.',
+  }),
+  hoarback: kin('thornback', {
+    name: 'Hoarback',
+    look: { hue: 0.42, sat: 0.45, light: 1.6, deck: 'icicles' },
+    desc: 'Slept under a glacier. Took some of it along.',
+  }),
   thunderquill: kin('thornback', {
     name: 'Thunderquill',
     look: { hue: 0.5, sat: 1.2, light: 1.1, deck: 'horns' },

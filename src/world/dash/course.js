@@ -10,12 +10,13 @@ export const START = 8,
 const STEP = 0.5,
   BACK = 40; // the road also runs this far behind the start
 
-/** One road through the sky. turn(d): which way it heads, rise(d): how high it lies. gaps: every place where it may be broken right across; see openings. meetings: where the three open stretches, each with one stray, are in the first run. */
+/** One road through the sky. turn(d): which way it heads, rise(d): how high it lies. gaps: every place where it may be broken right across; see openings. flights: where there is no road for a long way and Toast carries Leo over. roam: how far its open stretches may move. meetings: where the three open stretches, each with one stray, are in the first run. */
 class Road {
   constructor(o) {
-    Object.assign(this, { seed: 0, quick: 0, extra: null }, o);
+    Object.assign(this, { seed: 0, quick: 0, extra: null, flights: [], roam: 40 }, o);
     this.heading = o.turn;
-    this.pieces = [...this.gaps, { a: LENGTH }].map((g, i) => [i ? this.gaps[i - 1].b : -BACK, g.a]);
+    const broken = [...this.gaps, ...this.flights].sort((a, b) => a.a - b.a);
+    this.pieces = [...broken, { a: LENGTH }].map((g, i) => [i ? broken[i - 1].b : -BACK, g.a]);
     this.line = [];
     let x = 0,
       z = 0;
@@ -42,7 +43,7 @@ class Road {
     return this.gaps.find(g => d > g.a && d < g.b);
   }
   solid(d) {
-    return d >= -BACK && d <= LENGTH && !this.gap(d);
+    return d >= -BACK && d <= LENGTH && !this.gap(d) && !this.flights.some(f => d > f.a && d < f.b);
   }
 }
 /** The roads in the order they open. `extra` is the kind of hurdle that only this road has. */
@@ -174,6 +175,36 @@ export const ROADS = [
       { a: 562, b: 624 },
     ],
   }),
+  new Road({
+    id: 'pass',
+    name: 'The High Pass',
+    seed: 250000,
+    quick: 2.3,
+    extra: 'ball',
+    turn: d => 0.32 * Math.sin(d / 70 + 5) + 0.16 * Math.sin(d / 27 + 2),
+    rise: d => 0.02 * d + 2.1 * Math.sin(d / 42 + 0.5),
+    gaps: [
+      { a: 134, b: 138.4 },
+      { a: 230, b: 234.6 },
+      { a: 326, b: 330.6 },
+      { a: 424, b: 428.8 },
+      { a: 446, b: 450.8 },
+      { a: 539, b: 543.8 },
+      { a: 634, b: 638.8 },
+      { a: 658, b: 662.8 },
+      { a: 722, b: 726.8 },
+    ],
+    flights: [
+      { a: 262, b: 308 },
+      { a: 470, b: 516 },
+    ],
+    roam: 16,
+    meetings: [
+      { a: 150, b: 212 },
+      { a: 346, b: 408 },
+      { a: 560, b: 622 },
+    ],
+  }),
 ];
 /** The road that ends the story: there is nowhere to run to past it */
 export const HOME = ROADS.find(r => r.home);
@@ -190,6 +221,8 @@ export const RUSH = 0.9;
 export const WARN = 19;
 /** From the first run but one she reaches down for Toast: over the lane they are in, seen coming for this long in seconds, and all along it for so many units */
 export const REACH = { warn: 1.15, len: 13 };
+/** How high Toast lifts Leo at distance d of a flight */
+export const lift = (f, d) => 3.4 * Math.sin(Math.PI * Math.min(1, Math.max(0, (d - f.a) / (f.b - f.a)))) ** 0.7;
 /** How far right of the middle whatever fills lane i of a row is, with the runner `ahead` units short of it */
 export function offOf(r, i, ahead) {
   const own = (i - 1) * LANE;
@@ -218,9 +251,9 @@ export const GIFTS = {
   ram: { name: 'Hot breath', text: 'Burns a way through', time: 6 },
 };
 const FAMILY = [
-  ['magnet', ['murkling', 'cinderkin', 'rimeling', 'gildling']],
-  ['ward', ['gloomwisp', 'frostwick', 'stormwick', 'dawnwick']],
-  ['ram', ['thornback', 'emberback', 'mossback', 'thunderquill']],
+  ['magnet', ['murkling', 'cinderkin', 'rimeling', 'gildling', 'skyling']],
+  ['ward', ['gloomwisp', 'frostwick', 'stormwick', 'dawnwick', 'snowwick']],
+  ['ram', ['thornback', 'emberback', 'mossback', 'thunderquill', 'hoarback']],
 ];
 export const STRAY_KINDS = FAMILY.flatMap(([, ids]) => ids);
 /** Who lives by each road, in the order of FAMILY: the one usually met, and the one met every third run */
@@ -230,6 +263,7 @@ const WILD = {
   vault: [['rimeling', 'murkling'], ['frostwick', 'gloomwisp'], ['thornback', 'emberback']],
   storm: [['rimeling', 'cinderkin'], ['stormwick', 'dawnwick'], ['thunderquill', 'mossback']],
   nest: [['cinderkin', 'gildling'], ['dawnwick', 'stormwick'], ['emberback', 'thunderquill']],
+  pass: [['skyling', 'gildling'], ['snowwick', 'frostwick'], ['hoarback', 'mossback']],
 }; // prettier-ignore
 /** The roads a stray can be met on */
 export const homesOf = id => ROADS.filter(r => WILD[r.id].flat().includes(id));
@@ -253,16 +287,16 @@ const BIG = {
   meadow: { say: 'Stampede of logs!', steps: ['x-- 1', '-x- 2', '--x 1', '-x- 0', 'x-- 1', 'lll 1'] },
   vault: { say: 'The hall of blades!', steps: ['x-- 1', '-x- 0', 'x-- 1', '--x 1', '-x- 2', '--x 1'] },
   storm: { say: 'The storm has found you!', steps: ['!', '!', '!', 'lll 1', '!', '!'] },
+  pass: { say: 'Avalanche!', steps: ['xx- 2', '-xx 0', 'x-x 1', 'lll 1', 'xx- 2'] },
   nest: { say: 'The sea is rising!', steps: ['xxx 1', 'w-w 1', 'xxx 1', 'xxx 1', 'bbb 1', 'xxx 1'] },
 };
 const LAST = 0.62; // how far along a road its big moment may begin
-const ROAM = 40, // how far from its first place an open stretch may be in later runs
-  CLOSE = 10;
+const CLOSE = 10;
 /** Where a run has its open stretches, and which gaps are open: none next to a stretch, and up to two more are bridged as well */
 function openings(road, seed) {
   const R = rng(611 + road.seed + seed * 131),
     meetings = road.meetings.map(({ a, b }) => {
-      const by = seed ? Math.round(R.range(-ROAM, ROAM)) : 0;
+      const by = seed ? Math.round(R.range(-road.roam, road.roam)) : 0;
       return { a: a + by, b: b + by };
     }),
     free = road.gaps.filter(g => !meetings.some(m => g.b > m.a - CLOSE && g.a < m.b + CLOSE)),
@@ -293,6 +327,7 @@ export function layOut(run, road = ROADS[0], more = {}) {
     R = rng(9001 + road.seed + seed * 77),
     { extra } = road,
     { gaps: GAPS, meetings: MEETINGS } = openings(road, seed),
+    shuts = [...GAPS, ...road.flights],
     rows = [],
     glints = [];
   let lane = 1;
@@ -313,7 +348,7 @@ export function layOut(run, road = ROADS[0], more = {}) {
     flip = R() < 0.5;
   while (d < FINISH - 24) {
     const shut =
-      GAPS.find(g => d > g.a - 9 && d < g.b + 9) ?? MEETINGS.find(m => d > m.a && d < m.b && (d = m.b) && false);
+      shuts.find(g => d > g.a - 9 && d < g.b + 9) ?? MEETINGS.find(m => d > m.a && d < m.b && (d = m.b) && false);
     if (shut) {
       d = shut.b + 9.5 + 0.9 * Math.max(0, more.push ?? 0); // the faster he is, the further a jump carries him
       continue;
@@ -326,7 +361,7 @@ export function layOut(run, road = ROADS[0], more = {}) {
     if (!todo.length && run && !big && k > LAST) {
       big = { d, say: BIG[road.id].say };
       todo = BIG[road.id].steps.map(text => ({ text, turned: flip }));
-    } else if (!todo.length && run && k > 0.12 && R() < 0.12 + 0.2 * hard) {
+    } else if (!todo.length && run && k > 0.12 && !(road.flights.length && k > reaches[0]) && R() < 0.12 + 0.2 * hard) {
       const f = R.pick(FIGURES),
         turned = R() < 0.5;
       todo = f.steps.map(text => ({ text, turned, rich: f.rich }));
@@ -335,7 +370,7 @@ export function layOut(run, road = ROADS[0], more = {}) {
     if (!todo.length && k > reaches[0]) {
       const a = d + 0.2 * pace(d, run, road, more),
         b = a + REACH.len;
-      if (b < FINISH - 24 && ![...GAPS, ...MEETINGS].some(g => b > g.a - 9 && a < g.b + 9)) {
+      if (b < FINISH - 24 && ![...shuts, ...MEETINGS].some(g => b > g.a - 9 && a < g.b + 9)) {
         reaches.shift();
         rows.push({ ...row(a, [null, null, null], 1), mark: 'reach', len: REACH.len, way: R.pick([-1, 1]) });
         d = b + pace(d, run, road, more);
@@ -353,7 +388,7 @@ export function layOut(run, road = ROADS[0], more = {}) {
     }
     const choice =
       k < 0.3 - 0.2 * hard ? ['split', 'split', 'low', 'bar'] : ['split', 'low', 'bar', 'door', 'door', 'mixed'];
-    if (extra) choice.push(extra, extra, extra);
+    if (extra) choice.push(extra, extra, extra, ...(road.flights.length ? [extra, extra, extra] : []));
     let what = R.pick(choice),
       way,
       mark = false;
@@ -386,6 +421,12 @@ export function layOut(run, road = ROADS[0], more = {}) {
       kinds[hit] = what;
       // later on the lane beside it is not free either
       if (hit !== 1 && k > 0.3) kinds[lane === 1 ? 2 - hit : 1] = 'low';
+    } else if (what === 'ball') {
+      // straight at him down one lane, and later down two
+      lane = to;
+      const rest = [0, 1, 2].filter(l => l !== to);
+      kinds[R.pick(rest)] = what;
+      if (k > 0.3) for (const l of rest) kinds[l] = what;
     } else if (what === extra) {
       // It crosses the road in plain sight and never through a wall: to an outer lane it comes from the far side,
       // and only when it stops in the middle may there be a wall beyond it.
@@ -426,6 +467,14 @@ export function layOut(run, road = ROADS[0], more = {}) {
     const near = rows.find(r => r.d > g.a && !r.mark) ?? rows.filter(r => r.d < g.a).at(-1);
     line((g.a + g.b) / 2, near?.lane ?? 1, 1.25);
   }
+  // in the air they wander from lane to lane
+  for (const f of road.flights)
+    for (let i = 0, l = 1; i < 5; i++) {
+      const mid = f.a + 7 + i * 8;
+      line(mid, l, 0);
+      for (const g of glints.slice(-5)) g.h = lift(f, g.d) + 0.9;
+      l = l === 1 ? R.pick([0, 2]) : 1;
+    }
   for (const m of MEETINGS) for (let i = 0; i < 3; i++) line(m.a + 13 + i * 15, i % 2 ? 0 : 2, 0);
   glints.sort((a, b) => a.d - b.d);
   const strays = MEETINGS.map((m, i) => {
