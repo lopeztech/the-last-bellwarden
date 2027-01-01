@@ -4,12 +4,16 @@ Six judges score the game out of 10. Josh asked for this on 1 January 2027. The 
 
 ## The judges
 
-1. **Play**: movement, jumping, camera, enemies, levels, difficulty, the chase run, pace of the first ten minutes.
-2. **Role-playing and collecting**: battles, party growth, creature catching, quests, story, reasons to come back.
-3. **Look and sound**: characters, places, light, effects, interface, readability, accessibility, music and effects.
-4. **Software engineering**: structure, clarity, coupling, error handling, tests, how safely the next feature can be added.
-5. **Speed and cost**: frame time and heat on an iPhone 17 Pro held sideways, download size, load time, memory, cost to host and to run the checks.
-6. **Release and business**: deployment, rollback, security, privacy, licenses, measurement, and how ready the code is to earn money fairly.
+The product is the **Sky Run**, a one-thumb running game for an iPhone held upright, with growth between runs. On 1 January 2027 Josh chose to release it first. The older **adventure**, held sideways, is set aside and may follow as an update. Judges score the Sky Run and everything a player of it meets: the title, the opening, the cards, the menus. The adventure counts only where it touches that player, or costs the release something, such as download size or code to maintain.
+
+1. **Play**: one-thumb control, fairness, the chase, pace, variety between runs, how the difficulty climbs, the wish for one more, and whether a new player knows what to do in the first minute.
+2. **Story, growth and collecting**: the hook, the characters, the story told between runs, what grows and what the player chooses, catching strays, reasons to come back tomorrow.
+3. **Look and sound**: characters, the road, light, effects, interface, readability on a phone held upright, accessibility, music and effects.
+4. **Software engineering**: structure, clarity, coupling, error handling, tests, how safely the next feature can be added, and how cleanly the run stands apart from the adventure.
+5. **Speed and cost**: frame time and heat on an iPhone 17 Pro, download size, time from tap to running, memory, cost to host and to run the checks.
+6. **Release and business**: how close the run is to the App Store, deployment, rollback, security, privacy, licenses, measurement, what there is to sell, and how ready it is to earn its first dollar fairly.
+
+These rules changed on 1 January 2027, after the third round. Scores from before then judged the adventure and do not compare directly.
 
 ## What the numbers mean
 

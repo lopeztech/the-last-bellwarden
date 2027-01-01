@@ -4,9 +4,23 @@ Six judges score the game out of 10 with the rubric in [council.md](council.md).
 
 | Commit | Play | Role-playing | Look and sound | Software engineering | Speed and cost | Release and business |
 |---|---|---|---|---|---|---|
+| `4cf7367` | 5.5 | 5 | 6.5 | 6.5 | 6.5 | 4.5 |
 | `9ff1fd7` | 7 | 7 | 7 | 7.5 | 7.5 | 6 |
 | `2baa329` | 6 | 6.5 | 7 | 6 | 6.5 | 5 |
 | `0c22d83` | 5 | 5 | 6 | 5 | 6 | 3 |
+
+## `4cf7367`, version 0.23.0, the first round on the Sky Run
+
+The rules changed before this round: the Sky Run is the product, because Josh chose to release it first. The rounds below judged the adventure, so these scores do not compare with them. The second column is now story, growth and collecting. What holds each score down most:
+
+- **Play**: one long swipe counts as several (`src/ui/swipes.js` fires again every 26 points), lessons that do not wait for the player, no climb in difficulty after run 1, one road, little to beat once a run is finished, no pause when the phone is interrupted.
+- **Story, growth and collecting**: growth is complete after about 12 finished runs, all twelve strays are met in four runs and shown in no album, nine story beats with no ending, the cast never introduced, nothing that changes from day to day.
+- **Look and sound**: borrowed music that ignores the chase, hazards the colour of the road, the mother and followers covering the view, faint words over the scene, text size and screen readers not served in the run, a title composed for a sideways phone.
+- **Software engineering**: one road fixed in constants, the run built on the adventure's player and started by it, a run that could lock up if its ending fails, a record with no backup that an older version would overwrite, the packed check never opening the run, no type checks.
+- **Speed and cost**: the title waits for both games (about 6 MB gzipped, of which the run needs about 2), sounds made for places the run never visits, leaving a run reloads the page, no upright drawing limit, every check run for every change.
+- **Release and business**: nothing to sell in the run, no iPhone project, the release check never opens the run, two games in the package, no support address or privacy page, packages kept for only 90 days.
+
+Not checked, and waiting for a person: how the jump and swipes feel, sound, camera comfort, and frame rate and heat on the iPhone.
 
 ## `9ff1fd7`, version 0.12.0
 
