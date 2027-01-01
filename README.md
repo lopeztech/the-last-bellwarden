@@ -41,11 +41,11 @@ A one-thumb running level for a phone held upright (`src/world/dash.js`): Leo ru
 
 ## Releases
 
-`npm run build` packs the Sky Run alone into `dist/`, with nothing fetched from anywhere else. That is what goes into the iPhone app and the desktop download. `npm run build:page` packs both games into `dist-page/` for the game's web page. `npm run build:itch` packs the Sky Run into `dist-itch.zip`, ready to upload to itch.io as a browser game. There the game runs inside itch.io's page, where an iPhone may forget progress, so its title offers to open the game on its own page.
+`npm run build` packs the Sky Run alone into `dist/`, with nothing fetched from anywhere else. That is what goes on itch.io. `npm run build:app` packs the same into `dist-app/` for the iPhone app: there the paid roads stay shut until the store says they were paid for, even if the store cannot be reached. `npm run build:page` packs both games into `dist-page/` for the game's web page. `npm run build:itch` packs the Sky Run into `dist-itch.zip`, ready to upload to itch.io as a browser game. There the game runs inside itch.io's page, where an iPhone may forget progress, so its title offers to open the game on its own page.
 
-The packer leaves out every prop and animation that the packed code does not name (`tools/art.mjs`), so write those names out in full. The repo keeps whole art kits, and a new prop needs no other step. The playthrough uses the trimmed art too, so a missing prop fails it.
+The packer leaves out every prop and animation that the packed code does not name (`tools/art.mjs`), so write those names out in full. The repo keeps whole art kits, and a new prop needs no other step. The playthrough uses the trimmed art too, so a missing prop fails it. The release also leaves out every character but the knight (`CAST` in `tools/build.mjs`) and the adventure's script, and `npm run check:build` fails if a package grows past its size limit.
 
-Raise `src/version.js` with every release. Every merge to `main` keeps both packed games for 90 days under that run's artifacts on GitHub, so going back to an earlier version means taking an earlier package.
+Raise `src/version.js` with every release. Every merge to `main` keeps all the packed games for 90 days under that run's artifacts on GitHub, so going back to an earlier version means taking an earlier package.
 
 ### The free part
 

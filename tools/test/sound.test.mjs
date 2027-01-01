@@ -1,8 +1,10 @@
 import './page.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { notesFor } from '../../src/audio/index.js';
+import { readdirSync, readFileSync } from 'node:fs';
+import { notesFor, RUN_SFX, SFX_ALIAS } from '../../src/audio/index.js';
 import { songKeys } from '../../src/audio/player.js';
+import { SFX, SPOTS } from '../../src/audio/sfxdefs.js';
 import { SONGS } from '../../src/audio/songs.js';
 
 const names = id => songKeys(id).map(([i, k]) => `note:${i}:${k}`);
@@ -21,4 +23,27 @@ test('the boss score is ready before anyone reaches the boss', () => {
 });
 test('scores left behind are let go', () => {
   assert.ok(notesFor('field', ['field', 'village']).size < all.size * 0.75);
+});
+test('the running level makes ready only sounds that exist', () => {
+  assert.deepEqual(
+    RUN_SFX.filter(id => !(id in SFX || id in SPOTS)),
+    [],
+  );
+});
+test('every sound the game asks for by name exists', () => {
+  const src = new URL('../../src/', import.meta.url),
+    // the field has names of its own for some
+    own = new Set(
+      readFileSync(new URL('actors/field/common.js', src), 'utf8')
+        .match(/= \{\n[\s\S]*?\n\};/)[0]
+        .match(/^ {2}\w+(?=:)/gm)
+        .map(s => s.trim()),
+    ),
+    lost = [];
+  for (const f of readdirSync(src, { recursive: true })) {
+    if (!f.endsWith('.js')) continue;
+    for (const [, id] of readFileSync(new URL(f, src), 'utf8').matchAll(/\b(?:snd|audio\.play)\('(\w+)'[,)]/g))
+      if (!(id in SFX || id in SPOTS || id in SFX_ALIAS || own.has(id))) lost.push(`${f}: ${id}`);
+  }
+  assert.deepEqual(lost, []);
 });

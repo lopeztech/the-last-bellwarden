@@ -35,7 +35,7 @@ const SCENES = [
         p = V();
       P.teleport(at, Math.PI);
       egg.root.visible = true;
-      G.audio.play('wind', { volume: 0.6 });
+      G.audio.play('glide_open', { volume: 0.6 });
       return t => {
         const k = Math.min(1, t / 4.6);
         p.lerpVectors(from, to, k * k * 0.6 + k * 0.4);
