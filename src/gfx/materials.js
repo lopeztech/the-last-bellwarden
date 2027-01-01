@@ -174,4 +174,3 @@ export function stylizeScene(scene) {
         stylize(x, { kind: o.isSkinnedMesh ? 'char' : 'prop', keepRoughness: true });
   });
 }
-export const markStyled = m => (done.add(m), m);

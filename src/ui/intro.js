@@ -25,7 +25,7 @@ const say = (who, t) => `<b class="ispk">${who}</b> ${t}`;
 
 /** Each scene: the words, how long it stays, and what happens in the world.
  *  play(w) sets it up and returns what to do every frame: (seconds into the scene, seconds since the last frame) => void */
-export const SCENES = [
+const SCENES = [
   {
     text: 'Leo was having a quiet morning. | Then the sky dropped an *egg.*',
     stay: 4.6,

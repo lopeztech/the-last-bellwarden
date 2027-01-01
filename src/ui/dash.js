@@ -116,7 +116,8 @@ function card(build, { back } = {}) {
     const was = G.mode;
     G.mode = 'menu';
     G.input.freePointer();
-    let over = false;
+    let over = false,
+      L = null; // a card may ask for the focus while it is still being built
     const end = v => {
       if (over) return;
       over = true;
@@ -127,8 +128,8 @@ function card(build, { back } = {}) {
     };
     const box = h('div.cbox.metal.dcard'),
       el = h('div.confirm', box);
-    build(box, end, () => L.nav.first());
-    const L = G.ui.push(el, { onCancel: back && (() => end(back)) });
+    build(box, end, () => L?.nav.first());
+    L = G.ui.push(el, { onCancel: back && (() => end(back)) });
     L.nav.first();
   });
 }

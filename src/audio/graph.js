@@ -1,5 +1,4 @@
 // The mixing desk. Same graph for the speakers and for offline test renders.
-export const LEVEL = { music: 1, sfx: 1, amb: 1 };
 /** ir: { hall, room } as { b: AudioBuffer } ; either may arrive later through setHall/setRoom */
 export function buildGraph(ctx) {
   const G = o => {

@@ -540,14 +540,6 @@ const PAINT = {
   rune4: { s: s => glyph(s, 4, 0, 0, 0.9, 0, 0.2) },
   rune5: { s: s => glyph(s, 5, 0, 0, 0.9, 0, 0.2) },
   ring: { s: s => ringLine(s, 0.92, 0.07) },
-  ringFat: {
-    s: s => {
-      s.beginPath();
-      s.arc(0, 0, 1, 0, TAU);
-      s.arc(0.03, 0.05, 0.72, 0, TAU, true);
-      s.fill();
-    },
-  },
   crack1: { s: crack(8, 6) },
   crack2: { s: crack(31, 5) },
   crescent: {
@@ -840,17 +832,6 @@ const PAINT = {
         [0.7, 0],
         [0, -1.2],
       ]);
-    },
-  },
-  bubble: {
-    s: s => circ(s, 0, 0, 0.9),
-    v: v => {
-      v.fillStyle = g(0.95);
-      v.fillRect(-2, -2, 4, 4);
-      v.fillStyle = g(0.2);
-      circ(v, 0.05, 0.05, 0.76);
-      v.fillStyle = g(1);
-      circ(v, -0.35, 0.4, 0.16);
     },
   },
   arrow: {

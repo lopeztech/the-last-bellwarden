@@ -5,7 +5,7 @@ const SILVER = { color: 0xe6e9f2, low: 0xaab0c4 },
   TAN = { color: 0xc4b199, low: 0x8f7c66 },
   GREY = { color: 0x7b7882, low: 0x55525c };
 /** Built around the head bone: y up, z out of the face. Shared by everyone who wears one. */
-export const WEAR = {
+const WEAR = {
   bun: p =>
     p
       .add(ball(0.27, 12, 10), { ...SILVER, pos: [0, 1.08, -0.2], scale: [1, 0.85, 1] })

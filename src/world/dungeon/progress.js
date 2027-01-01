@@ -1,7 +1,7 @@
 // OWNER: dungeon. The thread that ties rooms together: the great bell lights as wings are finished, the Windbell wakes the air, keys open the last stretch.
 import { G, wait } from '../../core/ctx.js';
 import { beat } from '../../data/story.js';
-import { flag, setFlag } from '../../data/state.js';
+import { setFlag } from '../../data/state.js';
 import { opened, sfx } from './mech.js';
 export function progress(dg) {
   const has = {
@@ -17,7 +17,6 @@ export function progress(dg) {
     wind = has.wind(),
     boss = has.boss(),
     talking = false;
-  const spoke = {};
   dg.onUpdate(dt => {
     if ((t -= dt) > 0 || G.mode !== 'field') return;
     t = 0.25;
@@ -43,6 +42,4 @@ export function progress(dg) {
       dg.keyTaken();
     }
   });
-  void flag;
-  void spoke;
 }

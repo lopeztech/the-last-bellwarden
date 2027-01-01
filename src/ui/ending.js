@@ -9,7 +9,7 @@ const CREDITS = [
   ['The egg', 'Leo, who caught it', 'Odile Vantreaux, who wrote it up', 'Sable, who gave it back'],
   ['Hearthmere', 'Maren, Tobin, Pell, Isolde, Gruff and Wick', 'and the first warden, asleep at last'],
   ['The sky', 'Toast', 'and his mama'],
-  ['Characters and kits', 'Kay Lousberg, KayKit (CC0)', 'Kenney (CC0)'],
+  ['Characters and kits', 'Kay Lousberg, KayKit (CC0)'],
   ['Built on', 'three.js', 'postprocessing and N8AO', 'three-mesh-bvh', 'meshoptimizer and glTF Transform'],
   ['Made with', 'Claude'],
 ];

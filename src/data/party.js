@@ -684,7 +684,7 @@ export const memberChimes = m =>
     .filter(Boolean)
     .map(c => ({ ...c, rank: chimeRank(c), def: CHIMES[c.id] }));
 /** Harmony ids unlocked by a list of chime ids */
-export const harmoniesFor = ids => Object.keys(HARMONIES).filter(h => HARMONIES[h].of.every(x => ids.includes(x)));
+const harmoniesFor = ids => Object.keys(HARMONIES).filter(h => HARMONIES[h].of.every(x => ids.includes(x)));
 export const memberHarmonies = m => harmoniesFor(memberChimes(m).map(c => c.id));
 /** Final numbers for a member (gear and chimes included): {hpMax, mpMax, hp, mp, str, mag, def, spr, spd, crit, res, slots, level}. `over` previews gear: memberStats(m,{gear:{weapon:'tollblade'}}) */
 export function memberStats(m, over = {}) {

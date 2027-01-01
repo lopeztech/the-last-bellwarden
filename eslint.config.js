@@ -13,7 +13,7 @@ const bugsOnly = {
 };
 
 export default [
-  { ignores: ['vendor/', 'node_modules/', 'check-results/', 'dist/'] },
+  { ignores: ['vendor/', 'node_modules/', 'check-results/', 'dist/', 'dist-page/'] },
   { files: ['src/**/*.js'], languageOptions: { globals: globals.browser }, rules: bugsOnly },
   // Known and harmless: a shader helper sets `uniforms` twice on purpose.
   { files: ['src/world/overworld/ambient.js'], rules: { 'no-dupe-keys': 'off' } },

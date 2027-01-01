@@ -204,7 +204,7 @@ export const SURGES = [
 export const surging = d => SURGES.some(s => d >= s.a && d < s.b);
 
 /** Best finishing time for each medal, in seconds */
-export const MEDALS = [
+const MEDALS = [
   ['gold', 38],
   ['silver', 52],
   ['bronze', 75],

@@ -28,7 +28,7 @@ export class Assets {
     const jobs = [];
     let done = 0;
     const add = f => jobs.push(f().then(() => onProgress(++done / jobs.length)));
-    for (const k of ['weapons', 'dungeon', 'medieval', 'halloween', 'platformer'])
+    for (const k of this.manifest.kits)
       add(async () => {
         const g = await this.#glb(`kits/${k}.glb`);
         this.kits[k] = g;
@@ -62,7 +62,7 @@ export class Assets {
     });
     await Promise.all(jobs);
   }
-  /** Clone of a prop, feet/base at origin. Prefixes: d_ dungeon, m_ medieval (tiny: scale ~x6-8), h_ halloween, k_ platformer, w_ / ws_ weapons. */
+  /** Clone of a prop, feet/base at origin. Prefixes: d_ dungeon, m_ medieval (tiny: scale ~x6-8), h_ halloween, w_ / ws_ weapons. */
   prop(id, { scale = 1, pos, yaw = 0, shadow = true } = {}) {
     const s = this.props.get(id);
     if (!s) {

@@ -426,25 +426,3 @@ export const leafAtlas = () =>
     t.flipY = false;
     return t;
   });
-
-/** soft round sprite with painterly edge, for mist */
-export const puffTexture = () =>
-  once('puff', () => {
-    const [c, x] = cv(128),
-      r = rng(41);
-    x.clearRect(0, 0, 128, 128);
-    for (let i = 0; i < 26; i++) {
-      const a = r() * 6.283,
-        d = r() * 30,
-        R = r.range(14, 30),
-        X = 64 + Math.cos(a) * d,
-        Y = 64 + Math.sin(a) * d,
-        g = x.createRadialGradient(X, Y, 0, X, Y, R);
-      g.addColorStop(0, 'rgba(255,255,255,.3)');
-      g.addColorStop(1, 'rgba(255,255,255,0)');
-      x.fillStyle = g;
-      x.fillRect(0, 0, 128, 128);
-    }
-    const t = new THREE.CanvasTexture(c);
-    return t;
-  });

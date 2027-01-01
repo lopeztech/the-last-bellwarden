@@ -48,7 +48,7 @@ export const VOWS = {
 };
 /** Levels at which this member may have a vow */
 export const reached = m => VOW_LEVELS.filter(l => VOWS[m.id] && m.level >= l);
-export const vowOf = (m, level) => VOWS[m.id]?.[level]?.[m.vows?.[level]] ?? null;
+const vowOf = (m, level) => VOWS[m.id]?.[level]?.[m.vows?.[level]] ?? null;
 export const taken = m => reached(m).flatMap(l => vowOf(m, l) ?? []);
 /** How many vows are waiting to be chosen */
 export const waiting = m => reached(m).length - taken(m).length;

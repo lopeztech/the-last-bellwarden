@@ -225,7 +225,7 @@ export const FAVOURS = [
   },
 ];
 /** Feathers above ground are named ow_feather_*, those below uc_f_* */
-export const isFeather = id => /^(ow_feather|uc_f|feather)_/.test(id);
+const isFeather = id => /^(ow_feather|uc_f|feather)_/.test(id);
 export function featherCount() {
   const s = G.state;
   const n = Object.entries(s.opened).filter(([k, v]) => v && isFeather(k)).length;

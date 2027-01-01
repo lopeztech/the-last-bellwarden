@@ -118,7 +118,7 @@ export class Nest {
 }
 
 /** Flames from nothing at all to the height of a house */
-export class Blaze {
+class Blaze {
   constructor(size = 1) {
     this.root = new THREE.Group();
     this.level = this.t = 0;

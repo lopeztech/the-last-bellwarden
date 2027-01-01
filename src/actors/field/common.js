@@ -6,7 +6,7 @@ import { calmMotion } from '../../core/device.js';
 import { chamferBox, haloTexture, fieldTime } from './parts.js';
 export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 // The field's own vocabulary -> the ids that audio/ and gfx/vfx actually ship. null = deliberately silent. [id, {defaults}] tweaks a shared one.
-export const SOUNDS = {
+const SOUNDS = {
   jump2: 'double_jump',
   jump_high: ['double_jump', { pitch: 0.8 }],
   land_hard: 'land_heavy',
@@ -64,7 +64,7 @@ export const SOUNDS = {
   step_dirt: ['step_grass', { pitch: 0.88 }],
   step_sand: ['step_grass', { pitch: 0.8 }],
 };
-export const EFFECTS = {
+const EFFECTS = {
   jump: 'jump_puff',
   jump2: 'double_jump',
   jump_high: ['double_jump', { scale: 1.5, color: 0xffe08a }],
@@ -393,7 +393,7 @@ class Blobs {
   }
 }
 let blobM;
-export function blobMaterial() {
+function blobMaterial() {
   if (blobM) return blobM;
   const c = document.createElement('canvas');
   c.width = c.height = 64;

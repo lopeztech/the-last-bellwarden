@@ -8,10 +8,7 @@ import { Vfx } from './gfx/vfx.js';
 import { Audio } from './audio/index.js';
 import { UI } from './ui/index.js';
 import { Player } from './actors/player.js';
-import { Battle } from './battle/index.js';
-import { Overworld } from './world/overworld.js';
-import { Undercroft } from './world/dungeon.js';
-import { TollingRoad } from './world/road.js';
+import { ADVENTURE, PLACES, startBattles } from './adventure.js';
 import { SkyRun } from './world/dash.js';
 import { newState, load, save, hasSave, flag, setFlag } from './data/state.js';
 import { joinParty, healAll } from './data/party.js';
@@ -25,7 +22,7 @@ import { RELEASE } from './version.js';
 window.G = G;
 window.THREE = THREE;
 if (RELEASE) G.params.delete('dev');
-const ZONES = { overworld: Overworld, undercroft: Undercroft, road: TollingRoad, dash: SkyRun },
+const ZONES = { ...PLACES, dash: SkyRun },
   P = G.params;
 
 G.flow = {
@@ -239,14 +236,14 @@ async function boot() {
     mindTheBackground();
     G.state = newState();
     G.vfx = new Vfx();
-    G.audio = new Audio();
+    G.audio = new Audio({ adventure: ADVENTURE });
     G.ui = new UI(document.getElementById('ui'));
     G.assets = new Assets();
     for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => G.audio.unlock(), { once: true });
     await G.assets.loadAll(p => {
       bar.style.width = p * 100 + '%';
     });
-    G.battle = new Battle();
+    if (ADVENTURE) G.battle = startBattles();
     G.player = new Player();
     G.gfx.setQuality(P.get('q') ?? 'auto');
     const frame = guard(dt => {
@@ -291,7 +288,8 @@ async function boot() {
     }
     G.mode = 'title';
     G.audio.music('title');
-    const pick = takeResume() && hasSave() ? 'continue' : await G.ui.title();
+    const resume = takeResume();
+    const pick = !ADVENTURE && resume ? 'run' : ADVENTURE && resume && hasSave() ? 'continue' : await G.ui.title();
     if (pick !== 'run') document.body.classList.remove('upright');
     const settings = G.state.settings;
     if (pick === 'run') {
