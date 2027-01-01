@@ -45,8 +45,9 @@ test('nothing stands on or next to a gap, and every row leaves a way past', () =
   for (let m = 0; m < 60 * C.ROADS.length; m++) {
     const n = m % 60,
       road = C.ROADS[Math.floor(m / 60)];
-    for (const r of C.layOut(n, road).rows) {
-      assert.ok(road.solid(r.d - 6) && road.solid(r.d + 6), `run ${n}: a row at ${r.d.toFixed(0)} crowds a gap`);
+    const { rows, gaps } = C.layOut(n, road);
+    for (const r of rows) {
+      assert.ok(!gaps.some(g => g.b > r.d - 6 && g.a < r.d + 6), `run ${n}: a row at ${r.d.toFixed(0)} crowds a gap`);
       assert.ok(!['wall', 'log', 'blade'].includes(r.kinds[r.lane]));
     }
   }
@@ -465,4 +466,26 @@ test("Today's Road is the same all day, only ever one the player has, and brings
   }
   assert.equal(seen.size, C.ROADS.length + Object.keys(X.TWISTS).length);
   assert.deepEqual(s.ends, {});
+});
+
+test('the gaps and the open stretches are somewhere else from run to run, and never in one another', () => {
+  for (const road of C.ROADS) {
+    const ways = new Set(),
+      starts = new Set(),
+      used = new Set();
+    for (let n = 0; n < 40; n++) {
+      const { gaps, strays, rows } = C.layOut(n, road);
+      assert.ok(gaps.length >= 4 && gaps.length <= 9, `${road.id}, run ${n}: ${gaps.length} gaps`);
+      ways.add(gaps.map(g => g.a).join());
+      starts.add(strays.map(s => s.d).join());
+      for (const g of gaps) used.add(g);
+      for (const s of strays) {
+        assert.ok(!gaps.some(g => g.b > s.d - 9 && g.a < s.d + 62), `${road.id}, run ${n}: a gap where a creature is`);
+        assert.ok(!rows.some(r => r.d > s.d && r.d < s.d + 60), `${road.id}, run ${n}: a hurdle where a creature is`);
+      }
+    }
+    assert.ok(ways.size > 15, `${road.id} has only ${ways.size} sets of gaps in 40 runs`);
+    assert.ok(starts.size > 35);
+    assert.equal(used.size, road.gaps.length, 'every gap should be open in some run');
+  }
 });

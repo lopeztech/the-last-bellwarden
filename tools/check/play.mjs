@@ -1594,6 +1594,13 @@ for (const road of ['sunset', 'meadow', 'vault', 'storm', 'nest'])
     );
     await intoZone(page, 'dash', 'light');
     assert((await page.evaluate(() => G.zone.way.id)) === road, `this should be ${road}`);
+    assert(
+      await page.evaluate(() => {
+        const open = G.zone.run.course.gaps;
+        return G.zone.way.gaps.every((g, i) => G.zone.planks.all[i].visible !== open.includes(g));
+      }),
+      'there should be planks over just those gaps that this run leaves shut',
+    );
     for (const d of [60, 380, 700]) {
       page.doing = `${road}, ${d} units along`;
       await page.evaluate(d => {

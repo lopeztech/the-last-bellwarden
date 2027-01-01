@@ -1,5 +1,5 @@
 // The Sky Run as data: where the roads go, and what stands on it in each run. No three.js here, so it can be tested in plain Node.
-// A road and its gaps never change. Hurdles, glints and strays are laid out afresh for every run, from the number of the run.
+// A road never changes. Hurdles, glints, strays, and which of its gaps are bridged, are laid out afresh for every run, from the number of the run.
 import { rng } from '../../core/ctx.js';
 
 export const LANE = 2.3; // from the middle of one lane to the middle of the next
@@ -10,7 +10,7 @@ export const START = 8,
 const STEP = 0.5,
   BACK = 40; // the road also runs this far behind the start
 
-/** One road through the sky. turn(d): which way it heads, rise(d): how high it lies. gaps: empty air right across it. meetings: open stretches, each with one stray. */
+/** One road through the sky. turn(d): which way it heads, rise(d): how high it lies. gaps: every place where it may be broken right across; see openings. meetings: where the three open stretches, each with one stray, are in the first run. */
 class Road {
   constructor(o) {
     Object.assign(this, { seed: 0, quick: 0, extra: null }, o);
@@ -54,10 +54,13 @@ export const ROADS = [
     rise: d => -0.035 * d + 1.6 * Math.sin(d / 41),
     gaps: [
       { a: 110, b: 113.6 },
+      { a: 156, b: 159.8 },
       { a: 246, b: 250 },
       { a: 306, b: 310 },
+      { a: 394, b: 398 },
       { a: 446, b: 450.2 },
       { a: 516, b: 520.2 },
+      { a: 568, b: 572.2 },
       { a: 656, b: 660.4 },
       { a: 726, b: 730.4 },
     ],
@@ -77,9 +80,12 @@ export const ROADS = [
     rise: d => 0.012 * d + 2.3 * Math.sin(d / 33),
     gaps: [
       { a: 134, b: 138 },
+      { a: 210, b: 214 },
       { a: 276, b: 280.2 },
+      { a: 368, b: 372.2 },
       { a: 436, b: 440.2 },
       { a: 486, b: 490.2 },
+      { a: 572, b: 576.2 },
       { a: 640, b: 644.4 },
       { a: 724, b: 728.4 },
     ],
@@ -99,10 +105,13 @@ export const ROADS = [
     rise: d => 1.5 * Math.sin(d / 47 + 1) + 0.9 * Math.sin(d / 21),
     gaps: [
       { a: 122, b: 126 },
+      { a: 166, b: 170 },
       { a: 232, b: 236.2 },
       { a: 318, b: 322.2 },
+      { a: 400, b: 404.2 },
       { a: 430, b: 434.4 },
       { a: 538, b: 542.4 },
+      { a: 574, b: 578.4 },
       { a: 634, b: 638.4 },
       { a: 722, b: 726.4 },
     ],
@@ -122,10 +131,13 @@ export const ROADS = [
     rise: d => 0.03 * d + 2 * Math.sin(d / 38 + 2),
     gaps: [
       { a: 116, b: 120 },
+      { a: 200, b: 204.2 },
       { a: 228, b: 232.4 },
       { a: 304, b: 308.4 },
+      { a: 352, b: 356.4 },
       { a: 424, b: 428.6 },
       { a: 492, b: 496.6 },
+      { a: 566, b: 570.6 },
       { a: 630, b: 634.6 },
       { a: 720, b: 724.6 },
     ],
@@ -145,10 +157,13 @@ export const ROADS = [
     rise: d => 0.045 * d + 1.8 * Math.sin(d / 36 + 1),
     gaps: [
       { a: 128, b: 132.4 },
+      { a: 170, b: 174.4 },
       { a: 240, b: 244.6 },
       { a: 312, b: 316.6 },
+      { a: 398, b: 402.6 },
       { a: 432, b: 436.8 },
       { a: 498, b: 502.8 },
+      { a: 574, b: 578.8 },
       { a: 640, b: 644.8 },
       { a: 718, b: 722.8 },
     ],
@@ -219,11 +234,26 @@ export const giftOf = id => FAMILY.find(([, ids]) => ids.includes(id))[0];
 const row = (d, kinds, lane) => ({ d, kinds, lane });
 const all = k => [k, k, k];
 
+const ROAM = 40, // how far from its first place an open stretch may be in later runs
+  CLOSE = 10;
+/** Where a run has its open stretches, and which gaps are open: none next to a stretch, and up to two more are bridged as well */
+function openings(road, seed) {
+  const R = rng(611 + road.seed + seed * 131),
+    meetings = road.meetings.map(({ a, b }) => {
+      const by = seed ? Math.round(R.range(-ROAM, ROAM)) : 0;
+      return { a: a + by, b: b + by };
+    }),
+    free = road.gaps.filter(g => !meetings.some(m => g.b > m.a - CLOSE && g.a < m.b + CLOSE)),
+    spare = seed ? [R.pick(free), R.pick(free)].slice(0, Math.max(0, free.length - 4)) : [];
+  return { meetings, gaps: free.filter(g => !spare.includes(g)) };
+}
 /** Everything that stands on `road` the `run`th time it is run, counted from 0. Each row's `lane` is a way past it, and the glints mark that way.
  * more: for the runs in extras.js. {seed: in place of the number of the run, push: units a second on top, rare: only the strays seldom met, kind, n} */
 export function layOut(run, road = ROADS[0], more = {}) {
-  const R = rng(9001 + road.seed + (more.seed ?? run) * 77),
-    { gaps: GAPS, meetings: MEETINGS, extra } = road,
+  const seed = more.seed ?? run,
+    R = rng(9001 + road.seed + seed * 77),
+    { extra } = road,
+    { gaps: GAPS, meetings: MEETINGS } = openings(road, seed),
     rows = [],
     glints = [];
   let lane = 1;
@@ -307,8 +337,9 @@ export function layOut(run, road = ROADS[0], more = {}) {
   for (const r of rows)
     if (!r.mark) line(r.d, r.lane, ['low', 'wave'].includes(r.kinds[r.lane]) ? 1.25 : 0, r.kinds[r.lane] === 'bar');
   for (const g of GAPS) {
-    const before = rows.filter(r => r.d < g.a).at(-1);
-    line((g.a + g.b) / 2, before?.lane ?? 1, 1.25);
+    // over a gap they already lead to the way past whatever comes next
+    const near = rows.find(r => r.d > g.a && !r.mark) ?? rows.filter(r => r.d < g.a).at(-1);
+    line((g.a + g.b) / 2, near?.lane ?? 1, 1.25);
   }
   for (const m of MEETINGS) for (let i = 0; i < 3; i++) line(m.a + 13 + i * 15, i % 2 ? 0 : 2, 0);
   glints.sort((a, b) => a.d - b.d);
@@ -321,5 +352,5 @@ export function layOut(run, road = ROADS[0], more = {}) {
       turns: [R.pick([-1, 1]), R.pick([-1, 1])],
     };
   });
-  return { ...more, more, run, road, rows, glints, strays };
+  return { ...more, more, run, road, gaps: GAPS, rows, glints, strays };
 }

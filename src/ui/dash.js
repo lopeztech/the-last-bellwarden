@@ -45,7 +45,7 @@ export class DashHud {
     this.count = h('b', '0');
     this.fill = h('i');
     this.total = h('em.dfar');
-    this.stars = way.meetings.map(m => h('u', { style: `left:${(m.a / FINISH) * 100}%` }));
+    this.stars = way.meetings.map(() => h('u'));
     this.gifts = h('div.dgifts');
     this.line = h('div.dsay');
     this.teach = h('div.dteach');
@@ -67,7 +67,10 @@ export class DashHud {
     this.el.classList.remove('near', 'running');
     this.line.classList.remove('on');
     this.teach.classList.remove('on');
-    for (const s of this.stars) s.className = '';
+    for (const [i, s] of this.stars.entries()) {
+      s.className = '';
+      s.style.left = `${(run.strays[i].d / FINISH) * 100}%`;
+    }
     this.open.replaceChildren(
       h(
         'h2',

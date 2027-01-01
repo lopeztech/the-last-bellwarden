@@ -31,6 +31,8 @@ export function buildNest(zone, road) {
   for (const [i, [a, b]] of road.pieces.entries()) B.geo(ridge(road, a, b, i + 20, ROCK), M4(0, 0, 0), paint(), loose);
   gates(B, road, lamps, { strings: false });
   edges(B, road, lamps);
+  bones(B, road);
+  broods(B, road, lamps);
   B.finish(zone.root);
   const sea = createMurk({
       level: FIRE,
@@ -48,6 +50,136 @@ export function buildNest(zone, road) {
   G.gfx.setMurkLevel?.(FIRE);
   zone.home = new Home(zone, road);
 }
+/** Rock that still runs: bright enough to glow, whatever the light */
+const lava = new THREE.MeshBasicMaterial({
+  vertexColors: true,
+  color: new THREE.Color(1.9, 1.15, 0.9),
+  side: THREE.DoubleSide,
+});
+const BONE = [0xd8c0a4, 0xfffff0];
+/** A little light of its own, or the sides turned from the sun go as purple as the sky */
+const bone = new THREE.MeshStandardMaterial({
+  vertexColors: true,
+  flatShading: true,
+  roughness: 0.9,
+  emissive: 0x6a5238,
+});
+/** Where the road runs through what is left of the first dragons, a rib cage at a time */
+const CAGES = [
+  [72, 9],
+  [292, 11],
+  [520, 10],
+];
+function bones(B, road) {
+  const { stand } = placing(road);
+  // a rib comes up beside the road and bends in over it, thinner towards its end
+  const rib = (s, big, seed) => {
+    const curve = new THREE.CatmullRomCurve3([
+        V(s * 5.4, -7, 0),
+        V(s * 8.2 * big, 1, 0.4),
+        V(s * 8.4 * big, 7, 0.2),
+        V(s * 5.2 * big, 12, -0.4),
+        V(s * 0.7, 14.2, -0.9),
+      ]),
+      g = new THREE.TubeGeometry(curve, 12, 1, 6),
+      p = g.attributes.position,
+      c = V();
+    for (let i = 0; i < p.count; i++) {
+      const t = Math.floor(i / 7) / 12,
+        r = 0.62 - 0.34 * t + 0.1 * Math.sin(t * 9 + seed);
+      curve.getPointAt(t, c);
+      p.setXYZ(i, c.x + (p.getX(i) - c.x) * r, c.y + (p.getY(i) - c.y) * r, c.z + (p.getZ(i) - c.z) * r);
+    }
+    return tint(g, ...BONE, { seed, vary: 0.05 });
+  };
+  for (const [from, n] of CAGES) {
+    for (let i = 0; i < n; i++) {
+      const d = from + i * 7.5,
+        big = 0.86 + 0.2 * Math.sin((i / (n - 1)) * Math.PI),
+        gs = [
+          stoneBlock(1.5, 1.3, 3.4, 0, 14.5, 0, 0, ...BONE, i, 0.3),
+          stoneBlock(0.5, 2.2, 1.2, 0, 15.8, -0.5, 0, ...BONE, i + 3, 0.2),
+        ];
+      for (const s of [-1, 1]) if ((i * 5 + from + s) % 11) gs.push(rib(s, big, i + s)); // here and there one is missing
+      B.geo(merge(gs), stand(d), bone, { ...loose, shadow: false });
+    }
+    B.geo(skull(), stand(from - 6), bone, { ...loose, shadow: false });
+  }
+}
+/** Looks back at whoever comes up the road, over the way in */
+function skull() {
+  const on = (g, ...c) => tint(g, ...c),
+    gs = [
+      on(move(new THREE.IcosahedronGeometry(2.3, 1).scale(1.15, 0.85, 1.1), 0, 15.2, 1), ...BONE),
+      stoneBlock(2.5, 1.5, 3.6, 0, 14.5, -2.2, 0, ...BONE, 4, 0.45),
+      stoneBlock(1.9, 0.9, 1.3, 0, 14.5, -4.2, 0, ...BONE, 5, 0.35),
+    ];
+  for (const s of [-1, 1]) {
+    gs.push(
+      on(move(new THREE.IcosahedronGeometry(0.66, 1), s * 1.25, 15.5, -0.85), 0x1a0c12, 0x2a1218),
+      on(move(new THREE.IcosahedronGeometry(0.3, 1), s * 1.3, 15.45, -1.35), 0xffb040, 0xfff0b0),
+      on(move(new THREE.ConeGeometry(0.6, 4.6, 6), s * 2.4, 17.4, 2.6, 0.9, 0, s * -0.7), 0x5a3a3a, 0xd8b49a),
+      on(move(new THREE.ConeGeometry(0.36, 2.2, 6), s * 2.9, 15, 1.8, 0.5, 0, s * -1.5), 0x5a3a3a, 0xd8b49a),
+    );
+    for (let i = 0; i < 4; i++)
+      gs.push(on(move(new THREE.ConeGeometry(0.2, 0.9, 5), s * 0.95, 13.5, -1.3 - i * 0.9, Math.PI), ...BONE));
+  }
+  return merge(gs);
+}
+/** Small nests by the road with eggs in them, kept warm by the rock */
+function broods(B, road, lamps) {
+  const { spot, stand } = placing(road),
+    R = rng(77),
+    SHELLS = [
+      [0x3a8f9a, 0xa8f0e0],
+      [0x8a4ab0, 0xe8b8ff],
+      [0xc07a2a, 0xffe2a0],
+      [0xa83a4a, 0xffb8a8],
+    ];
+  for (let d = 30, i = 0; d < FINISH - 10; d += 31, i++) {
+    if (!road.solid(d - 2) || !road.solid(d + 2)) continue;
+    const s = i % 2 ? 1 : -1,
+      gs = [];
+    for (let k = 0; k < 11; k++) {
+      const a = (k / 11) * Math.PI * 2;
+      gs.push(
+        stoneBlock(
+          0.26,
+          0.3,
+          1.15,
+          s * 5.5 + Math.cos(a) * 0.95,
+          0.3 + (k % 2) * 0.14,
+          Math.sin(a) * 0.95,
+          -a + R.range(-0.3, 0.3),
+          C.wood,
+          C.woodHi,
+          k,
+          0.05,
+        ),
+      );
+    }
+    for (let k = 0; k < 3; k++) {
+      const a = k * 2.1 + i;
+      gs.push(
+        tint(
+          move(
+            new THREE.IcosahedronGeometry(0.44, 2).scale(1, 1.32, 1),
+            s * 5.5 + Math.cos(a) * 0.42,
+            0.72,
+            Math.sin(a) * 0.42,
+            0,
+            a,
+            0.16,
+          ),
+          ...SHELLS[(i + k) % 4],
+          { seed: k, vary: 0.1 },
+        ),
+      );
+    }
+    lamps.push(spot(d, s * 5.5, 0.8));
+    B.geo(merge(gs), stand(d), paint(), loose);
+  }
+}
 /** Teeth of rock on both sides, lit from below, and bowls of fire between them */
 function edges(B, road, lamps) {
   const { spot, stand } = placing(road),
@@ -57,7 +189,8 @@ function edges(B, road, lamps) {
   for (let d = -24, i = 0; d < LENGTH; d += 7.5, i++)
     for (const s of [-1, 1]) {
       if (!road.solid(d - 2) || !road.solid(d + 2)) continue;
-      const gs = [];
+      const gs = [],
+        hot = [];
       for (let k = 0; k < 2; k++)
         gs.push(
           move(
@@ -71,19 +204,28 @@ function edges(B, road, lamps) {
           ),
         );
       // and great ones further out, rising from the fire
-      if (i % 2 === (s > 0 ? 1 : 0))
-        gs.push(
-          move(tooth(R.range(4, 7), R.range(20, 34), i * 7), s * R.range(17, 30), FIRE - 4, 0, R() * 6, 0, s * -0.08),
-        );
+      if (i % 2 === (s > 0 ? 1 : 0)) {
+        const r = R.range(4, 7),
+          h = R.range(20, 34),
+          put = [s * R.range(17, 30), FIRE - 4, 0, R() * 6, 0, s * -0.08];
+        gs.push(move(tooth(r, h, i * 7), ...put));
+        // fire runs down the edges of some
+        for (let k = 0; k < 5; k += 2) {
+          const a = (k / 5) * Math.PI * 2 - 0.12,
+            run = new THREE.ConeGeometry(r * 1.05, h * 0.97, 2, 4, true, a, 0.24).translate(0, h * 0.485, 0);
+          hot.push(move(tint(run, 0xffc040, 0xd83408), ...put));
+        }
+      }
       if (i % 4 === (s > 0 ? 0 : 2)) {
         gs.push(
           stoneBlock(0.5, 1.7, 0.5, s * 5, 0.8, 0, 0, 0x2a2029, 0x5a4a50, i, 0.08),
           stoneBlock(1.2, 0.4, 1.2, s * 5, 1.8, 0, 0, C.brass, C.brassHi, i, 0.1),
-          tint(move(new THREE.OctahedronGeometry(0.5), s * 5, 2.35, 0), 0xffb040, 0xfff0b0),
         );
+        hot.push(tint(move(new THREE.ConeGeometry(0.42, 1.3, 6), s * 5, 2.6, 0), 0xffe08a, 0xff6a10));
         lamps.push(spot(d, s * 5, 2.6));
       }
       B.geo(merge(gs), stand(d), paint(), loose);
+      if (hot.length) B.geo(merge(hot), stand(d), lava, { ...loose, shadow: false });
     }
   for (const g of road.gaps)
     for (const d of [g.a - 0.2, g.b + 0.2])

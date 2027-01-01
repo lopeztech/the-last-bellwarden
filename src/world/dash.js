@@ -20,7 +20,7 @@ import { load, keep, friendship, settle, offers, choose } from './dash/growth.js
 import { CAPES, SHELVES, worn } from './dash/wardrobe.js';
 import { today, dayOf, dayCourse, stretch, stretchRoad, PRESENT } from './dash/extras.js';
 import { ADVENTURE } from '../adventure.js';
-import { hurdles, glintSwarm } from './dash/build.js';
+import { hurdles, glintSwarm, planks } from './dash/build.js';
 import { PLACES } from './dash/places.js';
 import { Chaser, Toast } from './dash/dragons.js';
 
@@ -55,6 +55,7 @@ export class SkyRun extends Zone {
     place.build(this, way);
     solidBox(this, this.#at(START, 0, -0.5), V(12, 1, 12));
     this.hurdles = hurdles(this, way, place.shapes, place.paints);
+    this.planks = planks(this, way);
     this.glints = glintSwarm(this, way);
     this.mother = new (place.chaser ?? Chaser)(this);
     this.toast = new Toast(this);
@@ -104,6 +105,7 @@ export class SkyRun extends Zone {
     for (const p of this.pals) this.#sendOff(p);
     this.pals = [];
     this.hurdles.lay(this.run.rows);
+    this.planks.show(this.run.course.gaps);
     this.mother.fresh();
     this.home?.fresh();
     this.toast.grow(this.kept.ranks);
@@ -448,7 +450,7 @@ export class SkyRun extends Zone {
     P.char.update(dt);
     P.char.root.visible = !(R.safe > 0 && R.state === 'running' && Math.sin(G.time.now * 44) > 0.3);
     P.blob.pos.copy(p).y = this.way.at(d).y + 0.02;
-    P.blob.visible = !this.way.gap(d);
+    P.blob.visible = !R.course.gaps.some(g => d > g.a && d < g.b);
     P.blob.r = 0.8;
     P.ringM.visible = false;
     if (R.ram > 0 && G.time.frame % 4 === 0) fx('dust', p, { scale: 1.2 });
