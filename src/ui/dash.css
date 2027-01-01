@@ -463,6 +463,9 @@ body.dashing .coach {
 #ui .droad.meadow {
   background: linear-gradient(100deg, #1f66a8, #4f9a3c);
 }
+#ui .droad.nest {
+  background: linear-gradient(100deg, #3a1a24, #d8541c);
+}
 #ui .droad.storm {
   background: linear-gradient(100deg, #1b2358, #5c6fb8);
 }

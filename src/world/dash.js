@@ -43,7 +43,7 @@ export class SkyRun extends Zone {
     solidBox(this, this.#at(START, 0, -0.5), V(12, 1, 12));
     this.hurdles = hurdles(this, way, place.shapes, place.paints);
     this.glints = glintSwarm(this, way);
-    this.mother = new Chaser(this);
+    this.mother = new (place.chaser ?? Chaser)(this);
     this.toast = new Toast(this);
     this.spawns = { start: { pos: this.#at(START), yaw: this.way.heading(START) } };
     this.view = { pos: V(), look: V(), cut: true };
@@ -76,6 +76,7 @@ export class SkyRun extends Zone {
     this.pals = [];
     this.hurdles.lay(this.run.rows);
     this.mother.fresh();
+    this.home?.fresh();
     this.toast.grow(this.kept.ranks);
     this.chain = { n: 0, t: -9 };
     this.view.cut = true;
@@ -235,7 +236,7 @@ export class SkyRun extends Zone {
     P.char.play('Hit_A', { loop: false, fade: 0.05, speed: 1.6 });
     this.toast.do('Hit_A', 0.5);
     snd('dragon_roar', this.mother.root.position, { volume: 0.7, pitch: 1.15 });
-    this.hud.say('She is right behind you! Stay on your feet');
+    this.hud.say(`${this.home ? 'He' : 'She'} is right behind you! Stay on your feet`);
   }
   /** Lightning comes down in every lane it has marked */
   #strike(row) {
@@ -331,16 +332,19 @@ export class SkyRun extends Zone {
   #show(P, dt) {
     const R = this.run,
       o = this.pose,
-      over = R.state === 'done' ? Math.min(13, this.after * 7) : 0,
-      d = R.d + over;
-    const p = this.#at(d, R.off, R.h, P.body.position);
+      home = this.home && R.state === 'done',
+      far = home ? 17 : 13,
+      over = R.state === 'done' ? Math.min(far, this.after * 7) : 0,
+      d = R.d + over,
+      off = home ? lerp(R.off, -0.7, over / far) : R.off; // to one side, so that the nest is seen past him
+    const p = this.#at(d, off, R.h, P.body.position);
     P.speed = R.speed;
     const slide = clamp((R.lane - 1) * 2.3 - R.off, -1, 1);
     // off is to the runner's right, and a yaw turns him to his left
     const yaw = this.way.heading(d) - slide * 0.45;
     P.yaw = o.yaw = dt ? dampAngle(o.yaw, R.state === 'ready' ? this.way.heading(d) : yaw, 16, dt) : yaw;
     o.lean = damp(o.lean, slide * 0.28, 14, dt);
-    this.#clip(P, over);
+    this.#clip(P, over >= far);
     P.squashG.scale.set(1, 1, 1);
     P.spinG.rotation.set(R.state === 'running' ? 0.12 : 0, 0, o.lean, 'YXZ');
     P.root.position.copy(p);
@@ -353,19 +357,22 @@ export class SkyRun extends Zone {
     P.ringM.visible = false;
     if (R.ram > 0 && G.time.frame % 4 === 0) fx('dust', p, { scale: 1.2 });
     this.mother.update(dt, R, d, this.after);
-    this.toast.update(dt, P, R);
+    this.home?.update(dt, R.state === 'done' ? this.after : 0, d);
+    // at the nest he goes to his mother by himself
+    const goes = home ? clamp((this.after - 2.5) / 1.3) : 0;
+    this.toast.update(dt, P, R, goes, this.home?.lap);
     this.#strays(dt);
     this.glints.show(R, d, dt);
     this.hurdles.show(d);
     this.#camera(P, dt, d);
     if (G.gfx.focusTarget !== undefined) G.gfx.focusTarget = P.position;
   }
-  #clip(P, over) {
+  #clip(P, there) {
     const R = this.run,
       c = P.char,
       now = c.currentName;
     if (R.state === 'ready') return c.play('Idle');
-    if (R.state === 'done' && over >= 13) return now === 'Cheer' ? null : c.play('Cheer', { loop: true, fade: 0.2 });
+    if (R.state === 'done' && there) return now === 'Cheer' ? null : c.play('Cheer', { loop: true, fade: 0.2 });
     if (R.state === 'caught') return c.play('Death_A', { loop: false, restart: false, fade: 0.05, speed: 1.5 });
     if (R.h > 0.05 || R.vy < -1) {
       if (now !== 'Jump_Start' || R.vy < 0) c.play('Jump_Idle', { fade: 0.2 });
@@ -385,6 +392,12 @@ export class SkyRun extends Zone {
       look = this.#at(d - 3, tall ? 0.3 : 1.4, tall ? 1.9 : 1.6, _b);
       fov = tall ? 58 : 46;
       k = 30;
+    } else if (R.state === 'done' && this.home) {
+      // over his shoulder, at the nest and who comes down to it
+      pos = this.#at(d - 7.6, 0.7, lerp(4.6, 3, clamp(this.after / 2)), _a);
+      look = this.#at(FINISH + 31, 0.2, 3.4, _b);
+      fov = tall ? 56 : 42;
+      k = 5;
     } else if (R.state === 'done') {
       pos = this.#at(FINISH + 21, R.off * 0.7 + (tall ? -1.2 : -3.4), 2.6, _a);
       look = this.#at(FINISH + 5, R.off * 0.8, 1.9, _b);
@@ -440,7 +453,7 @@ export class SkyRun extends Zone {
     const s = this.kept,
       news = settle(s, R);
     const unsaved = !keep(s);
-    await wait(won ? 3 : 1.3);
+    await wait(won ? (this.home ? 5.6 : 3) : 1.3);
     const pick = await resultCard({
       run: R,
       kept: s,
@@ -469,6 +482,7 @@ export class SkyRun extends Zone {
     this.swipes.dispose();
     this.hud.dispose();
     this.mother.dispose();
+    this.home?.dispose();
     this.toast.dispose();
     for (const p of this.pals) p.actor.dispose?.();
     super.dispose();

@@ -1063,6 +1063,7 @@ check(
 for (const [road, extra, title] of [
   ['vault', 'blade', 'the old vault'],
   ['storm', 'strike', 'the night storm'],
+  ['nest', 'wave', 'the nest'],
 ])
   check(`explore ${title} of the Sky Run from end to end`, async page => {
     await page.addInitScript(
@@ -1074,7 +1075,7 @@ for (const [road, extra, title] of [
             runs: 9,
             road,
             learned: { side: true, jump: true, roll: true },
-            ends: { sunset: 3, meadow: 3, vault: 3 },
+            ends: { sunset: 3, meadow: 3, vault: 3, storm: 3 },
           }),
         ),
       road,
@@ -1086,6 +1087,23 @@ for (const [road, extra, title] of [
     await runOn(page, `R.state !== 'running'`);
     const end = await page.evaluate(k => [G.zone.run.state, G.zone.run.knocks, !!G.zone.run.learned[k]].join(), extra);
     assert(end === 'done,0,true', `the run through ${title} ended ${end}`);
+    if (road !== 'nest') return;
+    // the end of the story: she lands, Toast goes to her, and only then comes the card
+    const far = () =>
+      page.evaluate(() => [
+        G.zone.toast.root.position.distanceTo(G.zone.home.lap),
+        G.zone.home.landed && G.zone.home.lit,
+        !!document.querySelector('.dcard'),
+      ]);
+    assert((await far())[0] > 8, 'Toast should still be with Leo');
+    await sim(page, 4.6);
+    const [gap, home, card] = await far();
+    assert(gap < 0.1 && home && !card, `the ending: Toast ${gap} from her, home ${home}, card ${card}`);
+    judge('dash-home', await photograph(page), OUT, LIGHT_BUDGET);
+    await simUntil(page, `document.querySelector('.dcard h2')?.textContent === 'Home'`, {
+      limit: 8,
+      what: 'the last card',
+    });
   });
 check('explore the Sky Run with keys, over and over, without piling up memory', async page => {
   await intoZone(page, 'dash');
@@ -1320,11 +1338,11 @@ check('look at the light tier', async page => {
 });
 check('look at the Sky Run', async page => {
   await intoZone(page, 'dash', 'light');
-  for (const road of ['sunset', 'meadow', 'vault', 'storm']) {
+  for (const road of ['sunset', 'meadow', 'vault', 'storm', 'nest']) {
     await page.evaluate(road => {
       localStorage.setItem(
         'bellfall.dash.v1',
-        JSON.stringify({ v: 1, runs: 9, road, tries: {}, ends: { sunset: 9, meadow: 9, vault: 9 } }),
+        JSON.stringify({ v: 1, runs: 9, road, tries: {}, ends: { sunset: 9, meadow: 9, vault: 9, storm: 9 } }),
       );
       if (G.zone.way.id !== road) G.flow.goto('dash').catch(e => console.error(e));
     }, road);

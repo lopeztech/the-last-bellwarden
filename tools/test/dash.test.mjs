@@ -9,7 +9,7 @@ import { wayOf } from '../../src/ui/swipes.js';
 import { tale } from '../../src/world/dash/tales.js';
 import { helm } from './dashbot.mjs';
 
-const KNOWS = { side: true, jump: true, roll: true, log: true, blade: true, strike: true };
+const KNOWS = { side: true, jump: true, roll: true, log: true, blade: true, strike: true, wave: true };
 const play = (n, { road, ranks, steer = helm, learned = { ...KNOWS } } = {}) => {
   const run = new Dash(C.layOut(n, road), ranks, learned),
     saw = [];
@@ -190,6 +190,20 @@ test('lightning marks the lane the runner is in, gives time to leave it, and lea
           assert.equal(run.knocks, moves ? 0 : 1, `lane ${lane}, ${mark}, ${moves ? 'moving' : 'standing still'}`);
           assert.ok(saw.indexOf('mark') < saw.indexOf('strike') && saw.includes('mark'));
         }
+});
+test('a wave of fire fills the road, is jumped and cannot be stepped round', () => {
+  for (const lane of [0, 1, 2])
+    for (const jumps of [false, true]) {
+      const rows = [{ d: 30, kinds: ['wave', 'wave', 'wave'], lane: 1 }],
+        run = new Dash({ ...C.layOut(3, C.ROADS[4]), rows }, {}, { ...KNOWS });
+      run.go();
+      run.lane = lane;
+      while (run.d < 32) {
+        if (jumps && rows[0].d - run.d < run.speed * 0.28 && run.grounded && run.d < 30) run.act('jump');
+        run.step(1 / 60);
+      }
+      assert.equal(run.knocks, jumps ? 0 : 1, `lane ${lane}, ${jumps ? 'jumping' : 'running on'}`);
+    }
 });
 test('a swipe is told by its longer side, and winning and losing have lines of their own', () => {
   assert.deepEqual(

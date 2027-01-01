@@ -17,7 +17,7 @@ const NEAR = 9; // seconds she stays close after a knock
 const HEED = 4.6, // a lesson is given this far before what it is about, and the run stands still here until it is done
   HALT = 1.8;
 /** What each kind of hurdle teaches */
-const TEACHES = { wall: 'side', low: 'jump', bar: 'roll', log: 'log', blade: 'blade', strike: 'strike' };
+const TEACHES = { wall: 'side', low: 'jump', bar: 'roll', log: 'log', blade: 'blade', strike: 'strike', wave: 'wave' };
 const FALLS = 2.4; // lightning comes down when he is this near
 
 /** What the player may choose after a run, and what each step of it does */
@@ -99,6 +99,10 @@ export class Dash {
     const r = this.about,
       to = this.lane + (a === 'left' ? -1 : a === 'right' ? 1 : 0);
     if (this.lesson !== 'side') {
+      if (this.lesson === 'wave' && a === 'jump') {
+        this.lesson = null;
+        return true;
+      }
       const step = to !== this.lane && to >= 0 && to < 3,
         also = (this.lesson === 'log' && (step || a === 'jump')) || (['blade', 'strike'].includes(this.lesson) && step);
       if (a !== this.lesson && !also) return false;
@@ -212,7 +216,7 @@ export class Dash {
       if (ahead < -0.45 || ahead > (this.ram > 0 ? BREATH : 0.45)) continue;
       r.kinds.forEach((k, i) => {
         if (!k || r.broken[i] || Math.abs(this.off - offOf(r, i, ahead)) > WIDE) return;
-        if ((k === 'low' || k === 'log') && this.h > LOW) return;
+        if (['low', 'log', 'wave'].includes(k) && this.h > LOW) return;
         if (k === 'bar' && this.roll > 0 && this.h < 0.4) return;
         if (this.safe > 0 && !this.ram) return;
         r.broken[i] = true;

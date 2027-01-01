@@ -135,6 +135,29 @@ export const ROADS = [
       { a: 556, b: 618 },
     ],
   }),
+  new Road({
+    id: 'nest',
+    name: 'The Nest',
+    seed: 200000,
+    quick: 2,
+    extra: 'wave',
+    turn: d => 0.3 * Math.sin(d / 66 + 3) + 0.2 * Math.sin(d / 29 + 1),
+    rise: d => 0.045 * d + 1.8 * Math.sin(d / 36 + 1),
+    gaps: [
+      { a: 128, b: 132.4 },
+      { a: 240, b: 244.6 },
+      { a: 312, b: 316.6 },
+      { a: 432, b: 436.8 },
+      { a: 498, b: 502.8 },
+      { a: 640, b: 644.8 },
+      { a: 718, b: 722.8 },
+    ],
+    meetings: [
+      { a: 158, b: 220 },
+      { a: 348, b: 410 },
+      { a: 562, b: 624 },
+    ],
+  }),
 ];
 export const roadOf = id => ROADS.find(r => r.id === id) ?? ROADS[0];
 
@@ -143,6 +166,8 @@ const ROLL = 0.21,
   VERGE = 6.2; // where it waits, and where it comes to rest
 /** A blade swings over all three lanes, once in so many units of the run, and is over its own lane just as the runner gets there */
 const SWING = 26;
+/** A wave of fire runs to meet the runner: for every unit still to go, it has this much more to come */
+export const RUSH = 0.9;
 /** Lightning marks its lanes when the runner is this near, and not before: it aims at the lane they are in, so nobody can know it ahead */
 export const WARN = 19;
 /** How far right of the middle whatever fills lane i of a row is, with the runner `ahead` units short of it */
@@ -173,7 +198,7 @@ const FAMILY = [
 ];
 export const giftOf = id => FAMILY.find(([, ids]) => ids.includes(id))[0];
 
-/** low: jump it. bar: roll under it. wall: go round it. log: jump it, or be elsewhere when it arrives. blade: be elsewhere. strike: see WARN. */
+/** low: jump it. bar: roll under it. wall: go round it. log: jump it, or be elsewhere when it arrives. blade: be elsewhere. strike: see WARN. wave: jump it, and sooner than it looks. */
 const row = (d, kinds, lane) => ({ d, kinds, lane });
 const all = k => [k, k, k];
 
@@ -187,7 +212,11 @@ export function layOut(run, road = ROADS[0]) {
   const first = !run && road === ROADS[0];
   if (first) rows.push(row(42, [null, 'wall', null], 2), row(64, all('low'), 2), row(87, all('bar'), 2));
   if (!run && extra)
-    rows.push({ ...row(46, [null, extra === 'strike' ? null : extra, null], 2), way: 1, mark: extra === 'strike' });
+    rows.push({
+      ...row(46, extra === 'wave' ? all(extra) : [null, extra === 'strike' ? null : extra, null], 2),
+      way: 1,
+      mark: extra === 'strike',
+    });
   let d = first ? 124 : run || !extra ? 40 : 70,
     last = '';
   while (d < FINISH - 24) {
@@ -226,7 +255,8 @@ export function layOut(run, road = ROADS[0]) {
       kinds[1] = R.pick(['low', 'bar']);
       kinds[2] = R.pick(['low', 'bar', 'wall']);
       if (kinds[lane] === 'wall') lane = 1;
-    } else if (what === 'strike') {
+    } else if (what === 'wave') kinds.fill(what);
+    else if (what === 'strike') {
       mark = k > 0.35 ? 'two' : 'one';
       way = R.pick([-1, 1]);
     } else if (what === 'blade') {
@@ -254,7 +284,8 @@ export function layOut(run, road = ROADS[0]) {
     for (let i = -2; i <= 2; i++)
       glints.push({ d: mid + i * 1.5, off: (l - 1) * LANE, h: low ? 0.55 : 0.9 + lift * (1 - (i * i) / 5) });
   };
-  for (const r of rows) if (!r.mark) line(r.d, r.lane, r.kinds[r.lane] === 'low' ? 1.25 : 0, r.kinds[r.lane] === 'bar');
+  for (const r of rows)
+    if (!r.mark) line(r.d, r.lane, ['low', 'wave'].includes(r.kinds[r.lane]) ? 1.25 : 0, r.kinds[r.lane] === 'bar');
   for (const g of GAPS) {
     const before = rows.filter(r => r.d < g.a).at(-1);
     line((g.a + g.b) / 2, before?.lane ?? 1, 1.25);
