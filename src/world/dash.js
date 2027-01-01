@@ -1,0 +1,426 @@
+// The Sky Run: Bram runs by himself down three lanes with the bell behind him, steered with one thumb. Made for a phone held upright.
+// The road and its layouts are in dash/course.js, the rules in dash/rules.js, what is kept in dash/growth.js, the place in dash/build.js.
+// This file draws the rules: it moves Bram, the bell, the strays and the camera, and shows the cards.
+import * as THREE from 'three';
+import { G, clamp, damp, dampAngle, lerp, wait } from '../core/ctx.js';
+import { calmMotion } from '../core/device.js';
+import { slip } from '../core/trouble.js';
+import { ENEMIES } from '../data/encounters.js';
+import { strayName } from '../data/strays.js';
+import { createActor } from '../actors/character.js';
+import { snd, fx, shake, solidBox, sys, V } from '../actors/field/common.js';
+import { Zone } from './zone.js';
+import { DashHud, pauseCard, resultCard } from '../ui/dash.js';
+import { Swipes } from '../ui/swipes.js';
+import { at, heading, layOut, GAPS, FINISH, START, GIFTS } from './dash/course.js';
+import { Dash } from './dash/rules.js';
+import { load, keep, settle, offers, choose } from './dash/growth.js';
+import { buildRoad, hurdles, glintSwarm, rollingBell } from './dash/build.js';
+
+const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24]; // the climb of a chain of glints
+const spot = (d, off = 0, up = 0, out = V()) => {
+  const p = at(d, off, up);
+  return out.set(p.x, p.y, p.z);
+};
+const _a = V(),
+  _b = V();
+
+export class BellRun extends Zone {
+  id = 'dash';
+  preset = 'title';
+  music = 'skystair';
+  title = '';
+  /** Nothing here belongs to the adventure: the game is not saved while in this place */
+  apart = true;
+  async build() {
+    this.kept = load();
+    this.road = buildRoad(this);
+    solidBox(this, spot(START, 0, -0.5), V(12, 1, 12));
+    this.hurdles = hurdles(this);
+    this.glints = glintSwarm(this);
+    this.bell = rollingBell(this);
+    this.spawns = { start: { pos: spot(START), yaw: heading(START) } };
+    this.view = { pos: V(), look: V(), cut: true };
+    this.pals = [];
+    this.hud = new DashHud({ onPause: () => this.pause() });
+    this.swipes = new Swipes(a => this.#act(a));
+    this.#fresh();
+  }
+  /** Sets out the next run and waits for a tap */
+  #fresh() {
+    this.run = new Dash(layOut(this.kept.runs), this.kept.ranks, this.kept.learned);
+    for (const p of this.pals) this.#sendOff(p);
+    this.pals = [];
+    this.hurdles.lay(this.run.rows);
+    this.bellAt = START - 11;
+    this.bellLift = 0;
+    this.bellV = 0;
+    this.chain = { n: 0, t: -9 };
+    this.view.cut = true;
+    this.after = 0;
+    this.easeIn = 1;
+    this.pose = { spin: 0, flat: 1, lean: 0, yaw: heading(START) };
+    this.ending = false;
+    this.hud.start(this.run, this.kept);
+  }
+  #act(a) {
+    if (G.mode !== 'field' || G.flow.busy) return;
+    if (this.run.state === 'ready') {
+      this.run.go();
+      this.hud.go();
+      snd('bell_crack', this.bell.root.position);
+      snd('groan', this.bell.root.position);
+      shake(0.3, 0.6);
+      return;
+    }
+    this.run.act(a === 'tap' ? 'jump' : a);
+  }
+  #keys() {
+    const i = G.input;
+    for (const [key, a] of [
+      ['left', 'left'],
+      ['right', 'right'],
+      ['up', 'jump'],
+      ['jump', 'jump'],
+      ['down', 'roll'],
+      ['pound', 'roll'],
+    ])
+      if (i.consume(key)) return this.#act(a);
+    if (i.consume('confirm') && this.run.state === 'ready') this.#act('tap');
+  }
+  async pause() {
+    if (G.mode !== 'field' || this.ending || G.flow.busy) return;
+    const pick = await pauseCard();
+    if (pick === 'leave') return this.leave();
+    this.easeIn = 0; // the run comes back up to speed, so nobody is thrown straight into a hurdle
+    this.swipes.letGo();
+  }
+  leave() {
+    location.reload();
+  }
+
+  // ---------------------------------------------------------------- every frame: called by the player in place of walking
+  drive(P, dt) {
+    if (dt <= 0) {
+      this.#show(P, 0);
+      return;
+    }
+    if (G.mode === 'field') this.#keys();
+    const R = this.run;
+    this.easeIn = Math.min(1, this.easeIn + dt * 0.9);
+    const k = lerp(0.25, 1, this.easeIn);
+    for (const n of R.step(dt * k)) this.#on(n, P);
+    if (R.state === 'done' || R.state === 'caught') {
+      this.after += dt;
+      if (!this.ending) this.#end().catch(e => slip(e, 'the end of a bell run'));
+    }
+    this.#show(P, dt);
+    this.hud.update(R, dt);
+  }
+  #on(n, P) {
+    const p = P.position;
+    if (n.what === 'side') snd('dash', p, { volume: 0.35, pitch: 1.5 });
+    if (n.what === 'jump') {
+      snd('jump', p);
+      fx('jump', p);
+      P.char.play('Jump_Start', { loop: false, fade: 0.05, speed: 1.9 });
+    }
+    if (n.what === 'roll') {
+      snd('roll', p);
+      fx('dash', p, { dir: V(Math.sin(P.yaw), 0, Math.cos(P.yaw)) });
+      P.char.play('Dodge_Forward', { loop: false, fade: 0.04, speed: 1.1 });
+    }
+    if (n.what === 'land') {
+      snd('land', p, { volume: 0.5, surface: 'stone' });
+      fx('land', p, { scale: 0.6 });
+    }
+    if (n.what === 'glint') {
+      const now = G.time.now,
+        c = this.chain;
+      c.n = now - c.t < 0.9 ? Math.min(c.n + 1, SCALE.length - 1) : 0;
+      c.t = now;
+      spot(n.glint.d, n.glint.off, n.glint.h, _a);
+      snd('glint', _a, { pitch: 2 ** (SCALE[c.n] / 12), volume: 0.7 });
+      fx('glint', _a, { color: 0xffd25e });
+    }
+    if (n.what === 'hit' || n.what === 'fall' || n.what === 'caught') this.#hurt(n, P);
+    if (n.what === 'saved') {
+      snd('block', p);
+      fx('guard', _a.copy(p).setY(p.y + 1.1), { color: 0x8ff2ff });
+      shake(0.2, 0.2);
+      this.#smash(n);
+      this.hud.say('Saved!');
+    }
+    if (n.what === 'smash') {
+      this.#smash(n);
+      shake(0.16, 0.15);
+    }
+    if (n.what === 'lesson') this.hud.lesson(n.act);
+    if (n.what === 'stray') this.#meet(n.stray);
+    if (n.what === 'strayhop') snd('bounce', this.#pal(n.stray)?.pos, { volume: 0.5, pitch: 1.3 });
+    if (n.what === 'catch') {
+      const q = this.#pal(n.stray);
+      snd('resonance_ready', p);
+      fx('levelup', q?.pos ?? p, { scale: 0.7 });
+      q?.actor.play('Taunt', { loop: false });
+      this.hud.caught(n.stray.id, n.gift, strayName(n.stray.id), GIFTS[n.gift].text);
+    }
+    if (n.what === 'miss') {
+      this.hud.say('It got away');
+      const q = this.#pal(n.stray);
+      if (q) q.off = true;
+    }
+  }
+  #hurt(n, P) {
+    const p = P.position;
+    snd('hurt', p);
+    fx('hurt', _a.copy(p).setY(p.y + 1.1), { color: 0xff6b57 });
+    shake(0.4, 0.3);
+    G.gfx.hitStop(0.07);
+    P.char.flash(0xff6b57, 1);
+    this.#smash(n);
+    if (n.what === 'caught') return;
+    P.char.play('Hit_A', { loop: false, fade: 0.05, speed: 1.6 });
+    snd('bell_toll', this.bell.root.position, { pitch: 1.2 });
+    this.hud.say('It is right behind you! Stay on your feet');
+  }
+  #smash(n) {
+    if (!n.row) return;
+    spot(n.row.d, (n.lane - 1) * 2.3, 0.7, _a);
+    snd(n.row.kinds[n.lane] === 'bar' ? 'break_wood' : 'crumble_fall', _a);
+    fx('break_wood', _a, { scale: 1.3 });
+    fx('dust', _a, { scale: 1.4 });
+    this.hurdles.lay(this.run.rows);
+  }
+
+  // ---------------------------------------------------------------- strays
+  #pal(stray) {
+    return this.pals.find(p => p.stray === stray);
+  }
+  #meet(stray) {
+    const d = ENEMIES[stray.id],
+      actor = createActor(d.actor, { look: d.look, scale: (d.scale ?? 1) * 0.85 }),
+      root = new THREE.Group();
+    root.add(actor.root);
+    this.root.add(root);
+    actor.play('Running_A');
+    const pal = { stray, actor, root, pos: root.position, t: 0, blob: sys(this).blobs.add({ pos: V(), r: 0.7 }) };
+    this.pals.push(pal);
+    snd('secret', null, { volume: 0.5 });
+    this.hud.say(`Catch the ${strayName(stray.id)}!`);
+  }
+  #sendOff(p) {
+    p.root.removeFromParent();
+    p.actor.dispose?.();
+    sys(this).blobs.remove(p.blob);
+  }
+  #strays(dt) {
+    const R = this.run;
+    let n = 0;
+    for (const p of [...this.pals]) {
+      const s = p.stray;
+      p.t += dt;
+      if (s.state === 'running') {
+        const hop = Math.sin((1 - s.hop / 0.34) * Math.PI) * (s.hop > 0 ? 1.1 : 0) + Math.abs(Math.sin(p.t * 9)) * 0.28;
+        spot(s.d, s.off, hop, p.pos);
+        p.root.rotation.y = heading(s.d);
+      } else if (s.state === 'caught') {
+        // at his heels, one behind the other
+        const back = 1.9 + 1.5 * n++,
+          side = n % 2 ? 1 : -1;
+        spot(R.d - back, R.off + side * 0.9, Math.max(0, R.h) * 0.8 + Math.abs(Math.sin(p.t * 9 + n)) * 0.3, _a);
+        p.pos.lerp(_a, 1 - Math.exp(-14 * dt));
+        p.root.rotation.y = heading(R.d);
+        p.root.scale.setScalar(damp(p.root.scale.x, 0.62, 5, dt));
+        if (p.actor.currentName !== 'Running_A' && p.t > 1) p.actor.play('Running_A');
+      } else {
+        // missed: it hops off the road and away
+        p.gone = (p.gone ?? 0) + dt;
+        const side = s.off < 0 || (s.off === 0 && s.lane < 1) ? -1 : 1;
+        spot(s.d + p.gone * 6, s.off + side * p.gone * 8, Math.sin(Math.min(1, p.gone) * Math.PI) * 2.5, p.pos);
+        if (p.gone > 1) {
+          this.pals.splice(this.pals.indexOf(p), 1);
+          this.#sendOff(p);
+          continue;
+        }
+      }
+      p.blob.pos.copy(p.pos).y = at(s.state === 'running' ? s.d : R.d - 2).y + 0.02;
+      p.actor.update(dt);
+    }
+  }
+
+  // ---------------------------------------------------------------- putting everything where the rules say
+  #show(P, dt) {
+    const R = this.run,
+      o = this.pose,
+      over = R.state === 'done' ? Math.min(13, this.after * 7) : 0,
+      d = R.d + over;
+    const p = spot(d, R.off, R.h, P.body.position);
+    P.speed = R.speed;
+    const slide = clamp((R.lane - 1) * 2.3 - R.off, -1, 1);
+    // off is to the runner's right, and a yaw turns him to his left
+    const yaw = heading(d) - slide * 0.45;
+    P.yaw = o.yaw = dt ? dampAngle(o.yaw, R.state === 'ready' ? heading(d) : yaw, 16, dt) : yaw;
+    o.lean = damp(o.lean, slide * 0.28, 14, dt);
+    this.#clip(P, over);
+    if (R.state === 'caught') o.flat = damp(o.flat, this.after > 0.16 ? 0.14 : 1, 22, dt);
+    P.squashG.scale.set(1 + (1 - o.flat) * 0.5, o.flat, 1 + (1 - o.flat) * 0.5);
+    P.spinG.rotation.set(R.state === 'running' ? 0.12 : 0, 0, o.lean, 'YXZ');
+    P.root.position.copy(p);
+    P.root.rotation.y = P.yaw;
+    P.char.update(dt);
+    P.char.root.visible = !(R.safe > 0 && R.state === 'running' && Math.sin(G.time.now * 44) > 0.3);
+    P.blob.pos.copy(p).y = at(d).y + 0.02;
+    P.blob.visible = !GAPS.some(g => d > g.a && d < g.b);
+    P.blob.r = 0.8;
+    P.ringM.visible = false;
+    if (R.ram > 0 && G.time.frame % 4 === 0) fx('dust', p, { scale: 1.2 });
+    this.#bell(dt, d);
+    this.#strays(dt);
+    this.glints.show(R, d, dt);
+    this.hurdles.show(d);
+    this.#camera(P, dt, d);
+    if (G.gfx.focusTarget !== undefined) G.gfx.focusTarget = P.position;
+  }
+  #clip(P, over) {
+    const R = this.run,
+      c = P.char,
+      now = c.currentName;
+    if (R.state === 'ready') return c.play('Idle');
+    if (R.state === 'done' && over >= 13) return now === 'Cheer' ? null : c.play('Cheer', { loop: true, fade: 0.2 });
+    if (R.state === 'caught') return c.play('Hit_A', { loop: false, restart: false });
+    if (R.h > 0.05 || R.vy < -1) {
+      if (now !== 'Jump_Start' || R.vy < 0) c.play('Jump_Idle', { fade: 0.2 });
+    } else if (R.roll <= 0 && R.slow <= 0.1) c.play('Running_A', { fade: 0.12, speed: Math.max(1.2, R.speed / 6.2) });
+    return null;
+  }
+  /** The bell waits above the start, then rolls behind him at the distance the rules give. After the finish it meets a gap too wide for it. */
+  #bell(dt, d) {
+    const R = this.run,
+      B = this.bell,
+      was = this.bellAt;
+    if (R.state === 'running') this.bellAt = Math.max(Math.min(this.bellAt + 28 * dt, d - R.bell), d - 24);
+    if (R.state === 'caught') this.bellAt = Math.min(this.bellAt + 13 * dt, d + 40);
+    if (R.state === 'done') this.bellAt += 13 * dt;
+    const last = GAPS.at(-1);
+    if (R.state === 'done' && this.bellAt > last.a + 1) {
+      this.bellAt = Math.min(this.bellAt, last.b - 1.9);
+      this.bellV -= 26 * dt;
+      this.bellLift += this.bellV * dt;
+      if (this.bellLift < -6 && !this.rang) {
+        this.rang = true;
+        snd('great_bell', B.root.position);
+        shake(0.5, 0.8);
+      }
+    } else {
+      this.rang = false;
+      // it bounds over the small gaps
+      const g = GAPS.find(q => this.bellAt > q.a - 0.5 && this.bellAt < q.b + 0.5);
+      this.bellLift = g ? Math.sin(clamp((this.bellAt - g.a + 0.5) / (g.b - g.a + 1)) * Math.PI) * 1.5 : 0;
+    }
+    B.place(this.bellAt, R.state === 'caught' ? 0 : R.off * 0.35, this.bellLift, this.bellAt - was);
+    B.root.visible = this.bellLift > -50;
+    if (R.state !== 'running') return;
+    this.toll = (this.toll ?? 0) - dt;
+    if (this.toll <= 0) {
+      const close = R.near > 0;
+      this.toll = close ? 0.62 : 1.5;
+      snd('bell_toll', B.root.position, { volume: close ? 0.6 : 0.25, pitch: close ? 1.1 : 0.9 });
+      if (close) {
+        shake(0.1, 0.2);
+        fx('dust', spot(this.bellAt, 0, 0.1, _a), { count: 8, scale: 1.5 });
+      }
+    }
+  }
+  #camera(P, dt, d) {
+    const R = this.run,
+      C = P.camera,
+      W = this.view,
+      tall = C.aspect < 0.9,
+      near = clamp((17 - R.bell) / 12.5);
+    let pos, look, fov, k;
+    if (R.state === 'ready') {
+      // in front of him, looking back at what is about to come loose
+      pos = spot(d + (tall ? 6.4 : 5.4), tall ? -1.1 : -2.4, 1.5, _a);
+      look = spot(d - 3, tall ? 0.3 : 1.4, tall ? 1.9 : 1.6, _b);
+      fov = tall ? 58 : 46;
+      k = 30;
+    } else if (R.state === 'done') {
+      pos = spot(FINISH + 21, R.off * 0.7 + (tall ? -1.2 : -3.4), 2.6, _a);
+      look = spot(FINISH + 5, R.off * 0.8, 1.9, _b);
+      fov = tall ? 56 : 46;
+      k = 3.2;
+    } else {
+      const back = tall ? lerp(7.4, 11.6, near) : lerp(7.6, 11, near),
+        up = tall ? lerp(5, 7.8, near) : lerp(4, 6.4, near);
+      pos = spot(d - back, R.off * 0.62, up + Math.max(0, R.h) * 0.18, _a);
+      look = spot(d + (tall ? 6.5 : 7), R.off * 0.7, tall ? 0.6 : 0.9, _b);
+      fov = (tall ? 70 : 58) + (calmMotion() ? 0 : (R.speed / 15) * 4);
+      k = R.time < 1.1 ? 5 : 14;
+    }
+    if (W.cut || !dt) {
+      W.pos.copy(pos);
+      W.look.copy(look);
+      W.fov = fov;
+      W.cut = false;
+    } else if (k === 14) {
+      // the camera keeps its place on the road exactly, and only its sideways and upward moves are eased
+      W.blend = Math.min(1, (W.blend ?? 0) + dt * 2);
+      const e = lerp(1 - Math.exp(-7 * dt), 1, W.blend * W.blend);
+      W.pos.lerp(pos, e);
+      W.look.lerp(look, e);
+      W.fov = damp(W.fov, fov, 5, dt);
+    } else {
+      W.blend = 0;
+      const e = 1 - Math.exp(-k * dt);
+      W.pos.lerp(pos, e);
+      W.look.lerp(look, e);
+      W.fov = damp(W.fov, fov, 5, dt);
+    }
+    C.position.copy(W.pos);
+    C.up.set(0, 1, 0);
+    C.lookAt(W.look);
+    if (Math.abs(C.fov - W.fov) > 0.01) {
+      C.fov = W.fov;
+      C.updateProjectionMatrix();
+    }
+  }
+
+  // ---------------------------------------------------------------- the end of a run
+  async #end() {
+    this.ending = true;
+    const R = this.run,
+      won = R.state === 'done',
+      P = G.player;
+    if (won) {
+      snd('puzzle_solved');
+      fx('levelup', P.position);
+    }
+    const s = this.kept,
+      news = settle(s, R);
+    keep(s);
+    await wait(won ? 3 : 1.3);
+    const pick = await resultCard({
+      run: R,
+      kept: s,
+      ...news,
+      offers: offers(s),
+      choose: k => {
+        choose(s, k);
+        keep(s);
+      },
+    });
+    if (pick === 'leave') return this.leave();
+    await G.gfx.cover('iris', 0.25);
+    this.#fresh();
+    await wait(0.05);
+    await G.gfx.uncover('iris', 0.3);
+    return null;
+  }
+  dispose() {
+    this.swipes.dispose();
+    this.hud.dispose();
+    for (const p of this.pals) p.actor.dispose?.();
+    super.dispose();
+  }
+}

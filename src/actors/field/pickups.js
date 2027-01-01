@@ -70,6 +70,8 @@ function glintGeometry() {
   glintM.emissiveIntensity = 0.3;
   return glintG;
 }
+/** What a glint looks like, for places that draw their own */
+export const glintLook = () => ({ geometry: glintGeometry(), material: glintM });
 class Glints {
   constructor(zone) {
     this.zone = zone;

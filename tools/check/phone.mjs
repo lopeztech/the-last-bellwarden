@@ -3,7 +3,11 @@
 export const PHONE = { viewport: { width: 874, height: 402 }, hasTouch: true, isMobile: true };
 const NOTCH = '--sl:59px;--sr:59px;--sb:20px';
 
-export async function fingers(page) {
+/** The same phone held upright */
+export const UPRIGHT = { ...PHONE, viewport: { width: 402, height: 874 } };
+export const UPRIGHT_NOTCH = '--st:62px;--sb:34px';
+
+export async function fingers(page, notch = NOTCH) {
   const cdp = await page.context().newCDPSession(page),
     down = new Map();
   await page.addInitScript(
@@ -11,7 +15,7 @@ export async function fingers(page) {
       addEventListener('DOMContentLoaded', () => {
         document.documentElement.style.cssText = css;
       }),
-    NOTCH,
+    notch,
   );
   const send = type =>
     cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [...down].map(([id, [x, y]]) => ({ id, x, y })) });
@@ -65,6 +69,13 @@ export async function fingers(page) {
       await page.evaluate(s => G.sim(s), hold);
       await F.lift(9);
       await page.evaluate(() => G.sim(0.4));
+    },
+    /** From one place to another in a few moves, as a thumb goes */
+    async swipe(x, y, dx, dy) {
+      await F.press(9, x, y);
+      for (const k of [0.3, 0.7, 1]) await F.move(9, x + dx * k, y + dy * k);
+      await F.lift(9);
+      await page.evaluate(() => G.sim(0.05));
     },
     async tapAt(x, y) {
       await F.press(9, x, y);

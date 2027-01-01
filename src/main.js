@@ -12,6 +12,7 @@ import { Battle } from './battle/index.js';
 import { Overworld } from './world/overworld.js';
 import { Undercroft } from './world/dungeon.js';
 import { TollingRoad } from './world/road.js';
+import { BellRun } from './world/dash.js';
 import { newState, load, save, hasSave, flag, setFlag } from './data/state.js';
 import { joinParty, healAll } from './data/party.js';
 import { beat } from './data/story.js';
@@ -24,7 +25,7 @@ import { RELEASE } from './version.js';
 window.G = G;
 window.THREE = THREE;
 if (RELEASE) G.params.delete('dev');
-const ZONES = { overworld: Overworld, undercroft: Undercroft, road: TollingRoad },
+const ZONES = { overworld: Overworld, undercroft: Undercroft, road: TollingRoad, dash: BellRun },
   P = G.params;
 
 G.flow = {
@@ -268,11 +269,13 @@ async function boot() {
     };
     requestAnimationFrame(loop);
     await checkOwned();
+    document.body.classList.add('upright'); // the title can be read either way up
     document.getElementById('boot').remove();
     G.ready = true;
     G.bus.emit('ready');
     // ?dev=1&zone=undercroft&spawn=hall&battle=enc&party=all&flags=a,b jumps straight in
     if (P.has('dev')) {
+      document.body.classList.remove('upright');
       const party = (P.get('party') ?? 'bram,odile,sable').split(',');
       party.forEach(joinParty);
       (P.get('flags') ?? '')
@@ -289,8 +292,15 @@ async function boot() {
     G.mode = 'title';
     G.audio.music('title');
     const pick = takeResume() && hasSave() ? 'continue' : await G.ui.title();
-    const s = pick === 'continue' ? load() : null;
+    if (pick !== 'run') document.body.classList.remove('upright');
     const settings = G.state.settings;
+    if (pick === 'run') {
+      G.state = { ...newState(), settings };
+      joinParty('bram');
+      await G.flow.goto('dash');
+      return;
+    }
+    const s = pick === 'continue' ? load() : null;
     G.state = s ?? { ...newState(), settings };
     if (!s) joinParty('bram');
     // the story before the game is told in the village itself; a player who left in the middle sees it again

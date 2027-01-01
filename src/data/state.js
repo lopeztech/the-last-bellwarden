@@ -104,6 +104,7 @@ const write = (k, text) => {
 /** Returns whether the game was really stored. The previous save becomes the backup. */
 export function save(silent) {
   if (G.params?.has('dev')) return true; // developer links must never touch a player's game
+  if (G.zone?.apart) return true; // nor must places that keep their own record
   const old = read(KEY),
     text = JSON.stringify(G.state);
   if (old && old !== text) {

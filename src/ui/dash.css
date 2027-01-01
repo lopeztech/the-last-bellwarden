@@ -1,0 +1,491 @@
+/* The Sky Run, and the title held upright. Made for one thumb: everything to press is big, and nothing covers the road. */
+:root {
+  --st: env(safe-area-inset-top, 0px);
+}
+body:has(#boot) .turnme,
+body.upright .turnme {
+  display: none;
+}
+body.dashing .hud,
+body.dashing .touch,
+body.dashing .coach {
+  display: none !important;
+}
+.dash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  color: var(--cream);
+  text-shadow: 0 2px 4px #0009;
+}
+.dtop {
+  position: absolute;
+  left: calc(16px + var(--sl));
+  right: calc(16px + var(--sr));
+  top: calc(12px + var(--st));
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.dash.running .dtop,
+.dash.running .dgifts {
+  opacity: 1;
+}
+.dcount {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 74px;
+  font-size: 26px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.dcount svg {
+  width: 26px;
+  height: 26px;
+  color: var(--brass-hi);
+}
+.dway {
+  position: relative;
+  flex: 1;
+  height: 10px;
+  border-radius: 5px;
+  background: #0b1428b3;
+  box-shadow: inset 0 0 0 1px #fff4dc44;
+}
+.dway > i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 5px;
+  background: linear-gradient(90deg, #e9b44c, #ffe2a0);
+}
+.dway > u {
+  position: absolute;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  margin: -8px;
+  border-radius: 50%;
+  background: #21395c;
+  border: 2px solid #fff4dc;
+  box-sizing: border-box;
+}
+.dway > u.got {
+  background: var(--cyan);
+}
+.dway > u.lost {
+  opacity: 0.4;
+}
+#ui .dpause {
+  width: 48px;
+  height: 48px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #0b1428b3;
+  box-shadow: inset 0 0 0 1px #fff4dc55;
+  pointer-events: none;
+}
+#ui .dash.running .dpause {
+  pointer-events: auto;
+}
+.dpause i {
+  width: 5px;
+  height: 18px;
+  border: solid var(--cream);
+  border-width: 0 5px;
+}
+.dgifts {
+  position: absolute;
+  left: calc(16px + var(--sl));
+  top: calc(72px + var(--st));
+  display: grid;
+  gap: 8px;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.dgifts > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 20px;
+  background: #0b1428b3;
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.dgifts svg {
+  width: 22px;
+  height: 22px;
+  color: var(--cyan);
+}
+.dgifts span,
+.dcount span,
+.dmark {
+  display: grid;
+}
+.dsay {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  top: calc(18% + var(--st));
+  text-align: center;
+  font: 700 26px/1.15 var(--display);
+  opacity: 0;
+  transform: translateY(8px);
+  transition: 0.2s var(--ease);
+}
+.dsay.on {
+  opacity: 1;
+  transform: none;
+}
+.dedge {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  box-shadow:
+    inset 0 -90px 90px -30px #ff5a3cb3,
+    inset 0 0 60px #ff5a3c66;
+  transition: opacity 0.35s;
+}
+.dash.near .dedge {
+  opacity: 1;
+}
+.dteach {
+  position: absolute;
+  left: 50%;
+  top: 30%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  width: max-content;
+  padding: 18px 26px;
+  border-radius: 18px;
+  background: #0b1428d9;
+  font-size: 24px;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.dteach.on {
+  opacity: 1;
+}
+.dhand {
+  display: flex;
+  gap: 24px;
+}
+.dhand i {
+  width: 48px;
+  height: 48px;
+  color: var(--brass-hi);
+  animation: dside 0.7s ease-in-out infinite alternate;
+}
+.dhand svg {
+  width: 100%;
+  height: 100%;
+}
+.dhand.side i:first-child {
+  animation-name: dleft;
+}
+.dhand.jump i {
+  animation-name: dup;
+}
+.dhand.roll i {
+  animation-name: ddown;
+}
+@keyframes dside {
+  to {
+    transform: translateX(12px);
+  }
+}
+@keyframes dleft {
+  to {
+    transform: translateX(-12px);
+  }
+}
+@keyframes dup {
+  to {
+    transform: translateY(-12px);
+  }
+}
+@keyframes ddown {
+  to {
+    transform: translateY(12px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dhand i,
+  .dopen b {
+    animation: none !important;
+  }
+}
+.dopen {
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  bottom: calc(11% + var(--sb));
+  display: grid;
+  gap: 6px;
+  text-align: center;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.dopen.on {
+  opacity: 1;
+}
+.dopen h2 {
+  margin: 0;
+  font: 700 52px/1 var(--display);
+  color: var(--brass-hi);
+}
+.dopen p {
+  margin: 0;
+  font-size: 20px;
+}
+.dopen b {
+  margin-top: 14px;
+  font-size: 26px;
+  animation: dtap 0.9s ease-in-out infinite alternate;
+}
+@keyframes dtap {
+  to {
+    opacity: 0.55;
+  }
+}
+
+/* cards */
+.dcard {
+  box-sizing: border-box;
+  width: min(420px, 92vw);
+  max-width: none;
+  max-height: calc(100dvh - 24px - var(--st) - var(--sb));
+  overflow: auto;
+  scrollbar-width: none;
+  padding: 24px 22px;
+}
+.dcard h2 {
+  margin: 0;
+  font-size: 34px;
+}
+.dcard p {
+  margin: 8px 0 16px !important;
+  font-size: 18px;
+  line-height: 1.35;
+}
+.dtale {
+  margin: 10px 0 16px;
+  padding: 10px 14px;
+  text-align: left;
+  border-left: 3px solid var(--brass);
+  background: #ffffff0d;
+}
+.dcard .dtale p {
+  margin: 2px 0 !important;
+}
+.dtale b {
+  margin-right: 8px;
+  color: var(--brass-hi);
+}
+.dcard .btn {
+  min-height: 52px;
+  font-size: 20px !important;
+}
+.dnums {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.dnums b {
+  display: block;
+  font-size: 26px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.dnums span {
+  font-size: 15px;
+  color: var(--mute);
+}
+.dpals {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+.dpal {
+  position: relative;
+  flex: 1;
+  max-width: 110px;
+  font-size: 15px;
+}
+.dpal canvas {
+  display: block;
+  width: 72px;
+  height: 72px;
+  margin: 0 auto;
+}
+.dpal em {
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding: 0 7px;
+  border-radius: 9px;
+  background: var(--cyan);
+  color: #06222b;
+  font: 700 13px/18px var(--body);
+}
+.dgrow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 14px 0;
+  font-size: 15px;
+  color: var(--mute);
+}
+.dgrow div {
+  flex: 1;
+  height: 8px;
+  border-radius: 4px;
+  background: #ffffff1f;
+  overflow: hidden;
+}
+.dgrow i {
+  display: block;
+  height: 100%;
+  background: var(--cyan);
+  transition: width 0.5s var(--ease);
+}
+.dfoot h3 {
+  margin: 0 0 10px;
+  font: 700 22px/1.1 var(--display);
+  color: var(--brass-hi);
+}
+#ui .dpick {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 62px;
+  margin-top: 8px;
+  padding: 8px 14px;
+  box-sizing: border-box;
+  text-align: left;
+  border-radius: 10px;
+  background: #ffffff12;
+  box-shadow: inset 0 0 0 1px #e9b44c66;
+}
+#ui .dpick.on {
+  background: #e9b44c33;
+  box-shadow: inset 0 0 0 2px var(--brass-hi);
+}
+.dpick > span:nth-child(2) {
+  flex: 1;
+}
+.dpick b {
+  display: block;
+  font-size: 19px;
+  line-height: 1.15;
+}
+.dpick small {
+  font-size: 15px;
+  line-height: 1.2;
+  color: #dce6f3;
+}
+.dmark svg {
+  width: 28px;
+  height: 28px;
+  color: var(--brass-hi);
+}
+.dpips {
+  display: flex;
+  gap: 4px;
+}
+.dpips i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--brass);
+}
+.dpips i.on {
+  background: var(--brass);
+}
+
+/* the title, held upright: the run comes first, because it is the part made to be held this way */
+@media (orientation: portrait) and (max-width: 560px) {
+  .tshade {
+    background: linear-gradient(#0b122899, transparent 30%, transparent 40%, #0b1228e0 78%);
+  }
+  .tcol {
+    left: 24px;
+    right: 24px;
+    top: calc(40px + var(--st));
+    bottom: calc(56px + var(--sb));
+    width: auto;
+    justify-content: space-between;
+  }
+  .tlist {
+    justify-items: stretch;
+    gap: 4px;
+  }
+  .titem {
+    min-height: 50px;
+    min-width: 0;
+    font-size: 25px !important;
+  }
+  .titem small {
+    font-size: 16px;
+  }
+  .titem.trun {
+    order: -1;
+    transform: none !important;
+    min-height: 74px;
+    margin-bottom: 8px;
+    font-size: 32px !important;
+    background: #e9b44c40 !important;
+    box-shadow: inset 0 0 0 2px var(--brass-hi);
+  }
+  .trow {
+    display: flex;
+  }
+  .trow .titem {
+    flex: 1;
+    padding: 0 6px !important;
+    gap: 8px;
+    font-size: 20px !important;
+  }
+  .tfoot {
+    left: 24px;
+    right: 24px;
+    bottom: calc(16px + var(--sb));
+  }
+  .tfoot .cc,
+  .tfoot .ver {
+    font-size: 13px;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .dcard {
+    width: min(620px, 80vw);
+    padding: 14px 22px;
+  }
+  .dcard h2 {
+    font-size: 26px;
+  }
+  .dcard p {
+    margin: 4px 0 8px !important;
+    font-size: 16px;
+  }
+  .dpals,
+  .dopen p {
+    display: none;
+  }
+  .dopen h2 {
+    font-size: 36px;
+  }
+  .dteach {
+    top: 42%;
+  }
+}

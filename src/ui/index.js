@@ -121,6 +121,7 @@ export class UI {
   }
   async openMenu(tab) {
     if (this.menuOpen) return;
+    if (G.zone?.pause) return G.zone.pause();
     this.menuOpen = true;
     try {
       const m = await this.mods.menu;
