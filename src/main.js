@@ -12,6 +12,7 @@ import { Battle } from './battle/index.js';
 import { Overworld } from './world/overworld.js';
 import { Undercroft } from './world/dungeon.js';
 import { TollingRoad } from './world/road.js';
+import { BellRun } from './world/dash.js';
 import { newState, load, save, hasSave, setFlag } from './data/state.js';
 import { joinParty, healAll } from './data/party.js';
 import { beat } from './data/story.js';
@@ -24,7 +25,7 @@ import { RELEASE } from './version.js';
 window.G = G;
 window.THREE = THREE;
 if (RELEASE) G.params.delete('dev');
-const ZONES = { overworld: Overworld, undercroft: Undercroft, road: TollingRoad },
+const ZONES = { overworld: Overworld, undercroft: Undercroft, road: TollingRoad, dash: BellRun },
   P = G.params;
 
 G.flow = {
@@ -286,8 +287,14 @@ async function boot() {
     G.mode = 'title';
     G.audio.music('title');
     const pick = takeResume() && hasSave() ? 'continue' : await G.ui.title();
-    const s = pick === 'continue' ? load() : null;
     const settings = G.state.settings;
+    if (pick === 'run') {
+      G.state = { ...newState(), settings };
+      joinParty('bram');
+      await G.flow.goto('dash');
+      return;
+    }
+    const s = pick === 'continue' ? load() : null;
     G.state = s ?? { ...newState(), settings };
     if (!s) {
       joinParty('bram');

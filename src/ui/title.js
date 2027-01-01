@@ -10,6 +10,7 @@ import { settingsRows, confirmBox, clock } from './menu.js';
 import { Diorama } from './diorama.js';
 export async function runTitle(ui) {
   ui.setHudVisible(false);
+  document.body.classList.add('upright'); // the title can be read either way up
   const s = load(),
     old = earlier();
   if (s?.settings) ui.applySettings({ ...s.settings, ...ui.readSettings() });
@@ -57,6 +58,7 @@ export async function runTitle(ui) {
         }
         end('new');
       }),
+      item('Bell Run', 'New. Hold your phone upright', () => end('run'), '.trun'),
       old
         ? item('Earlier game', `${QUESTS[old.quest]?.title ?? ''}, ${clock(old.playtime)}`, async () => {
             const c = await confirmBox(
@@ -89,6 +91,7 @@ export async function runTitle(ui) {
     const L = ui.push(el, {});
     L.nav.first();
   });
+  document.body.classList.remove('upright');
   ui.scene = null;
   dio?.dispose();
   return pick;
