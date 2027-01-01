@@ -37,7 +37,7 @@ const WOOD = [
   ['#5a3a22', '#c49660'],
 ];
 
-/** r: how far out the branches reach. inner: the radius left clear in the middle, where Bram can walk */
+/** r: how far out the branches reach. inner: the radius left clear in the middle, where Leo can walk */
 export class Nest {
   constructor({ r = 5.4, inner = 3.5, h = 2.3 } = {}) {
     const R = dice(77),

@@ -49,7 +49,7 @@ export function report() {
   const g = G.gfx,
     s = G.state;
   return [
-    `Bram and the Broken Bell ${VERSION}`,
+    `Leo and the Dragon’s Egg ${VERSION}`,
     `Device: ${navigator.userAgent}`,
     `Screen: ${innerWidth} x ${innerHeight} at ${devicePixelRatio}`,
     `Graphics: ${g?.card ?? 'unknown'}, ${G.quality}`,

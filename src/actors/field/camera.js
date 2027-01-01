@@ -1,5 +1,5 @@
 // OWNER: field team. The third-person camera: orbit, gentle auto-follow, look-ahead, collision, lock-on framing and scripted shots.
-// yaw is the direction from Bram to the camera: at yaw = facing + PI the camera is behind him.
+// yaw is the direction from Leo to the camera: at yaw = facing + PI the camera is behind him.
 import * as THREE from 'three';
 import { G, clamp, damp, dampAngle, lerp, smooth, ease } from '../../core/ctx.js';
 import { calmMotion } from '../../core/device.js';

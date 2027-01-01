@@ -107,7 +107,7 @@ export const ENEMIES = {
     ap: 4,
     glints: 8,
     death: 'bones',
-    desc: 'Buried without a bell, so it never got the message.',
+    desc: 'Buried without a blanket, and it never let it go.',
     moves: [
       { id: 'slash', name: 'Rusty Swing', kind: 'melee', anim: '1H_Melee_Attack_Slice_Diagonal', power: 1, w: 4 },
       { id: 'chop', name: 'Overhead Chop', kind: 'melee', anim: '1H_Melee_Attack_Jump_Chop', power: 1.35, w: 1.5 },
@@ -237,7 +237,7 @@ export const ENEMIES = {
       ['tonic', 1, 1],
     ],
     death: 'bones',
-    desc: 'He led the dead down. Then the bell stopped, and he led them back up.',
+    desc: 'He led the dead down. Then the ground went cold, and he led them back up.',
     moves: [
       { id: 'cleave', name: 'Grave Cleave', kind: 'melee', anim: '1H_Melee_Attack_Slice_Diagonal', power: 1.1, w: 3 },
       {
@@ -286,7 +286,7 @@ export const ENEMIES = {
     glints: 500,
     drops: [['hi_potion', 2, 1]],
     death: 'warden',
-    desc: 'It kept the bell. Then it kept everything.',
+    desc: 'It kept the fire. Then it kept everything.',
     phases: [
       { at: 1, weak: ['bolt', 'light'] },
       { at: 0.68, weak: ['ice', 'light'], preset: 'boss', toll: true },

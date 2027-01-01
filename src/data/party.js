@@ -22,9 +22,9 @@ export const ELEMENTS = {
 
 export const HEROES = {
   bram: {
-    name: 'Bram',
+    name: 'Leo',
     actor: 'knight',
-    title: 'Bell-ringer',
+    title: 'Egg-catcher',
     color: '#5aa9ff',
     icon: 'bram',
     desc: 'Sturdy, kind and usually late. Hits hard and takes blows meant for others.',

@@ -1,10 +1,11 @@
-// OWNER: UI/story team. The story before the game: the egg, the hatching and the mother, in the real village with the same Bram the player is about to be.
+// OWNER: UI/story team. The story before the game: the egg, the hatching and the mother, in the real village with the same Leo the player is about to be.
 import * as THREE from 'three';
 import { G, ease } from '../core/ctx.js';
 import { calmMotion } from '../core/device.js';
 import { createActor } from '../actors/character.js';
 import { Egg } from '../actors/dragons.js';
 import { TOP, RIDE } from '../actors/field/toast.js';
+import { firstShot } from '../data/story.js';
 import { h, gl, Nav } from './dom.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -18,15 +19,15 @@ const mark = t =>
     .join(' ');
 
 const UP = V(0, 1, 0);
-/** a place beside Bram: right, up, ahead of him */
+/** a place beside Leo: right, up, ahead of him */
 const by = (at, yaw, x, y, z) => V(-x, y, z).applyAxisAngle(UP, yaw).add(at);
-const say = (who, t) => `<b class="iwho">${who}</b> ${t}`;
+const say = (who, t) => `<b class="ispk">${who}</b> ${t}`;
 
 /** Each scene: the words, how long it stays, and what happens in the world.
  *  play(w) sets it up and returns what to do every frame: (seconds into the scene, seconds since the last frame) => void */
 export const SCENES = [
   {
-    text: 'Bram was having a quiet morning. | Then the sky dropped an *egg.*',
+    text: 'Leo was having a quiet morning. | Then the sky dropped an *egg.*',
     stay: 4.6,
     play({ at, egg, P, look }) {
       const from = at.clone().add(V(-16, 62, -34)),
@@ -45,11 +46,11 @@ export const SCENES = [
     },
   },
   {
-    text: say('Bram', 'I\u2019ve got it! | I\u2019ve got it, I\u2019ve got it\u2026'),
+    text: say('Leo', 'I\u2019ve got it! | I\u2019ve got it, I\u2019ve got it\u2026'),
     stay: 3.8,
     play({ at, yaw, egg, P, look }) {
       const go = by(at, yaw, 0, 0, -4.6),
-        end = by(at, yaw, 0, 1.25, 0.75),
+        end = by(at, yaw, 0, 0.42, 0.86),
         high = by(at, yaw, 1, 15, 4),
         p = V();
       let caught = false;
@@ -72,10 +73,10 @@ export const SCENES = [
     },
   },
   {
-    text: say('Dragon', '*Mama?*') + ' | ' + say('Bram', '\u2026No.'),
+    text: say('Dragon', '*Mama?*') + ' | <br>' + say('Leo', '\u2026No.'),
     stay: 6.4,
     play({ at, yaw, egg, P, baby, look }) {
-      const hold = by(at, yaw, 0, 0.72, 0.86);
+      const hold = by(at, yaw, 0, 0.42, 0.86);
       P.teleport(at, yaw);
       P.pose = 'Idle';
       egg.root.visible = true;
@@ -104,12 +105,12 @@ export const SCENES = [
           }
           baby.update(dt);
         }
-        look(by(at, yaw, 1.5 + t * 0.06, 1.75, 3.5 - t * 0.08), by(at, yaw, 0.1, 1.32, 0.3), 40);
+        look(by(at, yaw, 1.5 + t * 0.06, 1.7, 3.5 - t * 0.08), by(at, yaw, 0.1, 1.0, 0.3), 42);
       };
     },
   },
   {
-    text: say('Bram', 'Then who\u2019s your\u2026') + ' | ' + say('Bram', 'Oh *no.*'),
+    text: say('Leo', 'Then who\u2019s your\u2026') + ' | <br>' + say('Leo', 'Oh *no.*'),
     stay: 5.4,
     play({ at, yaw, egg, P, baby, zone, look }) {
       P.teleport(at, yaw);
@@ -151,8 +152,8 @@ export const SCENES = [
       let shots = 0;
       P.pose = 'Running_A';
       zone.nest.direct((dt, M, t) => {
-        M.root.position.copy(by(P.position, yaw, -0.8, 5.2 + t * 0.9, -13 + t * 1.8));
-        M.root.rotation.set(0.16, yaw, Math.sin(t * 1.3) * 0.12);
+        M.root.position.copy(by(P.position, yaw, -1.6, 3.6 + t * 0.35, -15 + t * 0.9));
+        M.root.rotation.set(0.42, yaw, Math.sin(t * 1.3) * 0.12);
         if (t < 0.9) M.play('Fly');
         else if (M.name !== 'Fire' && !shots) M.play('Fire', { loop: false, onEnd: () => M.play('Fly') });
       });
@@ -166,7 +167,7 @@ export const SCENES = [
           if (!(shots % 3)) G.audio.play('ember', { volume: 0.7 });
           shots++;
         }
-        look(by(P.position, yaw, 2.2, 1.5, 6.2), by(P.position, yaw, -0.3, 2.9, -3), 56);
+        look(by(P.position, yaw, 2.2, 1.2, 6.4), by(P.position, yaw, -0.3, 3.1, -3), 58);
       };
     },
   },
@@ -204,7 +205,7 @@ export function runIntro(ui) {
       };
     for (const o of [egg, baby]) {
       o.root.visible = false;
-      o.root.traverse(m => (m.userData.noCollide = true));
+      o.root.traverse(m => (m.userData.noCollide = m.userData.noDetail = true));
       zone.root.add(o.root);
     }
     const cap = h('div.icap'),
@@ -292,7 +293,5 @@ export function runIntro(ui) {
     next();
   });
 }
-/** Bram stands with his back to the village, so that she can come over the roofs behind him */
+/** Leo stands with his back to the village, so that she can come over the roofs behind him */
 const START_YAW = 0;
-/** Bram with Toast on his head, and the village behind them */
-export const firstShot = p => ({ pos: p.clone().add(V(1.7, 1.9, 4.2)), look: p.clone().add(V(-0.3, 1.6, 0)), fov: 42 });

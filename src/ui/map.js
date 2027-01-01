@@ -146,7 +146,7 @@ function survey(z) {
 }
 const NAMES = {
   overworld: {
-    bell_tower: 'Bell tower',
+    bell_tower: 'Nest tower',
     village_gate: 'Gate',
     skystair_base: 'Skystair',
     skystair_top: 'Summit',

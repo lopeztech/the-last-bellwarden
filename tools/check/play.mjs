@@ -181,7 +181,7 @@ check('new game, walk, jump, save and continue', async page => {
     await G.sim(1.5);
     return { walked, jumped: top - y, start: start.toArray() };
   });
-  assert(move.walked > 2, `one second of walking moved Bram ${move.walked.toFixed(2)} units`);
+  assert(move.walked > 2, `one second of walking moved Leo ${move.walked.toFixed(2)} units`);
   assert(move.jumped > 1, `a jump rose ${move.jumped.toFixed(2)} units`);
   await draw(page);
   await page.evaluate(async () => {
@@ -213,7 +213,7 @@ check('story from the first morning to the ending', async page => {
     await page.evaluate(step);
     if (process.env.VERBOSE) console.log(`       ${name} (${((Date.now() - t) / 1000).toFixed(1)} s)`);
   }
-  page.doing = 'ringing the Great Bell';
+  page.doing = 'lighting the nest';
   await page.evaluate(async () => {
     const e = D.entity('ring_bell');
     await D.put(e.pos.x, e.pos.y + 0.2, e.pos.z + 1);
@@ -245,7 +245,28 @@ check(
     await page.evaluate(() => {
       G.state.settings.textSpeed = 9;
     });
+    page.doing = 'watching the egg fall, hatch and be missed';
+    const seen = await page.evaluate(async () => {
+      const was = { egg: false, mother: Infinity };
+      for (let i = 0; i < 400 && document.querySelector('.intro:not(.done)'); i++) {
+        await G.sim(0.1);
+        const P = G.player.position;
+        G.zone.root.traverse(o => (was.egg ||= o.visible && o.name === 'egg' && o.position.distanceTo(P) < 3));
+        was.mother = Math.min(was.mother, G.zone.nest.mother.root.position.distanceTo(P));
+      }
+      return was;
+    });
+    assert(seen.egg, 'Leo should catch the egg');
+    assert(seen.mother < 18, `the mother should come right up to Leo, not stay ${seen.mother.toFixed(0)} m away`);
     await simUntil(page, `G.state.flags.opened_eyes && D.calm()`, { press: 'confirm', limit: 120, what: 'the story' });
+    const rider = await page.evaluate(() => {
+      const T = G.player.toast.root;
+      return T?.visible && T.position.clone().sub(G.player.position).toArray();
+    });
+    assert(
+      rider && rider[1] > 1.2 && Math.hypot(rider[0], rider[2]) < 0.8,
+      `Toast should ride on the helmet (${JSON.stringify(rider)})`,
+    );
     /** What the screen says now, once the goal has been told */
     const told = async goal => {
       await simUntil(page, `document.querySelector('.gcard.go')`, {
@@ -309,6 +330,66 @@ check(
   },
   PHONE,
 );
+
+check('story dragons: she dives and always misses, Toast grows, and she comes home', async page => {
+  await intoZone(page, 'overworld', 'meadow_cross');
+  const r = await page.evaluate(async () => {
+    const S = G.state,
+      R = G.zone.nest,
+      P = G.player,
+      hp = () => S.party.reduce((n, m) => n + m.hp, 0),
+      out = {};
+    S.flags.opened_eyes = S.flags.gate_cleared = true;
+    S.quest = 'skystair';
+    await G.sim(0.5);
+    out.small = P.toast.size;
+    const before = hp(),
+      burst = G.vfx.burst.bind(G.vfx);
+    let near = Infinity;
+    out.fires = 0;
+    G.vfx.burst = (n, at, o) => {
+      if (n === 'ember') {
+        out.fires++;
+        near = Math.min(near, Math.hypot(at.x - P.position.x, at.z - P.position.z));
+      }
+      return burst(n, at, o);
+    };
+    R.next = 0;
+    let close = Infinity;
+    for (let i = 0; i < 70; i++) {
+      await G.sim(0.1);
+      close = Math.min(close, R.mother.root.position.distanceTo(P.position));
+    }
+    G.vfx.burst = burst;
+    Object.assign(out, { near, close, hurt: before - hp(), still: !!R.dive });
+    S.flags.shard_sky = true;
+    await G.sim(1);
+    out.half = P.toast.size;
+    S.flags.shard_deep = true;
+    await G.sim(1);
+    out.full = P.toast.size;
+    const t = P.toast.root.position;
+    out.gap = Math.hypot(t.x - P.position.x, t.z - P.position.z);
+    out.cold = R.nest.fire.level;
+    S.flags.finished = true;
+    await G.sim(3);
+    out.home = R.mother.root.position.distanceTo(R.pos);
+    out.warm = R.nest.fire.level;
+    return out;
+  });
+  assert(r.close < 20, `she should come close when she dives (${r.close.toFixed(0)} m)`);
+  assert(
+    r.fires >= 3 && r.near > 3,
+    `her fire should land near Leo but never on him (${r.fires}, ${r.near.toFixed(1)} m)`,
+  );
+  assert(r.hurt === 0 && !r.still, 'a dive should hurt nobody, and end');
+  assert(
+    r.small === 0 && r.half === 0.5 && r.full === 1,
+    `Toast should grow with each ember (${r.small}, ${r.half}, ${r.full})`,
+  );
+  assert(r.gap < 3, `Toast should stay beside Leo (${r.gap.toFixed(1)} m)`);
+  assert(r.cold < 0.1 && r.warm > 0.8 && r.home < 4, 'at the end the nest should be lit, with her in it');
+});
 
 check(
   'story talk can be skipped with one tap, and nothing it gives is lost',
@@ -675,8 +756,8 @@ check('explore every talk with the speaker in view', async page => {
       return { bad, turned, tried: tried.length };
     }, id);
     assert(hidden.tried >= 2, `${id} can hardly be talked to`);
-    assert(!hidden.turned.length, `${id} turns their head away when Bram stands at side ${hidden.turned} of 8`);
-    assert(!hidden.bad.length, `a wall hides ${id} when Bram stands at side ${hidden.bad} of 8`);
+    assert(!hidden.turned.length, `${id} turns their head away when Leo stands at side ${hidden.turned} of 8`);
+    assert(!hidden.bad.length, `a wall hides ${id} when Leo stands at side ${hidden.bad} of 8`);
   }
 });
 
@@ -698,17 +779,17 @@ check('explore the Tolling Road from the meadow to the finish', async page => {
   });
 });
 
-check('explore what happens when the runaway bell catches Bram', async page => {
+check('explore what happens when the runaway bell catches Leo', async page => {
   await intoZone(page, 'road');
   const r = await page.evaluate(async () => {
     await D.runRoad({ until: () => G.zone.run.awake });
-    await D.until(() => G.zone.run.falls === 1 && D.calm(), 'the bell to catch Bram', 20);
+    await D.until(() => G.zone.run.falls === 1 && D.calm(), 'the bell to catch Leo', 20);
     const back = G.zone.place.d,
       first = G.zone.bell.d;
     await G.sim(2.5);
     return { back, first, moved: G.zone.bell.d - first, chasing: G.zone.facing };
   });
-  assert(Math.abs(r.back - 156) < 3, `Bram came back ${r.back.toFixed(0)} units along the road`);
+  assert(Math.abs(r.back - 156) < 3, `Leo came back ${r.back.toFixed(0)} units along the road`);
   assert(r.first < r.back - 8 && r.moved > 3 && r.chasing, 'the bell does not start again behind him');
   page.doing = 'holding the stick through a fall';
   const sure = await page.evaluate(async () => {
@@ -812,7 +893,7 @@ check(
         G.zone.run.act('right');
         return G.sim(0.3).then(() => P.position.clone().sub(a).dot(right) > 1);
       }),
-      'a swipe to the right should move Bram to the right of the screen',
+      'a swipe to the right should move Leo to the right of the screen',
     );
     await F.swipe(200, 600, 6, -60);
     assert((await did())[1], 'a swipe up did not jump');
@@ -869,7 +950,7 @@ check(
     await simUntil(page, `G.zone.run.state === 'caught'`, { limit: 60, what: 'the second knock' });
     await sim(page, 0.3);
     await still(page, 'run-under');
-    await simUntil(page, `document.querySelector('.dcard')`, { limit: 60, what: 'the bell to catch Bram' });
+    await simUntil(page, `document.querySelector('.dcard')`, { limit: 60, what: 'the bell to catch Leo' });
     assert(await page.evaluate(() => G.zone.run.state === 'caught'), 'the bell should have caught him');
     await sim(page, 0.5);
     await still(page, 'run-caught');
@@ -921,7 +1002,7 @@ check('explore the Sky Run with keys, over and over, without piling up memory', 
   assert(memory[2] <= memory[0] * 1.1 + 5, `geometries over three runs: ${memory}`);
 });
 
-check('explore how each kind of foe comes at Bram', async page => {
+check('explore how each kind of foe comes at Leo', async page => {
   await intoZone(page, 'overworld');
   const meet = (id, dodge) =>
     page.evaluate(
@@ -1051,7 +1132,7 @@ check('explore springs and the Chimes page', async page => {
     const text = document.querySelector('.mbody').innerText;
     return { top, text };
   });
-  assert(r.top > 4, `walking into a spring lifted Bram ${r.top.toFixed(1)} units`);
+  assert(r.top > 4, `walking into a spring lifted Leo ${r.top.toFixed(1)} units`);
   assert(!/null|undefined/.test(r.text), 'the Chimes page prints a missing value');
 });
 
@@ -1077,7 +1158,7 @@ for (const zone of ['overworld', 'undercroft', 'road'])
       }, spawn);
       assert(
         p.ok && p.y > p.kill && p.off < 6,
-        `at ${zone}/${spawn} Bram ended ${p.off.toFixed(1)} units from the entry point`,
+        `at ${zone}/${spawn} Leo ended ${p.off.toFixed(1)} units from the entry point`,
       );
       await draw(page);
     }
@@ -1457,11 +1538,11 @@ check(
     assert(await page.evaluate(() => G.input.held('dash')), 'pushing the stick past its edge should run');
     await F.lift(1);
     await sim(page, 0.5);
-    assert(Math.hypot(walk[0] - from[0], walk[2] - from[2]) > 1, 'the stick did not move Bram');
-    assert(top > 0.8, `the Jump button raised Bram ${top.toFixed(2)} units`);
+    assert(Math.hypot(walk[0] - from[0], walk[2] - from[2]) > 1, 'the stick did not move Leo');
+    assert(top > 0.8, `the Jump button raised Leo ${top.toFixed(2)} units`);
     assert(
       await page.evaluate(() => !G.input.held('dash') && !G.input.touch.move),
-      'lifting the finger should stop Bram',
+      'lifting the finger should stop Leo',
     );
     page.doing = 'turning the view';
     const yaw = () =>
@@ -1878,7 +1959,7 @@ check('battle a stray, befriend it and call it', async page => {
   await sim(page, 2);
   assert(
     await page.evaluate(() => G.zone.entities.list.some(e => /^stray/.test(e.id))),
-    'the stray does not follow Bram',
+    'the stray does not follow Leo',
   );
   for (const id of ['mossback', 'dawnwick', 'gildling', 'frostwick', 'gloomwisp']) {
     page.doing = `calling ${id}`;

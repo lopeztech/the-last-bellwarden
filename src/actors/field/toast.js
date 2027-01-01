@@ -1,4 +1,4 @@
-// Toast in the field: on top of Bram's helmet while he is small, flying beside him once he has eaten an ember.
+// Toast in the field: on top of Leo's helmet while he is small, flying beside him once he has eaten an ember.
 import * as THREE from 'three';
 import { G, damp, clamp } from '../../core/ctx.js';
 import { flag } from '../../data/state.js';
@@ -9,7 +9,7 @@ const _p = new THREE.Vector3(),
   _w = new THREE.Vector3();
 /** how far he has grown: nothing, half, all of it. Each ember does half */
 export const grown = () => (flag('shard_deep') ? 1 : flag('shard_sky') ? 0.5 : 0);
-/** He is Bram's from the first scene on. Games from before he was written have that flag too. */
+/** He is Leo's from the first scene on. Games from before he was written have that flag too. */
 export const hatched = () => flag('opened_eyes');
 /** up there he has to be small enough to look like a passenger, not a hat */
 export const RIDE = 0.7;
@@ -56,12 +56,10 @@ export class Toast {
   place(out) {
     const P = this.P;
     if (this.size > 0) {
-      // behind the right shoulder, clear of Bram and of the view ahead
-      _w.set(-1.15, 0, -0.85).applyAxisAngle(THREE.Object3D.DEFAULT_UP, P.yaw);
-      return out
-        .copy(P.position)
-        .add(_w)
-        .add(_p.set(0, 0.75 + Math.sin(this.t * 1.7) * 0.12, 0));
+      // over the right shoulder, above the friends who walk there
+      _w.set(-1.05, 0, -0.5).applyAxisAngle(THREE.Object3D.DEFAULT_UP, P.yaw);
+      _w.y = 1.7 + Math.sin(this.t * 1.7) * 0.12;
+      return out.copy(P.position).add(_w);
     }
     const s = P.char.head ?? P.char.root;
     s.updateWorldMatrix(true, false);

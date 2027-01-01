@@ -13,7 +13,7 @@ test('distance along the road and back again agree', () => {
     }
 });
 test('every gap can be crossed with room to spare', () => {
-  const most = { jump: 4.6, leap: 7.2, mover: 8.2 }; // three quarters of Bram's furthest single and double jumps
+  const most = { jump: 4.6, leap: 7.2, mover: 8.2 }; // three quarters of Leo's furthest single and double jumps
   for (const g of C.GAPS)
     if (g.over !== 'crumble') assert.ok(g.b - g.a <= most[g.over], `the gap at ${g.a} is too wide`);
   const steps = [60, ...C.CRUMBLES, 71];

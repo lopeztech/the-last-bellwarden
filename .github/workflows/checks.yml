@@ -108,7 +108,7 @@ jobs:
         run: npm run check:build
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: bram-and-the-broken-bell
+          name: leo-and-the-dragons-egg
           path: dist/
           retention-days: ${{ github.ref == 'refs/heads/main' && 90 || 7 }}
 

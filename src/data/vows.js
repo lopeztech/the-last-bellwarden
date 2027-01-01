@@ -6,7 +6,7 @@ export const VOWS = {
   bram: {
     3: [
       vow('Stand in the way', 'Somebody should. It may as well be someone in armour.', { hp: 16, def: 3 }),
-      vow('Swing like the bell', 'All the way back, then all the way through.', { str: 3, crit: 0.04 }),
+      vow('Swing like a gate', 'All the way back, then all the way through.', { str: 3, crit: 0.04 }),
     ],
     6: [
       vow('Never late again', 'He has bought a second alarm clock.', { spd: 3 }),
@@ -14,7 +14,7 @@ export const VOWS = {
     ],
     9: [
       vow('Hold the tower', 'Nothing gets past. Not even the draught.', { hp: 30, spr: 5 }),
-      vow('Break what broke it', 'He knows who cracked the bell. He hits harder for it.', { str: 7, crit: 0.04 }),
+      vow('Nobody wakes the baby', 'He hits harder for anything small enough to carry.', { str: 7, crit: 0.04 }),
     ],
   },
   odile: {

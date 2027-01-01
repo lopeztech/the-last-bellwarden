@@ -1,4 +1,4 @@
-// The nest on top of the tower, and the Ashmother: out looking for her egg, sweeping low over Bram now and then, and home at last.
+// The nest on top of the tower, and the Ashmother: out looking for her egg, sweeping low over Leo now and then, and home at last.
 import * as THREE from 'three';
 import { G, clamp, damp, lerp, smooth } from '../../core/ctx.js';
 import { calmMotion } from '../../core/device.js';
@@ -10,10 +10,10 @@ import { snd, fx } from '../../actors/field/common.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z),
   _p = V(),
   _n = V();
-/** how wide and how high she circles, and how long between two dives at Bram */
-const ROUND = { r: 52, up: 30, speed: 0.17 },
-  DIVE = { every: [55, 95], time: 5.2, from: 75, over: 10 };
-/** the steps of the story in which she still takes Bram for the thief */
+/** how wide and how high she circles (low enough to be in the picture when Leo looks ahead), and how long between two dives at him */
+const ROUND = { r: 78, up: 15, speed: 0.13 },
+  DIVE = { every: [55, 95], time: 5.2, from: 75, over: 6.5 };
+/** the steps of the story in which she still takes Leo for the thief */
 const ANGRY = new Set(['gate', 'skystair', 'undercroft']);
 
 /** How much of the fire is back: each ember that Toast has eaten is half of it */
@@ -87,12 +87,12 @@ export class Roost {
       a = this.a;
     _p.set(
       c.x + Math.cos(a) * ROUND.r,
-      Math.max(c.y, 4) + ROUND.up + Math.sin(a * 2.3) * 4,
+      Math.max(c.y, 4) + ROUND.up + Math.sin(a * 2.3) * 3,
       c.z + Math.sin(a) * ROUND.r * 0.9,
     );
     // after a dive she is somewhere else: she flies back onto the circle rather than jumping to it
     const gap = _p.distanceTo(M.root.position);
-    if (gap > 120) M.root.position.copy(_p);
+    if (gap > 150) M.root.position.copy(_p);
     else if (gap > 1)
       _p.sub(M.root.position)
         .multiplyScalar(Math.min(1, (16 * dt) / gap))
@@ -114,7 +114,7 @@ export class Roost {
     if (k < 0.42) D.at.lerp(P.position, 1 - Math.exp(-2 * dt));
     const along = lerp(DIVE.from, -DIVE.from, k);
     _p.copy(D.at).addScaledVector(D.d, along);
-    _p.y = D.at.y + DIVE.over + 26 * smooth(0.16, 0.6, Math.abs(k - 0.5));
+    _p.y = D.at.y + DIVE.over + 22 * smooth(0.22, 0.5, Math.abs(k - 0.5)) ** 2;
     if (!D.t || D.t <= dt) D.from = M.root.position.clone();
     _p.lerp(D.from, 1 - smooth(0, 0.3, k));
     this.steer(M, _p, dt, 5);
@@ -125,12 +125,12 @@ export class Roost {
     }
     if (k > 0.72 && M.name !== 'Fly') M.play('Fly');
     const shots = Math.floor((k - 0.4) / 0.022);
-    if (shots > D.fired && D.fired < 7 && k > 0.4) {
+    if (shots > D.fired && D.fired < 5 && k > 0.4) {
       D.fired = shots;
       const q = V()
         .copy(D.at)
-        .addScaledVector(D.d, 11 - shots * 3.2)
-        .addScaledVector(D.side, 4.6);
+        .addScaledVector(D.d, 15 - shots * 2.7)
+        .addScaledVector(D.side, 5);
       const y = this.zone.physics.groundY(q.x, q.z, q.y + 6);
       if (Number.isFinite(y)) q.y = y;
       fx('ember', q, { scale: 1.3 });

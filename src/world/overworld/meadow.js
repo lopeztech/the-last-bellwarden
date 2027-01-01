@@ -561,7 +561,7 @@ function buildDoor(zone, B, y, p, geo, col, rock) {
   };
   zone.onFlag(q => {
     if (q === 'shard_sky') tgt = tgt || 0.001;
-  }); // opens when Bram comes back within sight, so the moment is seen
+  }); // opens when Leo comes back within sight, so the moment is seen
   zone.onUpdate(dt => {
     sig.emissiveIntensity = 0.55 + Math.sin(G.time.now * 1.6) * 0.3 + (tgt ? 1.2 : 0);
     if (tgt === 0.001 && G.mode === 'field' && G.player.position.distanceTo(inner.position) < 24) roll();

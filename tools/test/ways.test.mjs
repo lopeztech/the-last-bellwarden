@@ -3,9 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ENEMIES } from '../../src/data/encounters.js';
 import { WAYS, wayOf, ringYaw } from '../../src/actors/field/ways.js';
-const BRAM = { walk: 5, roll: 0.36 }; // slower than he really runs, so the limits are kind
+const LEO = { walk: 5, roll: 0.36 }; // slower than he really runs, so the limits are kind
 
-test('foes of different kinds come at Bram in different ways', () => {
+test('foes of different kinds come at Leo in different ways', () => {
   const ways = new Set(['murkling', 'thornback', 'gloomwisp', 'skel_minion'].map(a => wayOf(ENEMIES[a].actor)));
   assert.equal(ways.size, 4);
 });
@@ -15,7 +15,7 @@ for (const [name, w] of Object.entries(WAYS))
     assert.ok(w.wind >= 0.35 && w.rest >= 0.8);
     // from the end of the warning a straight dash takes this long to arrive
     const time = w.wind + Math.max(0, w.reach - 1) / w.rush;
-    assert.ok(BRAM.walk * time > 1.2 || w.wind >= BRAM.roll, 'a step aside or a roll should be enough');
+    assert.ok(LEO.walk * time > 1.2 || w.wind >= LEO.roll, 'a step aside or a roll should be enough');
   });
 test('circling settles at the ring from near and from far', () => {
   for (const from of [2, 9]) {

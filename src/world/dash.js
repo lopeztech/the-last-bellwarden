@@ -1,6 +1,6 @@
-// The Sky Run: Bram runs by himself down three lanes with the bell behind him, steered with one thumb. Made for a phone held upright.
+// The Sky Run: Leo runs by himself down three lanes with the bell behind him, steered with one thumb. Made for a phone held upright.
 // The road and its layouts are in dash/course.js, the rules in dash/rules.js, what is kept in dash/growth.js, the place in dash/build.js.
-// This file draws the rules: it moves Bram, the bell, the strays and the camera, and shows the cards.
+// This file draws the rules: it moves Leo, the bell, the strays and the camera, and shows the cards.
 import * as THREE from 'three';
 import { G, clamp, damp, dampAngle, lerp, wait } from '../core/ctx.js';
 import { calmMotion } from '../core/device.js';

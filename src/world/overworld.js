@@ -31,7 +31,7 @@ const FAR = {
 };
 const KEEP = new Set(['platform', 'crumble', 'trigger', 'door', 'shard', 'updraft']);
 const AREAS = {
-  village: { preset: 'village', music: 'village', title: 'Hearthmere', sub: 'The village that kept the bell' },
+  village: { preset: 'village', music: 'village', title: 'Hearthmere', sub: 'The village under the dragon' },
   meadow: { preset: 'meadow', music: 'field', title: 'Larkfall Meadow', sub: 'Still falling, very gently' },
   skystair: {
     preset: 'skystair',
@@ -143,7 +143,7 @@ export class Overworld extends Zone {
     mark('sky');
     if (G.params.has('dev')) this.lap = lap;
   }
-  /** entities far from Bram leave the scene graph (they keep updating); platforms stay, they are the skyline */
+  /** entities far from Leo leave the scene graph (they keep updating); platforms stay, they are the skyline */
   #cull(p) {
     this._cl ??= new Map();
     for (const e of this.entities.list) {
@@ -382,7 +382,7 @@ export class Overworld extends Zone {
       this._cf = G.time.frame;
       if ((this._warm = (this._warm ?? 0) + 1) > 3) this.#cull(p);
     }
-    // on the climb a fall is caught quickly instead of watching Bram drop for four seconds
+    // on the climb a fall is caught quickly instead of watching Leo drop for four seconds
     const b = pl.body;
     if (b?.grounded) {
       this._gy = p.y;

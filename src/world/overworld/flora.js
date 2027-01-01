@@ -33,7 +33,7 @@ export function plantAll(zone, { createGrass, createTrees, createPlants }) {
       T[kind].push({ pos: V(x, y - 0.12, z), scale: s, yaw: R() * 6.28, tint });
       zone.keepOut.push([x, z, 0.7 * s]);
     };
-  // village: a few big anchors, blossom by Bram's door, pines on the high terrace
+  // village: a few big anchors, blossom by Leo's door, pines on the high terrace
   for (const [k, x, z, s] of [
     ['blossom', 6.6, 27.6, 1.05],
     ['blossom', -5.4, 14.2 + 9.6, 0.85],

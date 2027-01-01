@@ -614,7 +614,7 @@ function finishVillage(zone, isl, B, { y, P, R, geo, keepR, pole }) {
   fence(rim(-1.55, -1.28, 1.6, 3));
   // ---- vignettes
   const p = (id, x, z, o = {}) => B.prop(id, x, y(x, z) + (o.dy ?? 0), z, { scale: 1, col: 'box', ...o });
-  // Bram's yard: washing, a chair nobody put away, a target dummy for practice
+  // Leo's yard: washing, a chair nobody put away, a target dummy for practice
   B.geo(S.laundry(V(0, 2.5, 0), V(4.6, 2.5, 0.3), 5), M4(-17.4, y(-15, 28.8) - 0.1, 28.3, 0.1), paintDS(), {
     collide: false,
   });
@@ -648,7 +648,7 @@ function finishVillage(zone, isl, B, { y, P, R, geo, keepR, pole }) {
   p('d_keg_decorated', -7.4, 14.2, { yaw: 0.5 });
   p('d_barrel_small_stack', -17.2, 11.4, { yaw: 0.3 });
   p('d_plate_food_A', -5.2, 18.3, { col: 'none', dy: -0.1 });
-  // failed repair of the bell: scaffolding, cut stone and tools beside the tower, clear of the way to the gate
+  // the way up to the nest: scaffolding, cut stone and tools beside the tower, clear of the way to the gate
   p('m_building_scaffolding', 8.3, -4.8, { scale: 3.6, yaw: -PI / 2, col: 'mesh' });
   p('m_resource_stone', 7.2, 0.5, { scale: 4.6, yaw: 0.5 });
   p('m_resource_lumber', 5.4, 2.7, { scale: 4, yaw: 0.15 });
@@ -909,7 +909,7 @@ function villageEntities(zone, isl, B, { y, P }) {
   K.sign(zone, {
     pos: f(4.4, 24.4),
     yaw: PI + 2.8,
-    text: 'North: the Great Bell (do not ring, do not lean on, do not ask).\nEast: Market, Gate, and the Rest of the World.',
+    text: 'North: the Nest (do not climb, do not knock, do not bring eggs).\nEast: Market, Gate, and the Rest of the World.',
   });
   K.sign(zone, {
     pos: f(25.6, 12.4 - 0.6),
@@ -938,15 +938,14 @@ function villageEntities(zone, isl, B, { y, P }) {
         await knock(id);
       },
     });
-  // ring the bell at the very end
+  // light the nest at the very end
   zone.entities.add({
     id: 'ring_bell',
     pos: V(TOWER.x, 7.4, TOWER.z + 6.2),
     radius: 2.2,
-    prompt: 'Ring the Great Bell',
+    prompt: 'Light the nest',
     canInteract: () => flag('shard_deep') && !flag('finished'),
     interact: async () => {
-      zone.bell.swing = 0.32;
       await beat('ring_bell');
     },
   });

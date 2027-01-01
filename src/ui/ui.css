@@ -3331,6 +3331,12 @@ body[data-device='touch'] .hparty {
   color: var(--brass-hi);
   font-weight: 700;
 }
+#ui .icap .ispk {
+  display: inline;
+  font: 600 1.05em/1 var(--display);
+  color: var(--brass-hi);
+  margin-right: 0.35em;
+}
 .icap i {
   color: #bcd0ee;
 }

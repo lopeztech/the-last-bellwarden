@@ -1,5 +1,5 @@
-// The night watch: six fights that open once the bell has rung again. Gruff keeps the list at the gate.
-// Each one is an echo the bell has shaken loose, a good deal stronger than what cast it.
+// The night watch: six fights that open once the nest is lit again. Gruff keeps the list at the gate.
+// Each one is an echo of something her fire burned off, a good deal stronger than what cast it.
 import { flag } from './state.js';
 
 /** level: what a party should be for a fair fight, and what the check in tools/test/battle.test.mjs holds the fight to */

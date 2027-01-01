@@ -154,7 +154,7 @@ export const pauseCard = () =>
     { back: 'on' },
   );
 
-/** After a run: how it went, who was caught, and one upgrade to choose if Bram has grown enough */
+/** After a run: how it went, who was caught, and one upgrade to choose if Leo has grown enough */
 export const resultCard = ({ run, kept, firsts, further, offers, choose }) =>
   card((box, end, focus) => {
     const won = run.state === 'done',
@@ -197,7 +197,7 @@ export const resultCard = ({ run, kept, firsts, further, offers, choose }) =>
     show();
     if (!offers.length) return again();
     foot.append(
-      h('h3', 'Bram has grown. Choose one'),
+      h('h3', 'Leo has grown. Choose one'),
       ...offers.map(k =>
         h(
           'button.dpick',

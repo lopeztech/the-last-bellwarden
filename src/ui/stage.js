@@ -137,8 +137,9 @@ export function portrait(id, size = 256) {
       const big = a.height ?? 2.2,
         sc = big / 2.2,
         hat = /mage/.test(a.id ?? '') ? 0.16 : 0;
-      p.y += (0.42 + hat) * sc;
-      const d = (3.9 + hat * 4) * sc;
+      const { rise = 0.42, far = 1 } = CAST[id].look; // where the face is above the neck, for bodies that are not built like people
+      p.y += (rise + hat) * sc;
+      const d = (3.9 + hat * 4) * sc * far;
       cam.position.set(p.x + d * 0.34, p.y + 0.16 * sc, p.z + d * 0.94);
       cam.lookAt(p.x, p.y - 0.06 * sc, p.z);
       c = document.createElement('canvas');

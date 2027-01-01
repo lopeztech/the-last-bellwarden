@@ -458,7 +458,7 @@ export class Combat {
   }
 
   // ---- foe turns
-  /** Picks {move, targets}. Bram guarding draws attention. */
+  /** Picks {move, targets}. Leo guarding draws attention. */
   think(f) {
     const d = f.def_,
       H = this.alive('hero'),

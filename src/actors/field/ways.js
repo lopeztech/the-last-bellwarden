@@ -1,4 +1,4 @@
-// How each kind of field monster comes at Bram. Pure data and rules, so tests can read them.
+// How each kind of field monster comes at Leo. Pure data and rules, so tests can read them.
 // reach: how near it gets before it gathers itself. wind: how long it warns, in seconds. rush, rushT: speed and length of its dash.
 // rest: how long it is open afterwards. turn: how well it can steer in the dash. leap: it jumps. ring: it circles first, this far out.
 // crash: how long it is dazed if it runs into something.
