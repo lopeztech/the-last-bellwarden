@@ -11,13 +11,10 @@ const LIST = `${ROOT}/tools/lists/known.json`,
   known = JSON.parse(readFileSync(LIST, 'utf8')),
   { config } = ts.readConfigFile(`${ROOT}/tsconfig.json`, ts.sys.readFile),
   { fileNames, options } = ts.parseJsonConfigFileContent(config, ts.sys, ROOT),
-  /** The run is being rebuilt in another branch, so its own files wait until that is in */
-  LATER = /^src\/(world\/dash|ui\/dash)/,
   found = {};
 for (const d of ts.getPreEmitDiagnostics(ts.createProgram(fileNames, options))) {
   const f = d.file ? relative(ROOT, d.file.fileName) : 'tsconfig.json',
     line = d.file ? d.file.getLineAndCharacterOfPosition(d.start).line + 1 : 0;
-  if (LATER.test(f)) continue;
   (found[f] ??= []).push(`${f}:${line} ${ts.flattenDiagnosticMessageText(d.messageText, ' ')}`);
 }
 const worse = Object.keys(found).filter(f => found[f].length > (known[f] ?? 0)),

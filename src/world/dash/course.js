@@ -12,8 +12,23 @@ const STEP = 0.5,
 
 /** One road through the sky. turn(d): which way it heads, rise(d): how high it lies. gaps: every place where it may be broken right across; see openings. flights: where there is no road for a long way and Toast carries Leo over. roam: how far its open stretches may move. meetings: where the three open stretches, each with one stray, are in the first run. */
 class Road {
+  id = '';
+  name = '';
+  seed = 0;
+  quick = 0;
+  roam = 40;
+  /** @type {string | null} */
+  extra = null;
+  /** @type {{ a: number, b: number }[]} */
+  gaps = [];
+  /** @type {{ a: number, b: number }[]} */
+  flights = [];
+  /** @type {{ a: number, b: number }[]} */
+  meetings = [];
+  /** Is this where the story ends? */
+  home = false;
   constructor(o) {
-    Object.assign(this, { seed: 0, quick: 0, extra: null, flights: [], roam: 40 }, o);
+    Object.assign(this, o);
     this.heading = o.turn;
     const broken = [...this.gaps, ...this.flights].sort((a, b) => a.a - b.a);
     this.pieces = [...broken, { a: LENGTH }].map((g, i) => [i ? broken[i - 1].b : -BACK, g.a]);
@@ -238,7 +253,12 @@ export const climb = (run, road = ROADS[0]) => {
   return Math.min(1, from + (1 - from) * Math.max(0, (run - 1) / 14));
 };
 /** Units a second at distance d. The very first run is gentler. more: see layOut */
-export const pace = (d, run, road = ROADS[0], { kind, n, push = 0 } = {}) => {
+export const pace = (
+  d,
+  run,
+  road = ROADS[0],
+  { kind, n, push = 0 } = /** @type {{ kind?: string, n?: number, push?: number }} */ ({}),
+) => {
   const by = kind === 'long' ? ROADS[0] : road, // the stretches of a Long Run follow on from one another, whatever road they are on
     far = n ? 1 : Math.min(1, Math.max(0, d / FINISH));
   return by.quick + 1.9 * climb(run, by) + push + (run ? 10.6 : 9.6) + (run ? 4.2 : 3) * far;
@@ -250,6 +270,7 @@ export const GIFTS = {
   ward: { name: 'Smoke puff', text: 'Stops the next knock' },
   ram: { name: 'Hot breath', text: 'Burns a way through', time: 6 },
 };
+/** @type {[string, string[]][]} */
 const FAMILY = [
   ['magnet', ['murkling', 'cinderkin', 'rimeling', 'gildling', 'skyling']],
   ['ward', ['gloomwisp', 'frostwick', 'stormwick', 'dawnwick', 'snowwick']],
@@ -391,7 +412,7 @@ export function layOut(run, road = ROADS[0], more = {}) {
     if (extra) choice.push(extra, extra, extra, ...(road.flights.length ? [extra, extra, extra] : []));
     let what = R.pick(choice),
       way,
-      mark = false;
+      mark = '';
     if (what === last) what = 'split';
     last = what;
     const kinds = [null, null, null],

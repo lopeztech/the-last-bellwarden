@@ -52,8 +52,7 @@ async function copy(text) {
 function progress() {
   const d = daysPlayed(),
     s = load(),
-    roads = /** @type {any[]} */ (ROADS), // their type is not written down yet
-    far = roads.filter(r => s.tries[r.id]).pop();
+    far = ROADS.filter(r => s.tries[r.id]).pop();
   return [
     `${GAME} ${VERSION}`,
     `Days played: ${d.days}${d.days ? ` (first ${d.first}, last ${d.last})` : ''}`,

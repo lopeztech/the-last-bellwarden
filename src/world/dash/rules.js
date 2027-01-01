@@ -43,39 +43,50 @@ export const UPGRADES = {
 };
 
 export class Dash {
+  state = 'ready';
+  time = 0;
+  d = START;
+  lane = 1;
+  off = 0; // to the side
+  h = 0; // above the road
+  vy = 0;
+  roll = 0;
+  slow = 0;
+  near = 0;
+  safe = 0;
+  mend = 0;
+  magnet = 0;
+  glints = 0;
+  knocks = 0;
+  saves = 0; // knocks that Toast or a friend took
+  /** @type {string[]} */
+  caught = [];
+  lesson = null;
+  about = null;
+  wish = null;
+  wishT = 0;
+  behind = BEHIND.far;
+  before = 0; // how far he had come on the stretches before this one
+  passed = false;
+  did = { jump: 0, roll: 0, smash: 0, reach: 0, gap: 0, fly: 0 }; // for the errands
+  news = [];
   /** course from layOut, ranks {upgrade: steps}, learned {side, jump, roll, log}. gift: knocks forgiven on top of those earned. bonds {stray: 0..3}: how good a friend each is. friend: the stray that runs along */
   constructor(course, ranks = {}, learned = {}, gift = 0, bonds = {}, friend = '') {
     const pal = COMPANY[friend] ?? {};
-    Object.assign(this, { course, learned, bonds, friend, pal, rescue: pal.rescue ?? 0, shell: pal.shell ?? 0 });
-    this.did = { jump: 0, roll: 0, smash: 0, reach: 0, gap: 0, fly: 0 }; // for the errands
+    this.course = course;
+    this.learned = learned;
+    this.bonds = bonds;
+    this.friend = friend;
+    this.pal = pal;
+    this.rescue = pal.rescue ?? 0;
+    this.shell = pal.shell ?? 0;
+    this.ward = pal.ward ?? 0;
+    this.ram = pal.ram ?? 0;
     this.ranks = { hands: 0, ear: 0, heart: 0, friends: 0, eyes: 0, nose: 0, ...ranks };
-    Object.assign(this, { state: 'ready', time: 0, d: START, lane: 1, off: 0, h: 0, vy: 0, roll: 0, slow: 0 });
-    Object.assign(this, {
-      near: 0,
-      safe: 0,
-      hearts: Math.min(1, this.ranks.heart) + gift,
-      mend: 0,
-      ward: pal.ward ?? 0,
-      magnet: 0,
-      ram: pal.ram ?? 0,
-    });
-    Object.assign(this, {
-      glints: 0,
-      knocks: 0,
-      saves: 0, // knocks that Toast or a friend took
-      caught: [],
-      lesson: null,
-      about: null,
-      wish: null,
-      wishT: 0,
-      behind: BEHIND.far,
-      before: 0, // how far he had come on the stretches before this one
-      passed: false,
-    });
+    this.hearts = Math.min(1, this.ranks.heart) + gift;
     this.left = course.glints.map(g => ({ ...g, taken: false }));
     this.rows = course.rows.map(r => ({ ...r, kinds: [...r.kinds], broken: [false, false, false], met: false }));
     this.strays = course.strays.map(s => ({ ...s, state: 'waiting', off: (s.lane - 1) * LANE, hop: 0, turn: 0 }));
-    this.news = [];
   }
   get speed() {
     if (this.state !== 'running') return 0;

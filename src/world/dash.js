@@ -46,6 +46,8 @@ export class SkyRun extends Zone {
   apart = true;
   /** and it has a Toast of its own */
   noToast = true;
+  /** @type {*} Toast's mother at her nest, on the road that ends there */
+  home = null;
   async build() {
     this.kept = load(bought());
     // a road that is no longer theirs, as after a refund, is left for the last free one
