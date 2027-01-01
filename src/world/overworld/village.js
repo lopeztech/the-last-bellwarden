@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { G, rng } from '../../core/ctx.js';
 import { flag } from '../../data/state.js';
 import * as K from '../kinds.js';
-import { beat } from '../../data/story.js';
+import { beat, knock } from '../../data/story.js';
+import { DOORS } from '../../data/doors.js';
 import { createWater, createWaterfall } from '../../gfx/water.js';
 import { Island } from './island.js';
 import { HeightField } from './field.js';
@@ -185,7 +186,17 @@ export function villageIsland() {
         1 - Math.max(0, polyDist(lower, x, z).d - 1.6) / 1.2,
       ),
   });
-  Object.assign(isl, { stream, lower, pathsBy: paths, H });
+  // what the guide lights follow; the plaza is open ground, so its exits are joined round the tower
+  const plaza = [
+    [-9.4, -12.4, 6],
+    [-11.5, -4, 6],
+    [-7, 4.5, 6],
+    [0, 8.4, 6],
+    [7, 4.5, 6],
+    [11.5, -1.5, 6],
+    [11.6, -9.5, 6],
+  ];
+  Object.assign(isl, { stream, lower, pathsBy: paths, ways: [...Object.values(paths), plaza], H });
   return isl;
 }
 
@@ -226,9 +237,10 @@ export function buildVillage(zone, isl, B) {
   bg.position.copy(bp);
   bg.add(mesh(bell.bell));
   const crackMat = new THREE.MeshStandardMaterial({ color: 0x103a44, emissive: 0x5fe3e0, emissiveIntensity: 2.2 });
-  bg.add(mesh(bell.crack, crackMat, false));
+  const crack = mesh(bell.crack, crackMat, false);
+  bg.add(crack);
   zone.root.add(bg);
-  zone.bell = { group: bg, crackMat, pos: bp, swing: 0 };
+  zone.bell = { group: bg, crack, crackMat, pos: bp, swing: 0 };
   zone.onUpdate(() => {
     const t = G.time.now,
       b = zone.bell;
@@ -339,10 +351,13 @@ export function buildVillage(zone, isl, B) {
     ph.addBox(V(0, 3.72, 13.8), V(6.6, 0.3, 11.2), 0, Math.atan2(4.35, 10.4));
   }
   // ---- houses
-  const house = (id, x, z, yaw, s = 7, dy = -0.08) => {
+  zone.doors = [['tower', V(TOWER.x, 7.4, TOWER.z + 5.2)]];
+  const house = (id, x, z, yaw, s = 7, door = null, dy = -0.08) => {
     B.prop('m_building_' + id, x, y(x, z) + dy, z, { yaw, scale: s });
     const sz = G.assets.size('m_building_' + id);
     keepR(x, z, Math.max(sz[0], sz[2]) * s * 0.52);
+    const out = (sz[2] * s) / 2 + 0.3; // the front step
+    if (door) zone.doors.push([door, V(x + Math.sin(yaw) * out, y(x, z) + 0.3, z + Math.cos(yaw) * out)]);
     return V(x, y(x, z), z);
   };
   zone.chimneys = [];
@@ -352,21 +367,21 @@ export function buildVillage(zone, isl, B) {
         .applyAxisAngle(V(0, 1, 0), yaw)
         .add(V(x, y(x, z), z)),
     );
-  house('home_A_blue', -10.8, 27.4, 0.95, 7.2);
+  house('home_A_blue', -10.8, 27.4, 0.95, 7.2, 'home');
   chim(-10.8, 27.4, 0.95, 7.2, -0.02, 0.95, -0.4);
-  house('tavern_red', -12.6, 15.2, 0.35, 7.2);
+  house('tavern_red', -12.6, 15.2, 0.35, 7.2, 'inn');
   house('market_red', 13.4, 13.2, -0.25, 6.2);
-  house('home_B_blue', -23.4, 20.6, 0.9, 7);
+  house('home_B_blue', -23.4, 20.6, 0.9, 7, 'weaver');
   chim(-23.4, 20.6, 0.9, 7, 0.16, 1.3, -0.43);
-  house('home_B_red', 19, 25.2, -2.5, 6.2);
+  house('home_B_red', 19, 25.2, -2.5, 6.2, 'baker');
   chim(19, 25.2, -2.5, 6.2, 0.16, 1.3, -0.43);
-  house('home_A_red', -29.3, 6, PI / 2, 7.2);
+  house('home_A_red', -29.3, 6, PI / 2, 7.2, 'fisher');
   chim(-29.3, 6, PI / 2, 7.2, -0.02, 0.95, -0.4);
-  house('home_B_blue', -30, -4.6, PI / 2, 6.8);
+  house('home_B_blue', -30, -4.6, PI / 2, 6.8, 'granny');
   chim(-30, -4.6, PI / 2, 6.8, 0.16, 1.3, -0.43);
-  house('blacksmith_blue', -26.6, -14.6, 0.8, 6.6);
+  house('blacksmith_blue', -26.6, -14.6, 0.8, 6.6, 'smith');
   chim(-26.6, -14.6, 0.8, 6.6, 0.14, 1.0, -0.1);
-  house('home_B_blue', 8.4, -29.6, 0.1, 6.6);
+  house('home_B_blue', 8.4, -29.6, 0.1, 6.6, 'miller');
   chim(8.4, -29.6, 0.1, 6.6, 0.16, 1.3, -0.43);
   // windmill (sails turn)
   {
@@ -649,12 +664,12 @@ function finishVillage(zone, isl, B, { y, P, R, geo, keepR, pole }) {
   p('d_keg_decorated', -7.4, 14.2, { yaw: 0.5 });
   p('d_barrel_small_stack', -17.2, 11.4, { yaw: 0.3 });
   p('d_plate_food_A', -5.2, 18.3, { col: 'none', dy: -0.1 });
-  // failed repair of the bell: scaffolding, cut stone and tools beside the tower
+  // failed repair of the bell: scaffolding, cut stone and tools beside the tower, clear of the way to the gate
   p('m_building_scaffolding', 8.3, -4.8, { scale: 3.6, yaw: -PI / 2, col: 'mesh' });
-  p('m_resource_stone', 9.8, 0.9, { scale: 4.6, yaw: 0.5 });
-  p('m_resource_lumber', 6.4, 1.6, { scale: 4, yaw: 0.15 });
+  p('m_resource_stone', 7.2, 0.5, { scale: 4.6, yaw: 0.5 });
+  p('m_resource_lumber', 5.4, 2.7, { scale: 4, yaw: 0.15 });
   p('m_ladder', 4.45, -4.6, { scale: 6, yaw: PI / 2 - 0.3, tilt: -0.2, col: 'none' });
-  p('m_wheelbarrow', 8.6, 3, { scale: 5, yaw: -2.2 });
+  p('m_wheelbarrow', 3.9, 1.3, { scale: 5, yaw: -2.2 });
   keepR(8.3, -4.8, 4);
   {
     const list = (zone.scaffold = []),
@@ -925,6 +940,20 @@ function villageEntities(zone, isl, B, { y, P }) {
     yaw: 1.2,
     text: "Sky-fishers' jetty. Mind the last plank. There used to be another one after it.",
   });
+  for (const [id, pos] of zone.doors)
+    zone.entities.add({
+      id: 'door_' + id,
+      kind: 'doorstep',
+      pos,
+      radius: 0.5,
+      prompt: DOORS[id].prompt ?? 'Knock',
+      canInteract: () => id !== 'tower' || !flag('shard_deep') || flag('finished'),
+      interact: async () => {
+        G.player.faceTo?.(pos);
+        G.audio.play('step_wood', { volume: 1.2, pitch: 0.8, pos });
+        await knock(id);
+      },
+    });
   // ring the bell at the very end
   zone.entities.add({
     id: 'ring_bell',

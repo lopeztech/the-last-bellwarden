@@ -73,7 +73,7 @@ export class Coach {
     this.el = h('div.coach', { role: 'status' });
     ui.root.append(this.el);
     this.at = 0;
-    this.rest = 4;
+    this.rest = 0.6;
     this.seen = fresh();
     this.on = false;
     this.look = 0;
@@ -129,6 +129,7 @@ export class Coach {
       lesson = LESSONS[this.at],
       s = this.seen;
     if (!this.on) {
+      if (G.ui.hud?.goalDue) return; // one thing at a time
       if ((this.rest -= dt) <= 0) this.#show(lesson);
       return;
     }

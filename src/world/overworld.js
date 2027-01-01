@@ -14,6 +14,7 @@ import { buildSkystair, PILLAR } from './overworld/skystair.js';
 import { buildSecrets } from './overworld/secrets.js';
 import { plantAll } from './overworld/flora.js';
 import * as A from './overworld/ambient.js';
+import { Guide } from './guide.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 export const MURK = -26;
 const FAR = {
@@ -126,6 +127,10 @@ export class Overworld extends Zone {
     this.meadowEntities();
     this.skyEntities();
     this.secretEntities?.();
+    const bridge = [38, 41, 44, 47, 50, 53, 56].map(x => [x, 6, this.bridgeY(x)]),
+      guide = new Guide(this, [...vil.ways, bridge, ...mea.ways]);
+    this.guide = guide;
+    this.onUpdate(dt => guide.update(dt));
     mark('entities');
     await breathe();
     this.trees = plantAll(this, { createGrass, createTrees, createPlants });
@@ -343,10 +348,10 @@ export class Overworld extends Zone {
   }
   /** The light turns slowly when the hour changes */
   #passTime() {
-    const now = atHour(AREAS[this.area].preset);
+    const now = atHour(AREAS[this.area].preset, this.holdHour ?? undefined);
     if (now === this.preset) return;
     this.preset = now;
-    G.gfx.setPreset(now, 12);
+    G.gfx.setPreset(now, this.dawn ?? 12);
   }
   async init() {
     await super.init();

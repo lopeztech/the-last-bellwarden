@@ -20,7 +20,7 @@ export function hour(state = G.state) {
   return 'noon';
 }
 /** The light for a place at this hour. Places without a sky have only one. */
-export const atHour = preset => {
-  const name = `${preset}_${hour()}`;
+export const atHour = (preset, at = hour()) => {
+  const name = `${preset}_${at}`;
   return PRESETS[name] ? name : preset;
 };

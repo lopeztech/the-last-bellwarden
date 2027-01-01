@@ -170,7 +170,7 @@ export function meadowIsland() {
         1 - Math.max(0, polyDist(top, x, z).d - 1.2) / 0.8,
       ),
   });
-  Object.assign(isl, { pathsBy: paths, out, top, H });
+  Object.assign(isl, { pathsBy: paths, ways: Object.values(paths), out, top, H });
   return isl;
 }
 

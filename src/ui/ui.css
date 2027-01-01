@@ -508,15 +508,15 @@ body {
 }
 .ot {
   display: block;
-  font: 700 1.35rem/1.1 var(--display);
+  font: 700 1.05rem/1.1 var(--display);
   color: var(--brass-hi);
   letter-spacing: 0.02em;
 }
 .otx {
   display: block;
-  font-size: 1.05rem;
-  font-weight: 500;
-  line-height: 1.25;
+  font-size: 1.28rem;
+  font-weight: 700;
+  line-height: 1.2;
   text-shadow: 0 0.06rem 0.15rem #000;
 }
 .hobj.new {
@@ -543,9 +543,9 @@ body {
   opacity: 0;
   transform: translateY(-0.6rem);
 }
+/* what to do next never leaves the screen */
 .hud.calm .hobj {
-  opacity: 0;
-  transform: translateX(-1rem);
+  opacity: 0.8;
 }
 .hmark {
   position: absolute;
@@ -565,6 +565,18 @@ body {
   top: -1.7rem;
   animation: bobm 1.6s ease-in-out infinite;
   filter: drop-shadow(0 0 0.4rem #5fe3e066);
+}
+.hmark b {
+  position: absolute;
+  bottom: 1.9rem;
+  left: -7rem;
+  width: 14rem;
+  text-align: center;
+  font-size: 1.1rem;
+  color: #fff4dc;
+  text-shadow:
+    0 0.06rem 0.2rem #000,
+    0 0 0.5rem #000;
 }
 .hmark span {
   position: absolute;
@@ -3250,266 +3262,23 @@ body[data-device='touch'] .hparty {
 }
 /* ---------- prologue */
 .intro {
-  background: #060a16;
   cursor: pointer;
   overflow: hidden;
 }
-.plates,
-.plate {
+.iveil {
   position: absolute;
   inset: 0;
-}
-.plate {
-  animation: pin 1.5s ease;
-}
-.plate.off {
-  animation: poff 1.4s ease forwards;
-}
-@keyframes pin {
-  0% {
-    opacity: 0;
-  }
-}
-@keyframes poff {
-  100% {
-    opacity: 0;
-  }
-}
-.plate svg {
-  width: 100%;
-  height: 100%;
-  animation: push 14s ease-out forwards;
-}
-@keyframes push {
-  0% {
-    transform: scale(1.02);
-  }
-  100% {
-    transform: scale(1.11);
-  }
-}
-.ly {
-  animation: drift 14s cubic-bezier(0.3, 0.3, 0.4, 1) forwards;
-}
-@keyframes drift {
-  0% {
-    transform: translateX(calc(var(--d) * 0.55px));
-  }
-  100% {
-    transform: translateX(calc(var(--d) * -0.55px));
-  }
-}
-.bob {
-  animation: bob 7s ease-in-out infinite;
-}
-@keyframes bob {
-  50% {
-    transform: translateY(-9px);
-  }
-}
-.tw {
-  animation: tw 3.4s ease-in-out infinite;
-}
-@keyframes tw {
-  50% {
-    opacity: 0.25;
-  }
-}
-.rg {
-  animation: rg 6.4s linear infinite;
+  background: #060a16;
   opacity: 0;
-}
-@keyframes rg {
-  0% {
-    transform: scale(0.04);
-    opacity: 0;
-  }
-  8% {
-    opacity: 0.85;
-  }
-  100% {
-    transform: scale(1);
-    opacity: 0;
-  }
-}
-.plate .toll {
-  animation: tollp 2.4s ease-in-out infinite;
-  transform-origin: 0 -14px;
-}
-@keyframes tollp {
-  0%,
-  100% {
-    transform: rotate(7deg);
-  }
-  50% {
-    transform: rotate(-7deg);
-  }
-}
-.fl {
-  animation: fl 0.9s ease-in-out infinite alternate;
-}
-@keyframes fl {
-  0% {
-    opacity: 0.85;
-  }
-  100% {
-    opacity: 1;
-  }
-}
-.tal {
-  animation: fin 0.25s backwards;
-}
-.nod {
-  animation: nod 5.5s ease-in-out forwards;
-}
-@keyframes nod {
-  0% {
-    transform: rotate(0);
-  }
-  30% {
-    transform: rotate(9deg);
-  }
-  38% {
-    transform: rotate(-2deg);
-  }
-  75%,
-  100% {
-    transform: rotate(17deg);
-  }
-}
-.gut {
-  animation: gut 6s forwards;
-}
-@keyframes gut {
-  0%,
-  40% {
-    opacity: 1;
-  }
-  48% {
-    opacity: 0.6;
-  }
-  54% {
-    opacity: 0.9;
-  }
-  62% {
-    opacity: 0.4;
-  }
-  72%,
-  100% {
-    opacity: 0.05;
-  }
-}
-.flm {
-  animation: flm 6s forwards;
-  transform-origin: 1011px 648px;
-}
-@keyframes flm {
-  0%,
-  40% {
-    transform: scale(1);
-  }
-  50% {
-    transform: scale(0.7, 0.8);
-  }
-  56% {
-    transform: scale(1.05);
-  }
-  70%,
-  100% {
-    transform: scale(0);
-  }
-}
-.smk {
-  stroke-dasharray: 140;
-  animation: smk 4s 4.3s forwards;
-  opacity: 0;
-}
-@keyframes smk {
-  0% {
-    opacity: 0;
-    stroke-dashoffset: 140;
-  }
-  30% {
-    opacity: 0.7;
-  }
-  100% {
-    opacity: 0;
-    stroke-dashoffset: 0;
-    transform: translateY(-40px);
-  }
-}
-.sink {
-  animation: sink 12s 1.5s cubic-bezier(0.4, 0, 0.7, 1) forwards;
-}
-@keyframes sink {
-  100% {
-    transform: translateY(150px);
-  }
-}
-.brk {
-  animation: brk 2.6s 1.3s backwards;
-  opacity: 0.35;
-}
-@keyframes brk {
-  0% {
-    opacity: 0;
-    transform: scale(0.2);
-  }
-  12% {
-    opacity: 1;
-    transform: scale(1.5);
-  }
-  100% {
-    opacity: 0.35;
-  }
-}
-.crk {
-  stroke-dasharray: 180;
-  animation: draw2 0.5s 1.3s backwards;
-}
-@keyframes draw2 {
-  0% {
-    stroke-dashoffset: 180;
-  }
-}
-.sh1,
-.sh2 {
-  opacity: 0;
-}
-.sh1 {
-  animation: sh1 4s 1.5s ease-out;
-}
-.sh2 {
-  animation: sh2 3.6s 1.7s ease-in;
-}
-@keyframes sh1 {
-  0% {
-    opacity: 1;
-    transform: translate(832px, 214px);
-  }
-  100% {
-    opacity: 0;
-    transform: translate(1240px, -60px);
-  }
-}
-@keyframes sh2 {
-  0% {
-    opacity: 1;
-    transform: translate(832px, 214px);
-  }
-  30% {
-    transform: translate(700px, 120px);
-  }
-  100% {
-    opacity: 0;
-    transform: translate(430px, 860px);
-  }
-}
-.igrain {
-  position: absolute;
-  inset: 0;
-  background: var(--grain), radial-gradient(80% 80% at 50% 42%, transparent 55%, #03060fcc);
   pointer-events: none;
+}
+.iveil.go {
+  animation: iveil 0.9s ease;
+}
+@keyframes iveil {
+  0% {
+    opacity: 1;
+  }
 }
 .icap {
   position: absolute;
@@ -3920,4 +3689,55 @@ html[data-text='large'] {
     opacity: 0;
     transform: translate(-50%, -50%);
   }
+}
+
+/* ---------- the goal, told once in the middle of the screen */
+.gcard {
+  position: absolute;
+  left: 50%;
+  top: 22%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(40rem, 62vw);
+  padding: 1rem 2.4rem 1.1rem;
+  text-align: center;
+  background: linear-gradient(90deg, #0d1b2e00, #0d1b2ef0 16%, #0d1b2ef0 84%, #0d1b2e00);
+  opacity: 0;
+  pointer-events: none;
+}
+.gcard.go {
+  animation: gcard 6.5s ease forwards;
+}
+@keyframes gcard {
+  0% {
+    opacity: 0;
+    translate: 0 0.8rem;
+  }
+  7%,
+  90% {
+    opacity: 1;
+    translate: 0 0;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.gcard small {
+  display: block;
+  color: #8fe3e0;
+  font-weight: 700;
+  font-size: 1rem;
+}
+.gcard b {
+  display: block;
+  font: 700 2.1rem/1.15 var(--display);
+  color: var(--brass-hi);
+  margin: 0.15rem 0 0.35rem;
+  text-wrap: balance;
+}
+.gcard p {
+  margin: 0;
+  font-size: 1.15rem;
+  line-height: 1.35;
+  text-wrap: balance;
 }
