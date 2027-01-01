@@ -1,0 +1,91 @@
+// What glints buy: capes for Leo and hats for Toast. Looks only, so that nobody can buy their way down a road, and always at a plain price.
+import { clamp } from '../../core/ctx.js';
+
+/** dye: what becomes of the red in the cape, as recolorMap in actors/character.js takes it. dot: its colour on the shelf */
+export const CAPES = {
+  '': { name: 'Leo\u2019s own', text: 'Patched twice. By Maren, both times.', price: 0, dot: '#d8342c' },
+  sea: { name: 'Sea cape', text: 'The blue of a long way down.', price: 200, dot: '#2f7fe0', dye: { to: 212 } },
+  fern: {
+    name: 'Fern cape',
+    text: 'Good for hiding. He never does.',
+    price: 200,
+    dot: '#3fa648',
+    dye: { to: 125, sat: 0.8 },
+  },
+  plum: {
+    name: 'Plum cape',
+    text: 'Odile says it was on sale.',
+    price: 400,
+    dot: '#8a4fd0',
+    dye: { to: 275, sat: 0.85 },
+  },
+  night: {
+    name: 'Night cape',
+    text: 'Woven from a storm that missed.',
+    price: 800,
+    dot: '#27304f',
+    dye: { to: 228, sat: 0.4, light: 0.45 },
+  },
+  dawn: {
+    name: 'Dawn cape',
+    text: 'For those who got home.',
+    price: 1500,
+    dot: '#f2b42e',
+    dye: { to: 42, light: 1.35 },
+  },
+};
+/** The shapes are in actors/hats.js */
+export const HATS = {
+  '': { name: 'Nothing', text: 'Just what he hatched with.', price: 0 },
+  flowers: { name: 'Flower ring', text: 'Maren made it. He ate the first one.', price: 300 },
+  party: { name: 'Party hat', text: 'Every day is his birthday, more or less.', price: 500 },
+  helm: { name: 'Small helmet', text: 'So that he matches.', price: 750 },
+  witch: { name: 'Sable\u2019s hat', text: 'Slightly burnt. Sable has stopped asking.', price: 1200 },
+  crown: { name: 'Crown', text: 'Nobody had the heart to say no.', price: 2500 },
+};
+export const SHELVES = { cape: CAPES, hat: HATS };
+const key = (shelf, id) => `${shelf}:${id}`;
+
+/** Glints still to spend */
+export const purse = s => Math.max(0, s.glints - s.spent);
+export const owns = (s, shelf, id) => !SHELVES[shelf][id].price || !!s.owned[key(shelf, id)];
+/** What is being worn, or the plain one if the record names something unknown or never bought */
+export const worn = (s, shelf) => {
+  const id = s.worn[shelf];
+  return typeof id === 'string' && Object.hasOwn(SHELVES[shelf], id) && owns(s, shelf, id) ? id : '';
+};
+/** Puts something on, and pays for it first if it is not theirs yet. Returns 'bought', 'worn', or null if there are too few glints. */
+export function wear(s, shelf, id) {
+  const thing = SHELVES[shelf][id],
+    had = owns(s, shelf, id);
+  if (!had) {
+    if (purse(s) < thing.price) return null;
+    s.spent += thing.price;
+    s.owned[key(shelf, id)] = 1;
+  }
+  s.worn[shelf] = id;
+  return had ? 'worn' : 'bought';
+}
+/** Is there anything they could buy now? */
+export const canBuy = s =>
+  Object.entries(SHELVES).some(([shelf, all]) =>
+    Object.keys(all).some(id => !owns(s, shelf, id) && all[id].price <= purse(s)),
+  );
+
+/** Toast grows with every upgrade, and at each of these he is called something new. size is BabyDragon's growth. */
+export const STAGES = [
+  { at: 0, name: 'Hatchling', size: 0 },
+  { at: 3, name: 'Nestling', size: 0.18 },
+  { at: 7, name: 'Fledgling', size: 0.38 },
+  { at: 12, name: 'Youngling', size: 0.6 },
+  { at: 18, name: 'Young Dragon', size: 0.8 },
+];
+export const steps = ranks => Object.values(ranks).reduce((a, b) => a + b, 0);
+export const stageOf = ranks => STAGES.findLast(t => t.at <= steps(ranks));
+/** How big he is: a little more with every step, and all of it at the last stage */
+export function sizeOf(ranks) {
+  const n = steps(ranks),
+    a = stageOf(ranks),
+    b = STAGES[STAGES.indexOf(a) + 1];
+  return b ? a.size + (b.size - a.size) * 0.5 * clamp((n - a.at) / (b.at - a.at)) : a.size;
+}

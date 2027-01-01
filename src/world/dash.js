@@ -11,11 +11,14 @@ import { createActor } from '../actors/character.js';
 import { snd, fx, shake, solidBox, sys, V } from '../actors/field/common.js';
 import { Zone } from './zone.js';
 import { DashHud, pauseCard, resultCard, mapCard } from '../ui/dash.js';
+import { albumCard, wardrobeCard } from '../ui/dashbook.js';
 import { Swipes } from '../ui/swipes.js';
 import { checkOwned, locked } from '../core/edition.js';
 import { layOut, roadOf, ROADS, LANE, FINISH, START, GIFTS } from './dash/course.js';
 import { Dash } from './dash/rules.js';
 import { load, keep, settle, offers, choose } from './dash/growth.js';
+import { CAPES, SHELVES, worn } from './dash/wardrobe.js';
+import { ADVENTURE } from '../adventure.js';
 import { hurdles, glintSwarm } from './dash/build.js';
 import { PLACES } from './dash/places.js';
 import { Chaser, Toast } from './dash/dragons.js';
@@ -45,10 +48,19 @@ export class SkyRun extends Zone {
     this.glints = glintSwarm(this, way);
     this.mother = new (place.chaser ?? Chaser)(this);
     this.toast = new Toast(this);
+    this.wearing = {};
     this.spawns = { start: { pos: this.#at(START), yaw: this.way.heading(START) } };
     this.view = { pos: V(), look: V(), cut: true };
     this.pals = [];
-    this.hud = new DashHud({ way, onPause: () => this.pause(), onMap: () => this.map() });
+    this.hud = new DashHud({
+      way,
+      onPause: () => this.pause(),
+      pages: {
+        map: () => this.map(),
+        album: () => this.#page(() => albumCard({ kept: this.kept })),
+        wardrobe: () => this.#page(() => this.#wardrobe()),
+      },
+    });
     this.swipes = new Swipes(a => this.#act(a));
     // a call, a message or another app: nobody should come back to a knock
     this.away = () => this.run.state === 'running' && this.pause().catch(e => slip(e, 'the pause'));
@@ -78,6 +90,7 @@ export class SkyRun extends Zone {
     this.mother.fresh();
     this.home?.fresh();
     this.toast.grow(this.kept.ranks);
+    this.#dress();
     this.chain = { n: 0, t: -9 };
     this.view.cut = true;
     this.after = 0;
@@ -117,6 +130,38 @@ export class SkyRun extends Zone {
     this.easeIn = 0; // the run comes back up to speed, so nobody is thrown straight into a hurdle
     this.swipes.letGo();
   }
+  /** Opens one of the pages of the ready screen, where nothing is running yet */
+  async #page(open) {
+    if (G.mode !== 'field' || this.run.state !== 'ready' || G.flow.busy) return;
+    await open();
+    this.swipes.letGo();
+    if (this.run.state === 'ready') this.hud.start(this.run, this.kept);
+  }
+  /** Leo and Toast are in plain sight above the card, so what is tried on is shown on them */
+  async #wardrobe() {
+    const look = shelf => {
+      this.trying = shelf;
+      this.#show(G.player, 0);
+    };
+    look('hat');
+    await wardrobeCard({
+      kept: this.kept,
+      look,
+      show: (shelf, id) => this.#wear(shelf, id),
+      save: () => keep(this.kept),
+    });
+    this.#dress();
+    look(null);
+  }
+  #wear(shelf, id) {
+    if (this.wearing[shelf] === id) return;
+    this.wearing[shelf] = id;
+    if (shelf === 'hat') this.toast.wear(id);
+    else G.player.char.dress('Knight_Cape', CAPES[id].dye && { from: 0, width: 40, ...CAPES[id].dye }, id);
+  }
+  #dress() {
+    for (const shelf in SHELVES) this.#wear(shelf, worn(this.kept, shelf));
+  }
   /** The map, before a run. Nothing happens if the same road is picked. */
   async map() {
     if (G.mode !== 'field' || this.run.state !== 'ready' || G.flow.busy) return;
@@ -125,7 +170,13 @@ export class SkyRun extends Zone {
   }
   /** Shows the map and goes where the player points. Returns whether that was somewhere else. */
   async #travel(fresh) {
-    const to = await mapCard({ kept: this.kept, here: this.way, fresh });
+    // the release has no such button: it is for whoever tries the game on its page
+    let to = await mapCard({ kept: this.kept, here: this.way, fresh, openAll: ADVENTURE });
+    if (to === 'all') {
+      this.kept.all = 1;
+      keep(this.kept);
+      to = await mapCard({ kept: this.kept, here: this.way });
+    }
     if (!to || to === this.way.id) return false;
     if (locked(`dash:${to}`)) await checkOwned(1500); // a parent may have said yes since the game started
     if (locked(`dash:${to}`) && !(await G.ui.offer('roads'))) return false;
@@ -386,7 +437,14 @@ export class SkyRun extends Zone {
       tall = C.aspect < 0.9,
       near = clamp((17 - R.behind) / 14);
     let pos, look, fov, k;
-    if (R.state === 'ready') {
+    if (this.trying) {
+      // above the wardrobe's card: him from behind for a cape, and Toast's face for a hat
+      const back = this.trying === 'cape';
+      pos = this.#at(d + (back ? -6.4 : 4.4), back ? -1.6 : -1, back ? 2.6 : 2.9, _a);
+      look = this.#at(d, 0, tall ? (back ? 0.1 : 1.6) : 1.6, _b);
+      fov = tall ? 50 : 46;
+      k = 30;
+    } else if (R.state === 'ready') {
       // in front of him, looking back at who is coming
       pos = this.#at(d + (tall ? 6.4 : 5.4), tall ? -1.1 : -2.4, 1.5, _a);
       look = this.#at(d - 3, tall ? 0.3 : 1.4, tall ? 1.9 : 1.6, _b);
@@ -477,6 +535,7 @@ export class SkyRun extends Zone {
     return null;
   }
   dispose() {
+    G.player?.char.dress('Knight_Cape', null);
     removeEventListener('blur', this.away);
     document.removeEventListener('visibilitychange', this.away);
     this.swipes.dispose();

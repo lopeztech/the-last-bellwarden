@@ -224,6 +224,17 @@ await packed('dist', UPRIGHT, 30, async ({ page, is, until, start }) => {
   const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('bellfall.dash.v1')));
   is(kept?.runs === 1, `the run was kept as ${JSON.stringify(kept)}`);
   is(await page.evaluate(() => !localStorage.getItem('bellfall.save.v1')), 'the run wrote an adventure save');
+  // the shortcut to every road is for the web page, never for what is sold
+  await page.evaluate(() => document.querySelector('.dpick')?.click());
+  await page.evaluate(() => [...document.querySelectorAll('.dcard .btn')].find(b => b.textContent === 'Roads').click());
+  await until(`document.querySelector('.droad')`);
+  is(
+    await page.evaluate(() => !/for testing/.test(document.querySelector('.layer:last-child').textContent)),
+    'the release offers to open every road',
+  );
+  await page.evaluate(() =>
+    [...document.querySelectorAll('.layer:last-child .btn')].find(b => b.textContent === 'Back').click(),
+  );
   // every road finds its art in the package
   for (const road of ['meadow', 'vault', 'storm', 'nest']) {
     await page.evaluate(road => {

@@ -163,6 +163,34 @@ export function portraitEl(id, cls = '') {
   return c;
 }
 
+/** A picture of anything that can be built, filling the frame, made once for each key. Returns a canvas to put in the page. */
+export function thingEl(key, make, { turn = 0.4, up = 0.25, fit = 0.94 } = {}) {
+  if (!cache.has(key)) {
+    const o = make(),
+      root = o.root ?? o,
+      s = studio(),
+      c = document.createElement('canvas');
+    s.add(root);
+    o.update?.(0.4);
+    root.rotation.y = turn;
+    root.updateMatrixWorld(true);
+    const ball = new THREE.Box3().setFromObject(root).getBoundingSphere(new THREE.Sphere()),
+      cam = new THREE.PerspectiveCamera(24, 1, 0.1, 50),
+      far = (ball.radius * fit) / Math.sin((12 * Math.PI) / 180);
+    cam.position.copy(ball.center).add(new THREE.Vector3(0, up, 1).setLength(far));
+    cam.lookAt(ball.center);
+    c.width = c.height = 220;
+    snap(s, cam, c);
+    o.dispose?.();
+    cache.set(key, c);
+  }
+  const src = cache.get(key),
+    c = document.createElement('canvas');
+  c.width = c.height = src.width;
+  c.getContext('2d').drawImage(src, 0, 0);
+  return c;
+}
+
 /** Portrait of a stray, whole body, made once */
 export function strayEl(id) {
   const key = 'stray:' + id;

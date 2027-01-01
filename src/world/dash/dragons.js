@@ -4,7 +4,9 @@ import * as THREE from 'three';
 import { G, clamp, damp, lerp, smooth } from '../../core/ctx.js';
 import { createActor } from '../../actors/character.js';
 import { snd, fx, shake } from '../../actors/field/common.js';
+import { hat } from '../../actors/hats.js';
 import { START, FINISH } from './course.js';
+import { sizeOf } from './wardrobe.js';
 
 const V = () => new THREE.Vector3(),
   spot = (road, d, off, up, out) => {
@@ -195,9 +197,6 @@ function outline() {
   return g.rotateX(Math.PI / 2);
 }
 
-/** How far Toast has grown: every upgrade is a little more of him. He stays small enough to sit on a helmet. */
-export const grown = ranks => Math.min(1, Object.values(ranks).reduce((a, b) => a + b, 0) / 12) * 0.6;
-
 export class Toast {
   constructor(zone) {
     this.actor = createActor('baby_dragon');
@@ -207,7 +206,10 @@ export class Toast {
     this.busy = 0;
   }
   grow(ranks) {
-    this.actor.growth = grown(ranks);
+    this.actor.growth = sizeOf(ranks);
+  }
+  wear(id) {
+    this.actor.hat = id ? hat(id) : null;
   }
   do(clip, seconds = 1) {
     this.actor.play(clip, { loop: false });

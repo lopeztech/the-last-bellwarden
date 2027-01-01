@@ -3,11 +3,14 @@ import { G } from '../core/ctx.js';
 import { h, device } from './dom.js';
 import { icon } from './icons.js';
 import { locked } from '../core/edition.js';
-import { strayEl } from './stage.js';
+import { strayEl, thingEl } from './stage.js';
+import { createActor } from '../actors/character.js';
+import { hat } from '../actors/hats.js';
 import { strayName } from '../data/strays.js';
 import { FINISH, START, GIFTS, ROADS } from '../world/dash/course.js';
 import { UPGRADES } from '../world/dash/rules.js';
-import { isOpen, wanting, TO_OPEN } from '../world/dash/growth.js';
+import { isOpen, wanting, cost, TO_OPEN } from '../world/dash/growth.js';
+import { canBuy, stageOf, sizeOf, worn } from '../world/dash/wardrobe.js';
 import { tale } from '../world/dash/tales.js';
 
 const LESSONS = {
@@ -19,20 +22,21 @@ const LESSONS = {
   wave: ['up', 'Fire! Jump over it', 'Fire! Jump over it'],
   strike: ['left right', 'Lightning! Leave the ring', 'Lightning! Leave the ring'],
 };
-const MARKS = { hands: 'fist', ear: 'run', heart: 'heart', friends: 'feather' };
+const MARKS = { hands: 'fist', ear: 'run', heart: 'heart', friends: 'feather', eyes: 'glint', nose: 'needle' };
 const times = n => (n === 1 ? 'once more' : `${n} more times`);
 /** One line on what to run for: the next road, if there is one still shut */
 const next = (kept, way) => {
   const to = ROADS[ROADS.indexOf(way) + 1],
-    n = to ? wanting(kept, to.id) : 0;
+    n = to && !isOpen(kept, to.id) ? wanting(kept, to.id) : 0;
   return n ? `Reach the end ${times(n)} to open ${to.name}` : `Run ${(kept.tries[way.id] ?? 0) + 1}`;
 };
 const hand = () => device() === 'touch';
 
 export class DashHud {
-  constructor({ way, onPause, onMap }) {
+  /** pages: what the ready screen leads to, {map, album, wardrobe} */
+  constructor({ way, onPause, pages }) {
     this.way = way;
-    this.onMap = onMap;
+    this.pages = pages;
     this.count = h('b', '0');
     this.fill = h('i');
     this.stars = way.meetings.map(m => h('u', { style: `left:${(m.a / FINISH) * 100}%` }));
@@ -62,10 +66,25 @@ export class DashHud {
       h('h2', kept.runs ? this.way.name : 'Sky Run'),
       h('p', kept.runs ? next(kept, this.way) : 'There is a baby dragon on your head. Here comes its mother.'),
       h('b', hand() ? 'Tap to run' : 'Press Space to run'),
-      kept.runs ? h('button.dmap', { onclick: this.onMap }, h('span', { html: icon('map') }), 'Roads') : '',
+      kept.runs
+        ? h(
+            'div.dpages',
+            this.#page('map', 'map', 'Roads'),
+            this.#page('album', 'feather', 'Creatures'),
+            this.#page('wardrobe', 'armor', 'Wardrobe', canBuy(kept)),
+          )
+        : '',
     );
     this.open.classList.add('on');
     this.count.textContent = '0';
+  }
+  #page(id, mark, name, fresh) {
+    return h(
+      `button.d${id}` + (fresh ? '.fresh' : ''),
+      { onclick: this.pages[id] },
+      h('span', { html: icon(mark) }),
+      name,
+    );
   }
   go() {
     this.open.classList.remove('on');
@@ -98,7 +117,7 @@ export class DashHud {
       set = (k, v, f) => {
         if (w[k] !== v) f((w[k] = v));
       };
-    set('glints', run.glints, v => (this.count.textContent = v));
+    set('glints', run.worth, v => (this.count.textContent = v));
     set(
       'way',
       Math.round(Math.min(1, (run.d - START) / (FINISH - START)) * 200) / 2,
@@ -130,7 +149,7 @@ export class DashHud {
 }
 
 /** Shows a card over the run and resolves to what was pressed */
-function card(build, { back } = {}) {
+export function card(build, { back } = {}) {
   return new Promise(done => {
     const was = G.mode;
     G.mode = 'menu';
@@ -152,7 +171,7 @@ function card(build, { back } = {}) {
     L.nav.first();
   });
 }
-const button = (label, f, cls = '') => h('button.btn' + cls, { nav: true, onclick: f }, label);
+export const button = (label, f, cls = '') => h('button.btn' + cls, { nav: true, onclick: f }, label);
 
 export const pauseCard = () =>
   card(
@@ -175,15 +194,22 @@ export const pauseCard = () =>
   );
 
 /** After a run: how it went, who was caught, and one upgrade to choose if Toast has grown enough */
-export const resultCard = ({ run, kept, firsts, further, opened, unsaved, offers, choose }) =>
+export const resultCard = ({ run, kept, closer, further, opened, unsaved, offers, choose }) =>
   card((box, end, focus) => {
     const won = run.state === 'done',
       home = run.course.road === ROADS.at(-1),
       grown = h('i'),
+      called = h('span'),
       foot = h('div.dfoot');
     const seen = [...new Set(run.caught)].map(id =>
-      h('div.dpal', strayEl(id), h('span', strayName(id)), firsts.includes(id) ? h('em', 'New') : null),
+      h(
+        'div.dpal',
+        strayEl(id),
+        h('span', strayName(id)),
+        closer[id] ? h('em', closer[id].at === 1 ? 'New' : closer[id].name) : null,
+      ),
     );
+    const extra = Object.values(closer).reduce((n, f) => n + f.glints, 0);
     const lines = tale(run.course.road.id, won ? kept.ends[run.course.road.id] : kept.tries[run.course.road.id], won),
       said = [];
     for (let i = 0; i < lines.length; i += 2) said.push(h('p', h('b', lines[i]), lines[i + 1]));
@@ -210,17 +236,20 @@ export const resultCard = ({ run, kept, firsts, further, opened, unsaved, offers
           h('b', `${Math.round(Math.min(1, run.d / FINISH) * 100)}%`),
           h('span', further && !won ? 'Furthest yet' : 'Of the way'),
         ),
-        h('div', h('b', run.glints), h('span', 'Glints')),
+        h('div', h('b', run.worth + extra), h('span', extra ? `Glints, ${extra} from friends` : 'Glints')),
         h('div', h('b', `${run.caught.length} of 3`), h('span', 'Caught')),
       ),
       seen.length ? h('div.dpals', ...seen) : '',
-      h('div.dgrow', h('span', 'Toast'), h('div', grown)),
+      h('div.dgrow', called, h('div', grown)),
       unsaved
         ? h('p.dwarn', 'This run could not be saved. The device may be full, or not letting the game keep anything.')
         : '',
       foot,
     );
-    const show = () => (grown.style.width = `${Math.min(1, kept.growth) * 100}%`);
+    const show = () => {
+      grown.style.width = `${Math.min(1, kept.growth / cost(kept)) * 100}%`;
+      called.textContent = `Toast, ${stageOf(kept.ranks).name}`;
+    };
     show();
     if (!offers.length) return again();
     foot.append(
@@ -231,10 +260,12 @@ export const resultCard = ({ run, kept, firsts, further, opened, unsaved, offers
           {
             nav: true,
             onclick: () => {
+              const was = stageOf(kept.ranks);
               choose(k);
               G.audio.play('levelup');
               show();
               again();
+              if (stageOf(kept.ranks) !== was) foot.prepend(...hail(kept));
             },
           },
           h('span.dmark', { html: icon(MARKS[k]) }),
@@ -248,6 +279,29 @@ export const resultCard = ({ run, kept, firsts, further, opened, unsaved, offers
     );
   });
 
+/** Toast has become something new: a picture of him as he is now */
+const hail = kept => {
+  const now = stageOf(kept.ranks),
+    size = sizeOf(kept.ranks),
+    on = worn(kept, 'hat');
+  return [
+    h('h3', `Toast is a ${now.name} now!`),
+    h(
+      'div.dgrew',
+      thingEl(
+        `toast:${size}:${on}`,
+        () => {
+          const a = createActor('baby_dragon', { growth: size });
+          if (on) a.hat = hat(on);
+          a.play('Cheer');
+          return a;
+        },
+        { fit: 0.62 },
+      ),
+    ),
+  ];
+};
+
 const LOOKS = {
   sunset: 'A stone bridge at the end of the day',
   meadow: 'Windmills, hay and runaway logs',
@@ -256,7 +310,7 @@ const LOOKS = {
   nest: 'Over a sea of fire, and home',
 };
 /** The roads, highest last. Resolves to the id of the one picked, or null. fresh: a road that has only just opened */
-export const mapCard = ({ kept, here, fresh }) =>
+export const mapCard = ({ kept, here, fresh, openAll }) =>
   card(
     (box, end) => {
       box.append(
@@ -290,6 +344,7 @@ export const mapCard = ({ kept, here, fresh }) =>
         h('p', 'The dragon\u2019s nest is at the top.'),
         h(
           'div.cbs',
+          openAll && !kept.all ? button('Open them all, for testing', () => end('all')) : '',
           button('Back', () => end(null)),
         ),
       );
