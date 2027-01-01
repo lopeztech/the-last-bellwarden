@@ -81,7 +81,7 @@ export function logo({ anim = true } = {}) {
   const glyphs =
     top.list.map(g => draw(g, x => `translate(${left + x * small} -92) scale(${small})`)).join('') +
     big.list.map(g => draw(g, x => `translate(${x} 0)`)).join('');
-  return `<svg class="logo${anim ? ' in' : ''}" viewBox="-30 -112 1078 278" role="img" aria-label="${TITLE.join(' ')}">
+  return `<svg class="logo${anim ? ' in' : ''}" viewBox="-34 -112 1098 278" role="img" aria-label="${TITLE.join(' ')}">
 <defs>
 <linearGradient id="${k}g" x1="0" y1="-10" x2="0" y2="118" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fffbe6"/><stop offset=".22" stop-color="#ffe2a0"/><stop offset=".48" stop-color="#f0b84e"/><stop offset=".52" stop-color="#c47f25"/><stop offset=".8" stop-color="#ffcf73"/><stop offset="1" stop-color="#8a4c17"/></linearGradient>
 <radialGradient id="${k}e" cx=".4" cy=".3" r=".8"><stop offset="0" stop-color="#fffdf2"/><stop offset=".6" stop-color="#f6dfb4"/><stop offset="1" stop-color="#c98f58"/></radialGradient>
@@ -92,5 +92,5 @@ export function logo({ anim = true } = {}) {
 <g filter="url(#${k}o)">${glyphs}</g>
 <g fill="url(#${k}g)" filter="url(#${k}b)">${glyphs}</g>
 <g class="egg" transform="translate(${big.list.find(g => g[0] === O)[1]} 0)"><path d="${egg}" fill="#0b1628" stroke="#0b1628" stroke-width="7"/><path d="${egg}" fill="url(#${k}e)"/><g fill="#9a68dc" opacity=".8"><circle cx="45" cy="29" r="4"/><circle cx="64" cy="35" r="3"/><circle cx="41" cy="77" r="3.500"/><circle cx="64" cy="76" r="4.500"/></g><path d="${hole}" fill="#ff9a30" filter="url(#${k}c)" class="cg"/><path d="${hole}" fill="#2a1030"/><g class="eyes"><ellipse cx="43" cy="56" rx="6.500" ry="7.500" fill="#fff"/><ellipse cx="61" cy="56" rx="6.500" ry="7.500" fill="#fff"/><circle cx="44.500" cy="56" r="4.400" fill="#2a1438"/><circle cx="59.500" cy="56" r="4.400" fill="#2a1438"/><circle cx="43" cy="54" r="1.500" fill="#fff"/><circle cx="58" cy="54" r="1.500" fill="#fff"/></g></g>
-<g class="rule" stroke="#e9b44c" stroke-width="1.600" fill="none"><path d="M6 128H1012M${left - 160} -63H${left - 22}M${right + 14} -63H${right + 152}" opacity=".85"/><path d="M50 134H968" opacity=".35"/></g></svg>`;
+<g class="rule" stroke="#e9b44c" stroke-width="1.600" fill="none"><path d="M6 128H1024M${left - 160} -63H${left - 22}M${right + 14} -63H${right + 152}" opacity=".85"/><path d="M50 134H980" opacity=".35"/></g></svg>`;
 }
