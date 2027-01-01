@@ -212,6 +212,7 @@ export class Player {
     this.lock = null;
     this.state = 'free';
     this.recovering = false;
+    this.pose = null; // a clip a story scene holds Bram in
     this.body.ground = null;
     this.teleport(spawn.pos, spawn.yaw ?? 0);
   }
@@ -1226,6 +1227,9 @@ export class Player {
       this.idleT = 0;
       if (this.state === 'pound') {
       } else if (this.gliding || v.y < -2 || c.currentName !== 'Jump_Start') c.play('Jump_Idle', { fade: 0.22 });
+    } else if (this.pose) {
+      this.idleT = 0;
+      if (c.currentName !== this.pose) c.play(this.pose, { fade: 0.25, loop: this.pose.endsWith('Idle') });
     } else if (sp < 0.35 && target < 0.1) {
       if (this.land <= 0 || c.currentName !== 'Jump_Land') {
         if (on) this.idleT += dt;

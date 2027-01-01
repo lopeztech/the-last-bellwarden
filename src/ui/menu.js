@@ -1142,6 +1142,16 @@ export function settingsRows(ui) {
       'How fast people talk.',
     ),
     choiceRow(
+      'Guiding light',
+      [
+        [true, 'On'],
+        [false, 'Off'],
+      ],
+      () => G.state.settings.guide ?? true,
+      s('guide'),
+      'A trail of light that leads to your goal: always at first, then only when you seem lost.',
+    ),
+    choiceRow(
       'Full screen',
       [
         [false, 'Off'],

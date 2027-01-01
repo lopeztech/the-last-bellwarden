@@ -1,4 +1,4 @@
-# the-last-bellwarden
+# Bram and the Broken Bell
 
 ## Checks
 
@@ -20,7 +20,7 @@ To run them yourself: `npm ci`, `npx playwright install chromium`, then `npm run
 
 ### The free part
 
-An app can sell the game with one payment. The free part ends at the door of the Undercroft (`src/core/edition.js`). The app's wrapper puts a small shop on `window.bellwardenShop`; the file says what it must offer. Where there is no shop, as on the web page and in the desktop download, the whole game is open. The payment is remembered on the device, so the game opens without a network.
+An app can sell the game with one payment. The free part ends at the door of the Undercroft (`src/core/edition.js`). The app's wrapper puts a small shop on `window.bramShop`; the file says what it must offer. Where there is no shop, as on the web page and in the desktop download, the whole game is open. The payment is remembered on the device, so the game opens without a network.
 
 ## Frame rate
 

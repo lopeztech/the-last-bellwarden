@@ -234,6 +234,106 @@ check('story from the first morning to the ending', async page => {
   assert(s?.flags.finished, 'the finished game was not saved');
 });
 
+// A new player who knows nothing and does only what the game says: watches the story, reads the goal, follows the lights.
+check(
+  'story start: one clear goal, and a trail of light that leads to it',
+  async page => {
+    await open(page);
+    await simUntil(page, `document.querySelector('.titem')`, { what: 'the title menu' });
+    await simUntil(page, `document.querySelector('.intro')`, { press: 'confirm', what: 'the opening story' });
+    assert(await page.evaluate(() => G.zone?.id === 'overworld'), 'the opening story should be told in the game world');
+    await page.evaluate(() => {
+      G.state.settings.textSpeed = 9;
+    });
+    await simUntil(page, `G.state.flags.opened_eyes && D.calm()`, { press: 'confirm', limit: 120, what: 'the story' });
+    /** What the screen says now, once the goal has been told */
+    const told = async goal => {
+      await simUntil(page, `document.querySelector('.gcard.go')`, {
+        limit: 12,
+        what: `the goal "${goal}" to be shown`,
+      });
+      await sim(page, 1.5);
+      const t = await page.evaluate(() => ({
+        card: document.querySelector('.gcard b').textContent,
+        corner: document.querySelector('.otx').textContent,
+        mark: +getComputedStyle(document.querySelector('.hmark')).opacity,
+        lights: G.zone.guide.amount,
+      }));
+      assert(t.card.includes(goal) && t.corner.includes(goal), `the goal should be "${goal}", not "${t.card}"`);
+      assert(t.lights > 0.5, 'no lights lead to the goal');
+    };
+    /** Walks where the lights go until something happens */
+    const follow = (what, until) =>
+      page.evaluate(
+        async ({ what, until }) => {
+          const done = new Function(`return ${until}`);
+          for (let leg = 0; leg < 60 && !done(); leg++) {
+            const p = G.player.position,
+              way = G.zone.guide.way.slice(1),
+              next = way.find(q => Math.hypot(q.x - p.x, q.z - p.z) > 1.2) ?? way.at(-1);
+            for (let t = 0; t < 4 && !done(); t += 1 / 15) {
+              const dx = next.x - p.x,
+                dz = next.z - p.z;
+              if (Math.hypot(dx, dz) < 0.8) break;
+              D.aim(dx, dz);
+              G.input.press('up', 'check');
+              await G.sim(1 / 15);
+            }
+            G.input.release('up', 'check');
+            await G.sim(0.45); // the way is worked out afresh
+          }
+          const p = G.player.position;
+          if (!done())
+            throw new Error(
+              `the lights do not lead to ${what} (stopped at ${p.x.toFixed(1)}, ${p.z.toFixed(1)}; the way: ${G.zone.guide.way.map(q => q.x.toFixed(1) + ',' + q.z.toFixed(1)).join(' ')})`,
+            );
+        },
+        { what, until },
+      );
+    page.doing = 'finding Maren';
+    await told('Find Elder Maren');
+    await follow('Elder Maren', `G.player.focusE?.id === 'maren'`);
+    await page.evaluate(async () => {
+      D.tap('interact');
+      await G.sim(0.3);
+      await D.settle('Maren and Odile to finish');
+    });
+    page.doing = 'leaving the village';
+    await told('village gate');
+    await follow('the gate', `G.mode !== 'field' || G.state.flags.t_gate_talk`);
+    await page.evaluate(() => D.settle('the first fight'));
+    page.doing = 'after the first fight';
+    await told('Skystair');
+    const minutes = await page.evaluate(() => G.state.playtime / 60);
+    assert(minutes < 4, `the first fight should be won within four minutes of play, not ${minutes.toFixed(1)}`);
+  },
+  PHONE,
+);
+
+check('explore every door in the village and get an answer', async page => {
+  await intoZone(page, 'overworld');
+  const silent = await page.evaluate(async () => {
+    const bad = [];
+    for (const [id] of G.zone.doors) {
+      const e = D.entity('door_' + id);
+      let heard = false;
+      for (let i = 0; i < 12 && !heard; i++) {
+        const a = (i * Math.PI) / 6;
+        await D.put(e.pos.x + Math.sin(a) * 1.3, e.pos.y + 0.6, e.pos.z + Math.cos(a) * 1.3);
+        await G.sim(0.3);
+        if (G.player.focusE !== e) continue;
+        D.tap('interact');
+        await G.sim(0.4);
+        heard = G.mode === 'dialogue' && document.querySelector('.dtext').textContent.length > 5;
+        await D.settle();
+      }
+      if (!heard) bad.push(id);
+    }
+    return bad;
+  });
+  assert(!silent.length, `nobody answers at: ${silent}`);
+});
+
 check('story travel does not pile up memory', async page => {
   await intoZone(page, 'overworld');
   const visit = zone =>
@@ -1219,7 +1319,7 @@ check(
 check('explore up to the end of the free part, then pay', async page => {
   await page.addInitScript(() => {
     const T = (window.till = { asked: 0, has: false, down: false, next: 'cancelled' });
-    window.bellwardenShop = {
+    window.bramShop = {
       price: async () => {
         if (T.down) throw new Error('the store is away');
         return 'US$4.99';
@@ -1284,7 +1384,7 @@ check('explore up to the end of the free part, then pay', async page => {
   });
   page.doing = 'coming back without a network';
   await page.addInitScript(() => {
-    window.bellwardenShop.owned = async () => {
+    window.bramShop.owned = async () => {
       throw new Error('the store is away');
     };
   });
@@ -1292,7 +1392,7 @@ check('explore up to the end of the free part, then pay', async page => {
   assert(await page.evaluate(() => G.zone.id === 'undercroft'), 'someone who paid must get in without a network');
   page.doing = 'after a refund';
   await page.addInitScript(() => {
-    window.bellwardenShop.owned = async () => false;
+    window.bramShop.owned = async () => false;
   });
   await intoZone(page, 'undercroft');
   assert(await page.evaluate(() => G.zone.id === 'overworld'), 'a refunded player should wake at the door');

@@ -2,7 +2,7 @@ import { store } from './page.mjs';
 import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 const E = await import('../../src/core/edition.js');
-const shop = o => (globalThis.bellwardenShop = { owned: async () => false, ...o });
+const shop = o => (globalThis.bramShop = { owned: async () => false, ...o });
 beforeEach(async () => {
   store.clear();
   shop();
@@ -10,7 +10,7 @@ beforeEach(async () => {
 });
 
 test('nothing is locked where there is no shop', () => {
-  delete globalThis.bellwardenShop;
+  delete globalThis.bramShop;
   assert.equal(E.locked('undercroft'), false);
 });
 test('only the paid part is locked until the store says yes', async () => {

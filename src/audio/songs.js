@@ -1,4 +1,4 @@
-// THE SCORE. Everything here is original to The Last Bellwarden.
+// THE SCORE. Everything here is original to Bram and the Broken Bell.
 // Core idea, "the Fall", six bell notes on scale steps 5 2 3 | 7 6 3 : a drop of a fourth that catches itself, then a reach that settles back to the same place.
 // Title and ending state it whole; the village waltzes it, the field stretches it into a march, the Skystair syncopates it,
 // the Undercroft turns it upside down, battle and boss put it in the minor.

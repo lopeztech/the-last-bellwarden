@@ -12,7 +12,7 @@ import { Battle } from './battle/index.js';
 import { Overworld } from './world/overworld.js';
 import { Undercroft } from './world/dungeon.js';
 import { TollingRoad } from './world/road.js';
-import { newState, load, save, hasSave, setFlag } from './data/state.js';
+import { newState, load, save, hasSave, flag, setFlag } from './data/state.js';
 import { joinParty, healAll } from './data/party.js';
 import { beat } from './data/story.js';
 import { mindTheBackground, takeResume } from './core/device.js';
@@ -30,7 +30,7 @@ const ZONES = { overworld: Overworld, undercroft: Undercroft, road: TollingRoad 
 G.flow = {
   busy: false,
   /** Leave the current zone and enter another at a named spawn */
-  async goto(zoneId, spawn = 'default', { cover = 'fade' } = {}) {
+  async goto(zoneId, spawn = 'default', { cover = 'fade', scene } = {}) {
     if (this.busy) return;
     if (locked(zoneId)) {
       if (!G.zone) return this.goto(FREE_SPOT.zone, FREE_SPOT.spawn, { cover });
@@ -44,7 +44,7 @@ G.flow = {
     this.busy = true;
     G.mode = 'transition';
     try {
-      await this.travel(zoneId, spawn, cover);
+      await this.travel(zoneId, spawn, cover, scene);
     } catch (e) {
       console.error(e);
       note(e, `travel to ${zoneId}`);
@@ -55,7 +55,8 @@ G.flow = {
     }
     G.bus.emit('zone', zoneId);
   },
-  async travel(zoneId, spawn, cover) {
+  /** scene: plays in the new place before the player takes over. It sets its first picture at once. */
+  async travel(zoneId, spawn, cover, scene) {
     await G.gfx.cover(cover);
     G.vfx.clear();
     const old = G.zone;
@@ -75,11 +76,13 @@ G.flow = {
     z.update(0);
     G.player.update(0);
     save(true);
+    const playing = scene?.();
     await G.gfx.uncover(cover);
+    await playing;
     this.busy = false;
     G.mode = 'field';
     G.ui.setHudVisible(true);
-    G.ui.zoneCard(z.title);
+    if (!scene) G.ui.zoneCard(z.title); // a scene ends with the goal instead
   },
   /** Run a battle over the current field. source is the field enemy entity (removed on win). Returns the battle result. */
   async battle(encounter, { advantage = 'normal', arena, source, noFlee, music } = {}) {
@@ -289,12 +292,11 @@ async function boot() {
     const s = pick === 'continue' ? load() : null;
     const settings = G.state.settings;
     G.state = s ?? { ...newState(), settings };
-    if (!s) {
-      joinParty('bram');
-      await G.ui.intro();
-    }
-    await G.flow.goto(G.state.zone, G.state.spawn);
-    if (!s) beat('opening');
+    if (!s) joinParty('bram');
+    // the story before the game is told in the village itself; a player who left in the middle sees it again
+    const begin = !flag('opened_eyes') && G.state.quest === 'wake';
+    await G.flow.goto(G.state.zone, G.state.spawn, { scene: begin ? () => G.ui.intro() : undefined });
+    if (begin) beat('opening');
   } catch (e) {
     console.error(e);
     note(e, 'start');
