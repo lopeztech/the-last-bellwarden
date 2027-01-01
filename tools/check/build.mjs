@@ -23,7 +23,8 @@ async function packed(folder, device, files, play) {
     context = await browser.newContext(device),
     page = await context.newPage(),
     wrong = [];
-  let asked = 0;
+  let asked = 0,
+    shared = 0; // models outside the version's folder, which an old copy in a browser could stand in for
   const is = (ok, what) => {
     if (!ok) wrong.push(what);
   };
@@ -31,6 +32,7 @@ async function packed(folder, device, files, play) {
     const u = r.url();
     if (/^(blob|data):/.test(u)) return;
     asked++;
+    if (/\/assets\/(?!fonts\/)/.test(u)) shared++;
     if (!u.startsWith(server.url)) wrong.push(`asked for ${u}`);
   });
   page.on('response', r => {
@@ -80,6 +82,7 @@ async function packed(folder, device, files, play) {
         await page.goto(`${server.url}?q=low&${query}`);
         await page.waitForFunction(() => window.G?.ready || window.G?.failed, null, { timeout: 90_000 });
         is(await page.evaluate(() => !G.failed), 'the game did not start');
+        is(!shared, `${shared} models come from outside the version's own folder`);
         is(asked <= files, `the game asked for ${asked} files before the title; the limit is ${files}`);
         is(
           await page.evaluate(v => document.querySelector('script[type=module]').src.includes(`/app/${v}/`), VERSION),
