@@ -60,6 +60,10 @@ Raise `src/version.js` with every release. Every merge to `main` keeps all the p
 
 Progress is kept in the player's browser, not in the package. Before going back, check that the older version can read what the newer one saved.
 
+### The iPhone app
+
+`ios/` is a thin app around `dist-app/`: one web view, Apple's payment (`Shop.swift`), a copy of the progress that iOS backs up (`Progress.swift`) and the buzz. The `iPhone app` check builds it on GitHub's Macs, plays it in a simulator and buys the roads in Apple's test shop, with no Apple account. To open it on a Mac: `npm run build:app`, then `ios/Leo.xcodeproj` in Xcode 26. To ship it somebody must pick a team under Signing, and the product in `docs/store.md` must exist in App Store Connect.
+
 ### The free part
 
 An app can sell the game with one payment. In the adventure, the free part ends at the door of the Undercroft (`src/core/edition.js`). The app's wrapper puts a small shop on `window.bramShop`; the file says what it must offer. Where there is no shop, as on the web page and in the desktop download, the whole game is open. The payment is remembered on the device, so the game opens without a network.
