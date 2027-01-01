@@ -1617,6 +1617,55 @@ for (const road of ['sunset', 'meadow', 'vault', 'storm', 'nest'])
     }
   });
 
+// A phone is held upright, and no single spot says what the run costs. So this drives each road from end to end, and judges the dearest moment.
+for (const road of ['sunset', 'meadow', 'vault', 'storm', 'nest'])
+  check(
+    `look at the Sky Run upright, ${road}`,
+    async page => {
+      await page.addInitScript(
+        road =>
+          localStorage.setItem(
+            'bellfall.dash.v1',
+            JSON.stringify({ v: 1, runs: 30, road, tries: {}, ends: { sunset: 9, meadow: 9, vault: 9, storm: 9 } }),
+          ),
+        road,
+      );
+      await intoZone(page, 'dash', 'light');
+      const to = d =>
+        page.evaluate(d => {
+          const R = G.zone.run;
+          R.go();
+          R.d = d;
+          R.safe = 9;
+          R.time = 5;
+          G.zone.view.cut = true;
+          G.zone.hud.go();
+          return G.sim(0.1);
+        }, d);
+      const length = await page.evaluate(async () => (await import('/src/world/dash/course.js')).LENGTH),
+        most = { calls: [0, 0], triangles: [0, 0] };
+      for (let d = 30; d < length - 20; d += 50) {
+        page.doing = `${road}, ${d} units along`;
+        await to(d);
+        const now = await page.evaluate(() => {
+          G.draw();
+          G.draw();
+          return G.gfx.stats;
+        });
+        for (const k in most) if (now[k] > most[k][0]) most[k] = [now[k], d];
+      }
+      console.log(
+        `       ${road} upright: at most ${most.calls[0]} draw calls (${most.calls[1]} units along) and ${(most.triangles[0] / 1e6).toFixed(2)} M triangles (${most.triangles[1]} along)`,
+      );
+      assert(most.calls[0] > 50, 'nothing was measured');
+      for (const k in most) {
+        await to(most[k][1]);
+        judge(`dash-upright-${road}-${k}`, await photograph(page), OUT, LIGHT_BUDGET);
+      }
+    },
+    UPRIGHT,
+  );
+
 check('look at every hour of the day', async page => {
   await intoZone(page, 'overworld', 'light');
   const hours = { morning: 'gate', noon: 'skystair', gold: 'undercroft', dusk: 'ring', night: 'done' };

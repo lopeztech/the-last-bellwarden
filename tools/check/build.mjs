@@ -30,7 +30,11 @@ for (const [folder, limit] of Object.entries({ dist: 1.5, 'dist-app': 1.5, 'dist
 }
 // People who only speak in the adventure. Its script has no business in the release.
 for (const folder of ['dist', 'dist-app']) {
-  const text = readFileSync(join(ROOT, folder, 'app', VERSION, 'game.js'), 'utf8'),
+  const app = join(ROOT, folder, 'app', VERSION),
+    text = readdirSync(app)
+      .filter(f => f.endsWith('.js'))
+      .map(f => readFileSync(join(app, f), 'utf8'))
+      .join('\n'),
     found = ['Ambrose', 'Isolde', 'Through the door'].filter(w => text.includes(w));
   if (found.length) {
     failed = true;
@@ -275,6 +279,17 @@ await packed('dist', UPRIGHT, 22, async ({ page, is, until, start }) => {
     await until(`G.zone?.way?.id === '${road}' && !G.flow.busy`);
     await page.evaluate(() => G.draw());
   }
+  // the soft shadows are fetched only for computers that draw them
+  const soft = () =>
+    page.evaluate(() => performance.getEntriesByType('resource').some(r => /\/n8ao-[^/]*\.js$/.test(r.name)));
+  is(!(await soft()), 'a phone fetched the soft shadows, which it never draws');
+  await page.evaluate(async () => {
+    G.gfx.setQuality('high');
+    await G.gfx.whole();
+    G.draw();
+  });
+  is((await soft()) && (await page.evaluate(() => !!G.gfx.post.ao)), 'a fast computer gets no soft shadows');
+  await page.evaluate(() => G.gfx.setQuality('low'));
   // every creature and hat has its picture
   for (const [name, least] of Object.entries({ Creatures: 12, Wardrobe: 4 })) {
     await page.evaluate(
