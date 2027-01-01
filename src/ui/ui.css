@@ -859,6 +859,19 @@ body {
   pointer-events: auto;
   --voice: #fff4dc;
 }
+#ui .dskip {
+  position: absolute;
+  top: max(1rem, var(--st, 0px));
+  right: max(1.4rem, var(--sr, 0px));
+  min-height: 44px;
+  padding: 0.4rem 1rem;
+  font-weight: 600;
+  color: #c9d5ea;
+  background: #0b1628aa;
+}
+[data-device='touch'] .dskip .gl {
+  display: none;
+}
 .dbox {
   position: absolute;
   left: 50%;
