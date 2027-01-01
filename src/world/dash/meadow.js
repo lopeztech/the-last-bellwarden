@@ -21,8 +21,10 @@ export function buildMeadow(zone, road) {
   fences(B, road);
   islets(zone, B, road, { trees: () => ['oak', 'birch', 'oak', 'blossom'], clear: 3.8 });
   mills(zone, B, road);
+  scarecrows(B, road);
   B.finish(zone.root);
   verge(zone, road);
+  flock(zone, road);
   sky(zone, road, lamps);
 }
 
@@ -149,6 +151,88 @@ function verge(zone, road) {
     if (g.update) zone.onUpdate(dt => g.update(dt));
   }
 }
+/** Scarecrows at the fence, each with something of its own. Toast has eaten one. */
+function scarecrows(B, road) {
+  const { stand } = placing(road),
+    R = rng(58);
+  for (let d = 24, i = 0; d < LENGTH - 20; d += 47, i++) {
+    if (!road.solid(d - 1) || !road.solid(d + 1)) continue;
+    const s = i % 2 ? 1 : -1,
+      coat = [
+        [0x2c4f8c, 0x5a86cc],
+        [0x8c2f2a, 0xe8604c],
+        [0x5a2b66, 0x9a5ab0],
+      ][i % 3],
+      g = [
+        timber(0.16, 2.6, 0.16, 0, 1.2, 0, 0, 0, 0, i),
+        timber(0.13, 0.13, 2, 0, 1.72, 0, 0, Math.PI / 2, 0, i + 1),
+        stoneBlock(0.78, 0.95, 0.42, 0, 1.45, 0, 0, ...coat, i, 0.1),
+        ...[-1, 1].map(k => stoneBlock(0.62, 0.32, 0.32, k * 0.62, 1.72, 0, 0, ...coat, i + k, 0.08)),
+        ...[-1, 1].map(k =>
+          tint(move(new THREE.ConeGeometry(0.17, 0.4, 6), k * 1.05, 1.72, 0, 0, 0, k * 1.57), ...HAY),
+        ),
+        tint(move(new THREE.IcosahedronGeometry(0.34, 1), 0, 2.28, 0), 0xc89a58, 0xf2d79a, { seed: i }),
+        tint(move(new THREE.CylinderGeometry(0.56, 0.6, 0.07, 12), 0, 2.5, 0), ...HAY),
+        tint(move(new THREE.ConeGeometry(0.32, 0.55, 10), 0.03, 2.78, 0, 0, 0, -0.16), ...HAY),
+        stoneBlock(0.68, 0.1, 0.68, 0, 2.58, 0, 0, ...coat, i, 0.03),
+      ];
+    B.geo(merge(g), stand(d, s * 5.6).multiply(M4(0, 0, 0, Math.PI - s * 0.5 + R.range(-0.2, 0.2))), paint(), {
+      collide: false,
+    });
+  }
+}
+/** Sheep on the grass at the sides. They hop out of the way long before he is there. */
+function flock(zone, road) {
+  const wool = (x, y, z, r, i) =>
+      tint(move(new THREE.IcosahedronGeometry(r, 1), x, y, z), 0xcfc8dc, 0xfffaf0, { seed: i, vary: 0.05 }),
+    dark = [0x3a3048, 0x5c4f6c],
+    g = merge([
+      wool(0, 0.62, 0, 0.42, 1),
+      wool(0, 0.66, 0.3, 0.33, 2),
+      wool(0, 0.66, -0.3, 0.35, 3),
+      wool(0, 0.92, 0.02, 0.3, 4),
+      tint(move(new THREE.IcosahedronGeometry(0.22, 1).scale(0.85, 1, 1.25), 0, 0.78, 0.66), ...dark),
+      wool(0, 0.98, 0.56, 0.16, 5),
+      ...[-1, 1].map(s => stoneBlock(0.22, 0.07, 0.11, s * 0.24, 0.86, 0.6, 0, ...dark, s, 0.02)),
+      ...[-1, 1].flatMap(s =>
+        [-0.26, 0.28].map(z => stoneBlock(0.11, 0.36, 0.11, s * 0.2, 0.18, z, 0, ...dark, z, 0.02)),
+      ),
+    ]),
+    R = rng(404),
+    { stand } = placing(road),
+    all = [];
+  for (let d = 12; d < LENGTH - 12; d += R.range(9, 26))
+    for (let k = R.int(1, 3), s = R.pick([-1, 1]); k--;)
+      if (road.solid(d - 2) && road.solid(d + 4))
+        all.push({ d: d + k * 1.3, off: s * R.range(4.3, 5.4), s, yaw: R() * 6, size: R.range(0.75, 1.05) });
+  const m = new THREE.InstancedMesh(g, paint(), all.length);
+  m.castShadow = m.receiveShadow = true;
+  m.frustumCulled = false;
+  zone.root.add(m);
+  let t = 0;
+  const put = () => {
+    const at = zone.run?.d ?? -99;
+    let n = 0;
+    for (const a of all) {
+      const ahead = a.d - at;
+      if (ahead < -12 || ahead > 110) continue;
+      const near = clamp(1 - ahead / 26) * clamp((ahead + 12) / 6), // how much he frightens it
+        hop = near ? Math.abs(Math.sin(t * 7 + a.yaw)) * 0.5 * near : 0;
+      m.setMatrixAt(
+        n++,
+        stand(a.d, a.off + a.s * near * 0.9, hop).multiply(M4(0, 0, 0, a.yaw + near * 0.6).scale(_s.setScalar(a.size))),
+      );
+    }
+    m.count = n;
+    m.instanceMatrix.needsUpdate = true;
+  };
+  put();
+  zone.onUpdate(dt => {
+    t += dt;
+    put();
+  });
+}
+const _s = V(1, 1, 1);
 /** Windmills on islands of their own, turning */
 function mills(zone, B, road) {
   const src = G.assets.props.get('m_building_windmill_blue'),

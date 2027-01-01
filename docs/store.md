@@ -16,8 +16,8 @@ A baby dragon hatches in Leo's arms and decides that Leo is its mum. Its real mu
 Run through the sky with Toast, the baby dragon, riding on your helmet. Swipe to change lanes, jump the gaps, roll under what you cannot jump, and keep ahead of the fire.
 
 - Made for one thumb, with the phone held upright
-- Five roads, each with a danger and a big moment of its own
-- Creatures to catch and befriend, each with a trick to teach Toast
+- Six roads, each with a danger and a big moment of its own
+- Fifteen creatures to catch and befriend, each with a trick to teach Toast
 - A dragon that grows as you play, through five stages
 - Medals, capes and hats, all earned by running
 - The Long Run, which ends only when you do, and a new road every day

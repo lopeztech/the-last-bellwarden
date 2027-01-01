@@ -2,6 +2,8 @@
 import { UPGRADES } from './rules.js';
 import { FINISH, ROADS, STRAY_KINDS, roadOf } from './course.js';
 import { steps } from './wardrobe.js';
+import { ERRANDS, THANKS, tally } from './errands.js';
+import { comes } from './company.js';
 /** Reaching the end of a road this often opens the next */
 export const TO_OPEN = 3;
 const KEY = 'bellfall.dash.v1',
@@ -27,6 +29,8 @@ const fresh = () => ({
   day: {}, // the last of Today's Roads that was run: {date, tries, done}
   medals: {}, // for each road which of MEDALS are won, as a sum of their bits
   stamps: 0, // how many of Today's Roads were finished
+  jobs: {}, // how far each errand has come
+  with: '', // the friend who runs along
   all: 0, // every road opened for someone trying the game out
 });
 const plain = o => o !== null && typeof o === 'object' && !Array.isArray(o);
@@ -69,6 +73,8 @@ function clean(s) {
   s.long = whole(s.long, ['tries', 'best'], 1e9);
   s.day = whole(s.day, ['date', 'road', 'tries', 'done'], 1e9);
   s.medals = whole(s.medals, roads, 7);
+  s.jobs = Object.assign({}, ...ERRANDS.map(e => whole(s.jobs, [e.id], e.need)));
+  s.with = comes(s);
   for (const k of ['runs', 'finished', 'glints', 'spent', 'stamps']) s[k] = Math.min(1e9, Math.floor(s[k]));
   s.best = Math.min(1, s.best);
   s.growth = Math.min(5, s.growth);
@@ -88,6 +94,7 @@ export function parse(text, paid = false) {
     if (typeof out[k] === 'string') continue;
     else if (typeof out[k] === 'number' ? Number.isFinite(s[k]) && s[k] >= 0 : plain(s[k])) out[k] = s[k];
   if (ROADS.some(r => r.id === s.road)) out.road = s.road;
+  if (typeof s.with === 'string') out.with = s.with;
   // records from before there was a second road
   if (!plain(s.ends)) {
     out.tries = { [ROADS[0].id]: out.runs };
@@ -148,8 +155,8 @@ export const medalsOf = (s, id) => MEDALS.filter(m => (s.medals[id] ?? 0) & m.bi
 /** So many of Today's Roads fill a page of stamps, on any days at all, and a full page brings a larger present */
 export const PAGE = { stamps: 7, glints: 300 };
 /** Folds a finished or lost run into the record. Returns who came closer, whether it was the furthest yet, the road it opened, and glints given as a present.
- * present: what the first finish of a day brings */
-export function settle(s, run, present = 0) {
+ * present: what the first finish of a day brings. has(road): whether that road is theirs to run */
+export function settle(s, run, present = 0, has = id => isOpen(s, id)) {
   const closer = {},
     far = Math.min(1, run.d / FINISH),
     { road, kind, date } = run.course,
@@ -181,7 +188,8 @@ export function settle(s, run, present = 0) {
     }
     s.best = Math.max(s.best, far);
   }
-  s.glints += given;
+  const errands = tally(s, run, has);
+  s.glints += given + THANKS * errands.length;
   s.glints += run.worth;
   for (const id of run.caught) {
     const was = friendship(s, id);
@@ -192,7 +200,7 @@ export function settle(s, run, present = 0) {
     s.glints += step.glints;
   }
   s.growth += run.growth;
-  return { closer, further, opened: shut && isOpen(s, next.id) ? next : null, given, medals, page };
+  return { closer, further, opened: shut && isOpen(s, next.id) ? next : null, given, medals, page, errands };
 }
 /** The upgrades on offer now, or none if he has not grown enough */
 export function offers(s) {

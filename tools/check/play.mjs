@@ -1010,7 +1010,10 @@ check(
     await F.tap('.dcard .btn', 'Run again');
     await sim(page, 1.5);
     await F.tapAt(200, 600);
-    await simUntil(page, `G.zone.run.near > 0 && G.zone.run.near < 5.5`, { limit: 60, what: 'a knock' });
+    await simUntil(page, `G.zone.run.near > 0 && G.zone.run.behind < 4.5`, {
+      limit: 60,
+      what: 'a knock, and the dragon to come close',
+    });
     await still(page, 'run-close');
     const seen = await page.evaluate(() => {
       const b = G.zone.mother.actor.headG.getWorldPosition(new THREE.Vector3()).project(G.player.camera);
@@ -1115,6 +1118,7 @@ for (const [road, extra, title] of [
   ['vault', 'blade', 'the old vault'],
   ['storm', 'strike', 'the night storm'],
   ['nest', 'wave', 'the nest'],
+  ['pass', 'ball', 'the high pass'],
 ])
   check(`explore ${title} of the Sky Run from end to end`, async page => {
     await page.addInitScript(
@@ -1126,7 +1130,7 @@ for (const [road, extra, title] of [
             runs: 9,
             road,
             learned: { side: true, jump: true, roll: true },
-            ends: { sunset: 3, meadow: 3, vault: 3, storm: 3 },
+            ends: { sunset: 3, meadow: 3, vault: 3, storm: 3, nest: road === 'pass' ? 3 : 0 },
           }),
         ),
       road,
@@ -1135,6 +1139,26 @@ for (const [road, extra, title] of [
     assert((await page.evaluate(() => G.zone.way.id)) === road, `this should be ${title}`);
     await page.evaluate(() => (G.zone.run.go(), G.zone.hud.go()));
     await simUntil(page, `G.zone.run.lesson === '${extra}'`, { limit: 20, what: 'the lesson of this road' });
+    if (road === 'pass') {
+      // where the road stops, Toast carries him, and he is in the middle of the picture all the way
+      await runOn(page, `R.flying && R.h > 3.2`);
+      const air = await page.evaluate(() => {
+        const z = G.zone,
+          p = G.player.position.clone();
+        return {
+          up: z.toast.root.position.y - p.y,
+          road: z.way.solid(z.run.d),
+          shade: z.mother.shade.visible,
+          x: p.setY(p.y + 1).project(G.player.camera).x,
+          y: p.y,
+        };
+      });
+      assert(
+        air.up > 1 && !air.road && !air.shade && Math.abs(air.x) < 0.8 && Math.abs(air.y) < 0.8,
+        JSON.stringify(air),
+      );
+      await still(page, 'flight');
+    }
     await runOn(page, `R.state !== 'running'`);
     const end = await page.evaluate(k => [G.zone.run.state, G.zone.run.knocks, !!G.zone.run.learned[k]].join(), extra);
     assert(end === 'done,0,true', `the run through ${title} ended ${end}`);
@@ -1195,7 +1219,7 @@ check(
       document.querySelectorAll('.dcell').length,
       document.querySelectorAll('.dcell.unmet').length,
     ]);
-    assert(album.join() === '12,10', `the album shows ${album}`);
+    assert(album.join() === '15,13', `the album shows ${album}`);
     await still(page, 'run-album');
     await page.evaluate(() => document.querySelector('.dcell.unmet').click());
     assert(
@@ -1602,13 +1626,19 @@ check('look at the light tier', async page => {
   }
 });
 // a check for each road, so that no one of them runs out of time as roads are added
-for (const road of ['sunset', 'meadow', 'vault', 'storm', 'nest'])
+for (const road of ['sunset', 'meadow', 'vault', 'storm', 'nest', 'pass'])
   check(`look at the Sky Run, ${road}`, async page => {
     await page.addInitScript(
       road =>
         localStorage.setItem(
           'bellfall.dash.v1',
-          JSON.stringify({ v: 1, runs: 9, road, tries: {}, ends: { sunset: 9, meadow: 9, vault: 9, storm: 9 } }),
+          JSON.stringify({
+            v: 1,
+            runs: 9,
+            road,
+            tries: {},
+            ends: { sunset: 9, meadow: 9, vault: 9, storm: 9, nest: road === 'pass' ? 9 : 0 },
+          }),
         ),
       road,
     );
@@ -1638,7 +1668,7 @@ for (const road of ['sunset', 'meadow', 'vault', 'storm', 'nest'])
   });
 
 // A phone is held upright, and no single spot says what the run costs. So this drives each road from end to end, and judges the dearest moment.
-for (const road of ['sunset', 'meadow', 'vault', 'storm', 'nest'])
+for (const road of ['sunset', 'meadow', 'vault', 'storm', 'nest', 'pass'])
   check(
     `look at the Sky Run upright, ${road}`,
     async page => {
@@ -1646,7 +1676,13 @@ for (const road of ['sunset', 'meadow', 'vault', 'storm', 'nest'])
         road =>
           localStorage.setItem(
             'bellfall.dash.v1',
-            JSON.stringify({ v: 1, runs: 30, road, tries: {}, ends: { sunset: 9, meadow: 9, vault: 9, storm: 9 } }),
+            JSON.stringify({
+              v: 1,
+              runs: 30,
+              road,
+              tries: {},
+              ends: { sunset: 9, meadow: 9, vault: 9, storm: 9, nest: road === 'pass' ? 9 : 0 },
+            }),
           ),
         road,
       );
@@ -2249,6 +2285,92 @@ check('explore the Sky Run up to its free end, then pay', async page => {
   assert(await page.evaluate(() => G.zone.way.id === 'meadow'), 'after a refund the last free road should be there');
 });
 
+check(
+  "explore a friend, the errands, her claws and today's road of the Sky Run",
+  async page => {
+    await page.addInitScript(() => {
+      if (localStorage.getItem('bellfall.dash.v1')) return;
+      localStorage.setItem(
+        'bellfall.dash.v1',
+        JSON.stringify({
+          v: 1,
+          runs: 9,
+          ends: { sunset: 3 },
+          tries: { sunset: 4 },
+          strays: { rimeling: 6, murkling: 2 },
+          jobs: { hops: 19 },
+          learned: Object.fromEntries(['side', 'jump', 'roll', 'log'].map(k => [k, true])),
+        }),
+      );
+    });
+    const F = await fingers(page, UPRIGHT_NOTCH);
+    await intoZone(page, 'dash', 'light');
+    const kept = () => page.evaluate(() => JSON.parse(localStorage.getItem('bellfall.dash.v1'))),
+      at = what => page.evaluate(w => document.querySelector(w)?.textContent ?? '', what);
+    page.doing = 'asking a friend along';
+    await F.tap('.dalbum');
+    await sim(page, 0.5);
+    await page.evaluate(() => document.querySelector('.dcell[data-id=murkling]').click());
+    assert(!(await at('.dalong')), 'who was caught twice is no friend yet');
+    await page.evaluate(() => document.querySelector('.dcell[data-id=rimeling]').click());
+    await F.tap('.dalong');
+    await sim(page, 0.2);
+    assert((await at('.dalong')) === 'Runs with you');
+    await still(page, 'friend');
+    await F.tap('.dcard .btn', 'Back');
+    await sim(page, 0.5);
+    assert((await kept()).with === 'rimeling' && /Rimeling runs with you/.test(await at('.dwith')));
+    assert(await page.evaluate(() => G.zone.pals.some(p => p.stray.along && p.root.visible)), 'it should be there');
+    page.doing = 'the errands';
+    await F.tap('.derrands');
+    await sim(page, 0.5);
+    assert((await page.evaluate(() => document.querySelectorAll('.derrand').length)) === 3);
+    await still(page, 'errands');
+    await F.tap('.dcard .btn', 'Back');
+    await sim(page, 0.5);
+    page.doing = 'her claws';
+    await F.tapAt(200, 200);
+    await sim(page, 0.2);
+    const built = await page.evaluate(() => G.zone.pals.length);
+    assert(built === 4, `the friend and the three ahead should be ready before the run, not ${built}`);
+    const claws = await page.evaluate(async () => {
+      const { helm } = await import('/tools/test/dashbot.mjs'),
+        z = G.zone,
+        r = z.run.rows.find(r => r.mark === 'reach');
+      while (z.run.d < r.d - 30) {
+        helm(z.run);
+        await G.sim(1 / 30);
+      }
+      while (!z.run.lesson) await G.sim(1 / 30);
+      await G.sim(0.9);
+      return {
+        lesson: z.run.lesson,
+        flies: z.mother.root.position.distanceTo(G.player.position) < 30,
+        drawn: z.hurdles.parts.reach.count,
+      };
+    });
+    assert(claws.lesson === 'reach' && claws.flies && claws.drawn > 5, JSON.stringify(claws));
+    await still(page, 'claws');
+    await runOn(page, `R.state !== 'running'`);
+    await simUntil(page, `document.querySelector('.dresult')`, { what: 'the result' });
+    await sim(page, 0.5);
+    assert(/Jump 20 times/.test(await at('.ddone')), 'the errand should be done');
+    const s = await kept();
+    assert(s.jobs.hops === 20 && s.learned.reach, JSON.stringify(s));
+    page.doing = "today's road, straight from the ready screen";
+    await page.evaluate(() => {
+      document.querySelector('.dpick')?.click();
+    });
+    await sim(page, 0.3);
+    await F.tap('.dcard .btn', 'Run again');
+    await simUntil(page, `G.zone.run.state === 'ready' && G.mode === 'field' && !G.flow.busy`, { what: 'the road' });
+    await sim(page, 0.3);
+    await F.tap('.dtoday');
+    await simUntil(page, `G.zone.run.course.kind === 'day' && G.mode === 'field' && !G.flow.busy`, { what: 'the day' });
+    assert(!(await at('.dtoday')), 'it is on already');
+  },
+  UPRIGHT,
+);
 check(
   'explore paying early in the Sky Run, large words, and leaving a run half way',
   async page => {

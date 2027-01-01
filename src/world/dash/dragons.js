@@ -5,7 +5,7 @@ import { G, clamp, damp, lerp, smooth } from '../../core/ctx.js';
 import { createActor } from '../../actors/character.js';
 import { snd, fx, shake } from '../../actors/field/common.js';
 import { hat } from '../../actors/hats.js';
-import { START, FINISH } from './course.js';
+import { START, FINISH, LANE } from './course.js';
 import { sizeOf } from './wardrobe.js';
 
 const V = () => new THREE.Vector3(),
@@ -59,11 +59,18 @@ export class Chaser {
     this.ball = -1;
     this.side = 1;
     this.fire.visible = false;
+    this.dive = null;
     this.act('Fly');
   }
   act(clip) {
     this.actor.play(clip, { loop: clip === 'Fly' });
     this.busy = clip === 'Fly' ? 0 : this.actor.constructor.DUR[clip];
+  }
+  /** She flies on over their heads and reaches down for her baby, in the lane that is marked */
+  reach(row) {
+    this.dive = { off: (row.kinds.indexOf('reach') - 1) * LANE, t: 0 };
+    snd('dragon_wing', this.root.position, { volume: 1, pitch: 0.8 });
+    snd('dragon_roar', this.root.position, { volume: 0.45, pitch: 1.3 });
   }
   roar(volume = 1) {
     this.act('Roar');
@@ -97,8 +104,22 @@ export class Chaser {
     this.up = dt ? damp(this.up, up, 4, dt) : up;
     this.size = dt ? damp(this.size, size, 2.2, dt) : size;
     this.off = damp(this.off, R.state === 'running' ? R.off * 0.5 : 0, 3, dt);
-    const mid = this.nose - NOSE * this.size;
-    spot(this.road, mid, this.off, this.up, this.root.position);
+    const D = this.dive;
+    let side = this.off,
+      over = this.up,
+      nose = this.nose;
+    if (D && (R.state !== 'running' || R.near > 0 || D.t > 3)) this.dive = null;
+    else if (D) {
+      // high over the camera, down in front of them, and up and away
+      D.t += dt;
+      const t = D.t;
+      nose = d + lerp(-14, 21, smooth(0, 1.15, t)) + 26 * smooth(1.9, 3, t);
+      over = lerp(13, 5.2, smooth(0.35, 1.2, t)) + 34 * smooth(1.8, 3, t) ** 2;
+      side = D.off;
+      this.size = damp(this.size, SIZE.sky, 5, dt);
+    }
+    const mid = nose - NOSE * this.size;
+    spot(this.road, mid, side, over, this.root.position);
     this.root.rotation.set(0, this.road.heading(mid), clamp((R.off - this.off) * -0.06, -0.3, 0.3));
     this.root.scale.setScalar(this.size);
     // close behind him she holds her wings level, because raised they would hide the lanes at the sides
@@ -118,10 +139,10 @@ export class Chaser {
   }
   /** While she is out of the picture behind, her shadow is over them */
   #shade(R, d) {
-    const k = R.state === 'running' ? smooth(7, 13, R.behind) * smooth(0.4, 2, R.time) : 0,
+    const k = R.state === 'running' && !this.dive ? smooth(7, 13, R.behind) * smooth(0.4, 2, R.time) : 0,
       s = this.shade,
       here = d + 1.5 + Math.sin(this.t * 0.5) * 2.5;
-    s.visible = k > 0.01;
+    s.visible = k > 0.01 && this.road.solid(here - 2) && this.road.solid(here + 2);
     if (!s.visible) return;
     spot(this.road, here, Math.sin(this.t * 0.37) * 0.9, 0.07, s.position);
     const ahead = this.road.at(here + 2, 0, 0),
@@ -131,7 +152,7 @@ export class Chaser {
     s.material.opacity = 0.5 * k;
   }
   #fire(dt, R, d) {
-    if (R.state === 'running' && R.time > 2 && !R.lesson) this.next -= dt;
+    if (R.state === 'running' && R.time > 2 && !R.lesson && !this.dive) this.next -= dt;
     if (this.next <= 0) {
       this.next = R.near > 0 ? 2.6 : 5.2;
       this.side = -this.side;
@@ -227,6 +248,9 @@ export class Toast {
       this.actor.play(goes < 1 ? 'Fly' : 'Cheer', { loop: true });
       return this.actor.update(dt);
     }
+    // in a flight he is above Leo and holds on to the helmet
+    this.up = damp(this.up ?? 0, R.flying ? 0.3 : 0, 6, dt);
+    this.root.position.y += this.up;
     this.root.visible = P.char.root.visible;
     this.busy = Math.max(0, this.busy - dt);
     if (!this.busy)

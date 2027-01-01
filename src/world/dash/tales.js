@@ -35,6 +35,14 @@ const BEATS = {
     ['Sable', 'He paid me for the egg. I am giving the money back.', 'Odile', 'To whom?', 'Sable', 'You are no help.'],
     ['Pell', 'The lightning was aiming at you.', 'Leo', 'I had noticed.'],
   ],
+  // after the ending: what the two of them do next
+  pass: [
+    ['Toast', 'Toast fly!', 'Leo', 'You flew. I hung on.'],
+    ['Maren', 'She is teaching him the wind. He will not go up without you.', 'Leo', 'I had noticed. Twice.'],
+    ['Odile', 'There is a second egg up here.', 'Sable', 'Why is everyone looking at me?'],
+    ['Toast', 'Egg! Mine! Baby!', 'Leo', 'Now you know how I felt.'],
+    ['Pell', 'What will you call it?', 'Toast', 'Leo.', 'Leo', 'We are keeping this one.'],
+  ],
   nest: [
     ['Toast', 'Mama!', 'Leo', 'Go on, then. Go to her.', 'Toast', 'Mama. Leo. Both.'],
     ['Maren', 'She walked you home, every step. Dragons do not miss, love.', 'Leo', 'I worked that out.'],
@@ -88,7 +96,7 @@ const BEATEN = [
 /** [who, what they say, ...] for the card after a run: the story goes on with the `n`th finish of a road, and a lost run, the `n`th try, has lines of its own.
  * past: a road further up has been finished, so the lines of this one would come too late. home: the story is over. */
 export const tale = (road, n, won, { past, home } = {}) =>
-  home && (road !== 'nest' || (won && n > 5))
+  home && (!['nest', 'pass'].includes(road) || n > 5 || (road === 'pass' && !won)) && !(road === 'nest' && !won)
     ? (won ? RACE : BEATEN)[n % (won ? RACE : BEATEN).length]
     : won
       ? ((past ? null : BEATS[road]?.[n - 1]) ?? LATER[n % LATER.length])
