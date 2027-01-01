@@ -1,4 +1,5 @@
 // Plays the app in a simulator: it must start, keep progress and sell the roads through Apple's own test shop.
+import StoreKit
 import StoreKitTest
 import WebKit
 import XCTest
@@ -63,11 +64,33 @@ final class LeoTests: XCTestCase {
         XCTAssertEqual(back, "kept", "progress was lost with the page's storage")
     }
 
+    /// On a fresh machine the test shop signs its first sales with a certificate the phone does not trust yet.
+    /// The app is right to refuse those, so wait for a sale that is signed properly before the app is judged.
+    private func warmUp(_ store: SKTestSession) async throws {
+        var last = "the shop has no such product"
+        for _ in 0..<15 {
+            if let roads = try await Product.products(for: [Shop.roads]).first {
+                switch try await roads.purchase() {
+                case .success(.verified(let sale)):
+                    await sale.finish()
+                    return store.clearTransactions()
+                case .success(.unverified(_, let error)): last = error.localizedDescription
+                case let other: last = "\(other)"
+                }
+                store.clearTransactions()
+            }
+            try await Task.sleep(for: .seconds(2))
+        }
+        XCTFail("the test shop never made a sale that could be trusted: \(last)")
+        throw CancellationError()
+    }
+
     func testOnePaymentOpensTheRoads() async throws {
         let store = try SKTestSession(contentsOf: Bundle(for: Self.self).url(forResource: "Leo", withExtension: "storekit")!)
         store.resetToDefaultState()
         store.disableDialogs = true
         store.clearTransactions()
+        try await warmUp(store)
 
         let game = try await open(clean("pays"))
         let edition = "return await window.bramShop"

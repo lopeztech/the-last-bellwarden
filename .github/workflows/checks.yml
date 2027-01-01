@@ -144,7 +144,7 @@ jobs:
           exit "$code"
       - name: Say what went wrong
         if: failure()
-        run: grep -E "error:|Test Case|Fatal|[Cc]rash|Testing failed|\.storekit" xcode.log | grep -v "builtin-" | cut -c1-600 | sort -u | head -15 | while read -r l; do echo "::error::$l"; done
+        run: grep -E "error:|Test Case|Fatal|[Cc]rash|Testing failed|\.storekit" xcode.log | grep -vE "builtin-|CpResource|RBS" | cut -c1-600 | sort -u | head -15 | while read -r l; do echo "::error::$l"; done
 
   # The one check that main requires. It fails unless every job above passed, so a skipped
   # or cancelled job can never count as a pass.
