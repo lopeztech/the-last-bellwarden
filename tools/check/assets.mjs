@@ -29,9 +29,9 @@ function contents(path) {
   return JSON.parse(buf.toString('utf8', 20, 20 + buf.readUInt32LE(12)));
 }
 
-const manifest = json('assets/manifest.json') ?? { chars: {}, props: {} };
+const manifest = json('assets/manifest.json') ?? { kits: [], chars: {}, props: {} };
 const props = new Set();
-for (const k of ['weapons', 'dungeon', 'medieval', 'halloween', 'platformer']) {
+for (const k of manifest.kits) {
   const g = contents(`assets/kits/${k}.json`);
   if (!g) continue;
   for (const i of g.scenes[g.scene ?? 0].nodes) props.add(g.nodes[i].name);
@@ -42,13 +42,14 @@ for (const a of ['hero', 'skel'])
 for (const id of Object.keys(manifest.props))
   if (!props.has(id)) bad(`manifest.json lists prop ${id}, but no kit holds it`);
 
-// Every prop named in full in the code must exist. Names built from pieces are caught by the playthrough.
+// Every prop named in full in the code must exist. A name put together from pieces would be lost when the game is packed (tools/art.mjs).
 let named = 0;
 for (const f of readdirSync(join(ROOT, 'src'), { recursive: true })) {
   if (!f.endsWith('.js')) continue;
-  for (const [, id] of readFileSync(join(ROOT, 'src', f), 'utf8').matchAll(
-    /\b(?:prop|instances)\(\s*'([^']+)'\s*[,)]/g,
-  )) {
+  const text = readFileSync(join(ROOT, 'src', f), 'utf8');
+  for (const [piece] of text.matchAll(/(['"`])(?:[dmhw]|ws)_[\w-]*(?:\1\s*\+(?!\+)|\$\{)/g))
+    if (!/_stray_/.test(piece)) bad(`src/${f}: write prop names in full, not as ${piece} …`);
+  for (const [, id] of text.matchAll(/\b(?:prop|instances)\(\s*'([^']+)'\s*[,)]/g)) {
     named++;
     if (!props.has(id)) bad(`src/${f}: no prop called ${id}`);
   }

@@ -47,7 +47,6 @@ const KEY = {
   prev: 'Q',
   next: 'R',
   attack: 'mouse',
-  attack2: 'J',
   move: 'WASD',
   look: 'mousemove',
   skip: 'Hold E',

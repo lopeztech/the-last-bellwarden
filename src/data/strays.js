@@ -7,7 +7,7 @@ import { xpFor, MAX_LEVEL } from './party.js';
 /** level at which a stray grows up: bigger, and its gift is stronger */
 export const GROWN = 8;
 /** and this is when it has seen everything: its gift is stronger again */
-export const ELDER = 14;
+const ELDER = 14;
 const stage = level => (level >= ELDER ? 2 : level >= GROWN ? 1 : 0);
 export const stageName = level => ['young', 'grown', 'elder'][stage(level)];
 /** What to look forward to, or '' */

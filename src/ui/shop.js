@@ -51,7 +51,6 @@ const SAY = {
   poor: ['Ah. The eyes of a rich man. The pockets of a warden.', 'I do take glints. *Only* glints. More of them.'],
   sell: ['I\u2019ll find it a loving home. At a mark-up.', 'Sold! To me!'],
   many: ['A crowd of them! Admirable. Alarming.'],
-  bye: ['Come back! Bring glints!'],
 };
 const pick = a => a[Math.floor(Math.random() * a.length)];
 export function runShop(ui, id) {

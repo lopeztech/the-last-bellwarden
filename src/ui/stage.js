@@ -97,7 +97,7 @@ function studio(key = 0xfff0d8, rim = 0x6fd0ff) {
   return s;
 }
 
-export function castActor(id) {
+function castActor(id) {
   const look = CAST[id]?.look;
   if (!look) return null;
   const e = look.npc && G.zone?.entities.get(look.npc),
@@ -311,7 +311,7 @@ export class Turntable {
   }
 }
 /** The bell profile used on the title, in the ending and as an icon model. 1 unit tall, lip at y=0 */
-export function bellModel(color = 0xe9b44c, seg = 40) {
+function bellModel(color = 0xe9b44c, seg = 40) {
   const pts = [
     [0, 1],
     [0.1, 0.995],

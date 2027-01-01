@@ -9,7 +9,7 @@ const shade = (hex, k) => {
   return '#' + [n >> 16, (n >> 8) & 255, n & 255].map(c => f(c).toString(16).padStart(2, '0')).join('');
 };
 // element marks drawn in a 24 box
-export const MARK = {
+const MARK = {
   ember:
     'M12.500 2.500c1 4-4.500 5.500-4.500 10.500 0 1.400.6 2.400 1.200 3-2-.4-3.700-2-3.700-2-.6 4.500 2.600 7.500 6.700 7.500 4.300 0 7-2.900 7-6.600 0-4.900-4.700-6.400-6.700-12.400z',
   frost:

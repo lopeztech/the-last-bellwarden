@@ -683,8 +683,7 @@ function chapel(dg) {
     },
     T = {},
     tint = {};
-  let seq = [],
-    busy = false;
+  let seq = [];
   const done = () => opened('uc_gate_key');
   if (!done()) for (const k of ORDER) markOpen('uc_t_' + k, false);
   for (const k of ORDER) {
@@ -735,7 +734,6 @@ function chapel(dg) {
     if (ORDER[n - 1] !== k) {
       const bad = [...seq];
       seq = [];
-      busy = true;
       wait(0.7).then(() => {
         sfx('wrong');
         for (const q of bad) {
@@ -748,7 +746,6 @@ function chapel(dg) {
             T[q].douse();
             tint[q](false);
           }
-        busy = false;
       });
       return;
     }
@@ -760,7 +757,6 @@ function chapel(dg) {
         gK.unlock();
       });
   }
-  void busy;
   dg.lamps = { T, order: ORDER };
   r.sconce(-59.8, 3.2, -24.4, PI, { i: 1.4 }).sconce(-51.2, 3.2, -24.4, PI, { i: 1.4 });
   r.crystals(-65.2, -0.9, -29.4, 6, 1.2, { tilt: [0.7, 1, 0], i: 1.2, r: 10 }).crystals(-45.7, -0.9, -30.8, 5, 1, {

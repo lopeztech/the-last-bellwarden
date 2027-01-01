@@ -461,7 +461,6 @@ body.dashing .coach {
     right: 24px;
     bottom: calc(16px + var(--sb));
   }
-  .tfoot .cc,
   .tfoot .ver {
     font-size: 13px;
   }

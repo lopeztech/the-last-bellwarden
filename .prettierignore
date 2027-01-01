@@ -5,3 +5,4 @@ check-results/
 package-lock.json
 *.md
 index.html
+dist-page/

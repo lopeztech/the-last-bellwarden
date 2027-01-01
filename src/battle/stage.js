@@ -5,19 +5,16 @@ import { createActor } from '../actors/character.js';
 import { mesh, tube, paint, mix3, bodyMat, glowMat, noise3, TAU } from '../actors/creatures_lib.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 /** seconds into each clip when the blow lands (at speed 1) */
-export const HIT_AT = {
+const HIT_AT = {
   '1H_Melee_Attack_Chop': 0.55,
   '1H_Melee_Attack_Slice_Diagonal': 0.35,
   '1H_Melee_Attack_Slice_Horizontal': 0.24,
   '1H_Melee_Attack_Stab': 0.4,
-  '2H_Melee_Attack_Chop': 0.72,
-  '2H_Melee_Attack_Slice': 0.38,
   '2H_Melee_Attack_Spin': 1.1,
   '1H_Melee_Attack_Jump_Chop': 0.74,
   Block_Attack: 0.42,
   Throw: 0.72,
   Spellcast_Shoot: 0.27,
-  Unarmed_Melee_Attack_Kick: 0.36,
 };
 export class Unit {
   constructor(B, f, home) {

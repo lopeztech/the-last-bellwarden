@@ -13,7 +13,7 @@ const center = us => {
   us.forEach(u => c.add(u.root.position));
   return c.divideScalar(Math.max(1, us.length));
 };
-export const SPELL_FX = {
+const SPELL_FX = {
   slagburst: ['ember', 'quake'],
   shatterglass: ['frost', 'volt'],
   scaldveil: ['ember', 'frost'],

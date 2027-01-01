@@ -20,7 +20,7 @@ export const MC = { x: 106, z: 6 },
   POND = { x: 96, z: 28, r: 8.6, y: 1.45 },
   MESA = { x: 80, z: 36, y: 10.5 },
   BASE = { x: 118, z: -36, y: 6 };
-export const DOOR = { x: 128.5, z: 30.5, y: 3.2, nx: -Math.SQRT1_2, nz: -Math.SQRT1_2 };
+const DOOR = { x: 128.5, z: 30.5, y: 3.2, nx: -Math.SQRT1_2, nz: -Math.SQRT1_2 };
 const D = (f, s = 0) => [DOOR.x + DOOR.nx * f - DOOR.nz * s, DOOR.z + DOOR.nz * f + DOOR.nx * s]; // f in front of the facade, s to its side
 
 export function meadowIsland() {

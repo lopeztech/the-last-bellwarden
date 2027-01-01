@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { G, rng, wait } from '../../core/ctx.js';
 import { Room, V, WARM, CYAN, MOON, VIOLET, mat4 } from './builder.js';
 import { PAL, mulc, mixc, lin, caveWall, bellGeometry, bellColor } from './geo.js';
-import { Bridge, savedGate, Portcullis, bellPull, crackedWall, chain, opened, markOpen, sfx } from './mech.js';
+import { Bridge, savedGate, Portcullis, bellPull, crackedWall, chain, opened, sfx } from './mech.js';
 import * as K from '../kinds.js';
 const PI = Math.PI,
   D = PI / 180;
@@ -621,6 +621,4 @@ function sanctum(dg) {
     dg.sAir = K.updraft(dg, { pos: V(ux, y, uz), radius: 1.9, height: 10.5 });
   };
   if (opened('uc_windbell') || G.state.abilities.glide) dg.sanctumAir();
-  void MOON;
-  void markOpen;
 }

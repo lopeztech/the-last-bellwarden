@@ -15,7 +15,7 @@ export { createSky, createMurk, createDistantIslands, createClouds } from './sky
 
 /** What each tier really buys. mp = megapixel cap for the 3D view. dofDiv = how much smaller the background blur is drawn. lite = cheaper rock and brush shading.
  *  light is for graphics built into the processor (2018 MacBook Air and the like): one sharp pixel per point, and the costly passes left out or shrunk. */
-export const TIERS = {
+const TIERS = {
   high: {
     mp: 2.3,
     dpr: 1.5,

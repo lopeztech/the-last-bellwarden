@@ -1,6 +1,8 @@
 # Leo and the Dragon’s Egg
 
-A browser game with no build step. `README.md` explains the checks.
+A browser game with no build step. `README.md` explains the layout and the checks.
+
+The first release is the Sky Run alone. The adventure is set aside, not deleted: keep it working, and reach it only through `src/adventure.js`. Write the names of props and animations in full, or the packer drops them.
 
 ## Merging
 

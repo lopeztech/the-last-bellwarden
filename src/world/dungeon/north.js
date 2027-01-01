@@ -1,12 +1,12 @@
 // OWNER: dungeon. The high gallery (glide gauntlet), the antechamber where the watch is kept, and the Hollow Warden's rotunda.
 import * as THREE from 'three';
-import { G, rng, wait, tween, ease, smooth } from '../../core/ctx.js';
-import { flag, setFlag } from '../../data/state.js';
+import { G, rng } from '../../core/ctx.js';
+import { flag } from '../../data/state.js';
 import { beat } from '../../data/story.js';
 import { createActor } from '../../actors/character.js';
-import { Room, V, WARM, CYAN, MOON, VIOLET, ROSE, AMBER, mat4 } from './builder.js';
+import { Room, V, CYAN, MOON, VIOLET, ROSE, mat4 } from './builder.js';
 import { PAL, mulc, lin, bellGeometry, bellColor, Mesher } from './geo.js';
-import { savedGate, Portcullis, chain, opened, markOpen, exitLight, sfx, fx } from './mech.js';
+import { savedGate, Portcullis, chain, opened, exitLight, sfx, fx } from './mech.js';
 import * as K from '../kinds.js';
 const PI = Math.PI;
 export function buildNorth(dg) {
@@ -663,13 +663,4 @@ function boss(dg) {
       else if (from === 'boss') G.gfx.setPreset('dungeon', 1.4);
     }),
   );
-  void wait;
-  void tween;
-  void ease;
-  void smooth;
-  void setFlag;
-  void AMBER;
-  void CYAN;
-  void WARM;
-  void markOpen;
 }

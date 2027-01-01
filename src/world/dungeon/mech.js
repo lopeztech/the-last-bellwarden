@@ -448,13 +448,9 @@ export function exitLight(dg, { x, y, z, onEnter }) {
   g.add(m2);
   g.position.set(x, y, z);
   dg.root.add(g);
-  const gl = [
-    dg.glows.add(x, y + 0.08, z, 8, [1, 0.85, 0.5], 0.9, { flat: true, pulse: 0.02 }),
-    dg.glows.add(x, y + 2, z, 9, [0.6, 1, 0.95], 0.5, { pulse: 0.02 }),
-  ];
-  const l = dg.pool.add(x, y + 3, z, [1, 0.9, 0.65], 60, { dist: 22, flicker: 0.03 });
-  void gl;
-  void l;
+  dg.glows.add(x, y + 0.08, z, 8, [1, 0.85, 0.5], 0.9, { flat: true, pulse: 0.02 });
+  dg.glows.add(x, y + 2, z, 9, [0.6, 1, 0.95], 0.5, { pulse: 0.02 });
+  dg.pool.add(x, y + 3, z, [1, 0.9, 0.65], 60, { dist: 22, flicker: 0.03 });
   let t = 0,
     used = false;
   return dg.entities.add({

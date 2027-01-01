@@ -337,8 +337,8 @@ export function buildVillage(zone, isl, B) {
   // ---- houses
   zone.doors = [['tower', V(TOWER.x, 7.4, TOWER.z + 5.2)]];
   const house = (id, x, z, yaw, s = 7, door = null, dy = -0.08) => {
-    B.prop('m_building_' + id, x, y(x, z) + dy, z, { yaw, scale: s });
-    const sz = G.assets.size('m_building_' + id);
+    B.prop(id, x, y(x, z) + dy, z, { yaw, scale: s });
+    const sz = G.assets.size(id);
     keepR(x, z, Math.max(sz[0], sz[2]) * s * 0.52);
     const out = (sz[2] * s) / 2 + 0.3; // the front step
     if (door) zone.doors.push([door, V(x + Math.sin(yaw) * out, y(x, z) + 0.3, z + Math.cos(yaw) * out)]);
@@ -351,21 +351,21 @@ export function buildVillage(zone, isl, B) {
         .applyAxisAngle(V(0, 1, 0), yaw)
         .add(V(x, y(x, z), z)),
     );
-  house('home_A_blue', -10.8, 27.4, 0.95, 7.2, 'home');
+  house('m_building_home_A_blue', -10.8, 27.4, 0.95, 7.2, 'home');
   chim(-10.8, 27.4, 0.95, 7.2, -0.02, 0.95, -0.4);
-  house('tavern_red', -12.6, 15.2, 0.35, 7.2, 'inn');
-  house('market_red', 13.4, 13.2, -0.25, 6.2);
-  house('home_B_blue', -23.4, 20.6, 0.9, 7, 'weaver');
+  house('m_building_tavern_red', -12.6, 15.2, 0.35, 7.2, 'inn');
+  house('m_building_market_red', 13.4, 13.2, -0.25, 6.2);
+  house('m_building_home_B_blue', -23.4, 20.6, 0.9, 7, 'weaver');
   chim(-23.4, 20.6, 0.9, 7, 0.16, 1.3, -0.43);
-  house('home_B_red', 19, 25.2, -2.5, 6.2, 'baker');
+  house('m_building_home_B_red', 19, 25.2, -2.5, 6.2, 'baker');
   chim(19, 25.2, -2.5, 6.2, 0.16, 1.3, -0.43);
-  house('home_A_red', -29.3, 6, PI / 2, 7.2, 'fisher');
+  house('m_building_home_A_red', -29.3, 6, PI / 2, 7.2, 'fisher');
   chim(-29.3, 6, PI / 2, 7.2, -0.02, 0.95, -0.4);
-  house('home_B_blue', -30, -4.6, PI / 2, 6.8, 'granny');
+  house('m_building_home_B_blue', -30, -4.6, PI / 2, 6.8, 'granny');
   chim(-30, -4.6, PI / 2, 6.8, 0.16, 1.3, -0.43);
-  house('blacksmith_blue', -26.6, -14.6, 0.8, 6.6, 'smith');
+  house('m_building_blacksmith_blue', -26.6, -14.6, 0.8, 6.6, 'smith');
   chim(-26.6, -14.6, 0.8, 6.6, 0.14, 1.0, -0.1);
-  house('home_B_blue', 8.4, -29.6, 0.1, 6.6, 'miller');
+  house('m_building_home_B_blue', 8.4, -29.6, 0.1, 6.6, 'miller');
   chim(8.4, -29.6, 0.1, 6.6, 0.16, 1.3, -0.43);
   // windmill (sails turn)
   {

@@ -1,5 +1,6 @@
 // OWNER: UI/story team. All 2D interface. Everything is DOM over the canvas; layers that take input stack in this.layers.
 import { G } from '../core/ctx.js';
+import { PAGES } from '../adventure.js';
 import { h, refreshGlyphs, Nav } from './dom.js';
 import { ScrollHint } from './scrollhint.js';
 import { Coach } from './coach.js';
@@ -22,12 +23,8 @@ export class UI {
     this.dev = '';
     this.mods = {};
     for (const [k, f] of Object.entries({
-      menu: () => import('./menu.js'),
+      ...PAGES,
       title: () => import('./title.js'),
-      intro: () => import('./intro.js'),
-      ending: () => import('./ending.js'),
-      shop: () => import('./shop.js'),
-      item: () => import('./itemget.js'),
       offer: () => import('./offer.js'),
       touch: () => import('./touch.js'),
     }))

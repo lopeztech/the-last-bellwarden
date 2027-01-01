@@ -1089,7 +1089,5 @@ export const ALIAS = {
   undercroft: 'dungeon',
   marshal: 'battle',
   warden: 'boss',
-  hearthmere: 'village',
-  game_over: 'gameover',
   win: 'victory',
 };
