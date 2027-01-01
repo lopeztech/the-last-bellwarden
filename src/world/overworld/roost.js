@@ -121,7 +121,7 @@ export class Roost {
     if (k > 0.26 && !D.roared) {
       D.roared = true;
       M.play('Fire', { loop: false });
-      snd('warden_roar', M.root.position, { volume: 0.8, pitch: 1.35 });
+      snd('dragon_roar', M.root.position);
     }
     if (k > 0.72 && M.name !== 'Fly') M.play('Fly');
     const shots = Math.floor((k - 0.4) / 0.022);
@@ -135,7 +135,7 @@ export class Roost {
       if (Number.isFinite(y)) q.y = y;
       fx('ember', q, { scale: 1.3 });
       if (shots === 2) {
-        snd('ember', q);
+        snd('dragon_fire', q);
         if (!calmMotion()) G.gfx.shake(0.22, 0.7);
       }
     }

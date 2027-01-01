@@ -101,6 +101,7 @@ export const SCENES = [
           baby.root.scale.setScalar(0.62);
           if (!out) {
             out = true;
+            G.audio.play('toast_cheep');
             baby.play('Cheer', { loop: false, onEnd: () => baby.play('Idle') });
           }
           baby.update(dt);
@@ -131,7 +132,7 @@ export const SCENES = [
         else if (!roared) {
           roared = true;
           M.play('Roar', { loop: false });
-          G.audio.play('warden_roar', { volume: 1, pitch: 1.3 });
+          G.audio.play('dragon_roar', { volume: 1 });
           if (!calmMotion()) G.gfx.shake(0.45, 1.6);
         }
       });
@@ -164,7 +165,7 @@ export const SCENES = [
         if (t > 1.7 + shots * 0.24 && shots < 8) {
           q.copy(by(P.position, yaw, shots % 2 ? 2.6 : -2.8, 0.1, -2.4));
           G.vfx.burst('ember', q, { scale: 1.3 });
-          if (!(shots % 3)) G.audio.play('ember', { volume: 0.7 });
+          if (!(shots % 3)) G.audio.play('dragon_burst', { volume: 0.7 });
           shots++;
         }
         look(by(P.position, yaw, 2.2, 1.2, 6.4), by(P.position, yaw, -0.3, 3.1, -3), 58);

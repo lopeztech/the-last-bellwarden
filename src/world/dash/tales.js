@@ -1,15 +1,16 @@
 // One beat of story after each run, of three lines at most. It is on the card that is shown anyway, so it never holds the next run up.
-// What chases Leo, and why, is still being chosen. Until it is, these lines name neither.
 const BEATS = [
-  ['Odile', 'You ran all that way? In armour?', 'Leo', 'It was gaining on me.'],
-  ['Maren', 'The strays are following you, Leo. They never follow anyone.'],
-  ['Odile', 'Who starts a chase like that?', 'Leo', '...No idea.'],
-  ['Maren', 'Eat something before you go again.', 'Leo', 'No time.'],
+  ['Toast', 'Mama!', 'Leo', "I'm not your mama. That's your mama."],
+  ['Pell', "He's the colour of toast. He's called Toast.", 'Leo', "We're not keeping him."],
+  ['Odile', "One dragon's egg, stolen. You are holding the evidence.", 'Leo', "It's asleep."],
+  ['Sable', "Who'd steal an egg? Terrible person, probably.", 'Odile', 'You have gone red.'],
+  ['Leo', 'She had us. Right there. And she missed.', 'Maren', "Dragons don't miss, love."],
 ];
 const LATER = [
-  ['Leo', 'Once more. I can hear it turning round.'],
-  ['Odile', 'Left at the rocks, Leo. Left!'],
-  ['Maren', 'You are faster than you were.'],
+  ['Toast', 'Mama?', 'Leo', 'Still no.'],
+  ['Pell', 'He sneezed and the curtains are gone.', 'Leo', 'Which curtains?', 'Pell', 'All the curtains.'],
+  ['Maren', 'She never singes the road, you know. Only the edges.'],
+  ['Odile', 'I have listed him as luggage.', 'Toast', 'Mama!'],
 ];
 /** [who, what they say, ...] for the card after run number `run`, counted from 1 */
 export const tale = run => BEATS[run - 1] ?? LATER[(run - 1 - BEATS.length) % LATER.length];

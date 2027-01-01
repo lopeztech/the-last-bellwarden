@@ -103,7 +103,7 @@ export async function runEnding(ui) {
   await wait(0.5);
   const hearth = d.nest.root.position.clone().add(new THREE.Vector3(0, 1.2, 0));
   d.warm = 1;
-  G.audio.play('ember', { volume: 1 });
+  G.audio.play('dragon_fire', { volume: 1, pitch: 1.5 });
   G.audio.play('great_bell', { volume: 0.5, pitch: 0.7 });
   G.vfx.burst('ember', hearth, { scale: 2.6 });
   G.gfx.shake(0.3, 0.9);
@@ -113,7 +113,7 @@ export async function runEnding(ui) {
   // she sees it from the far side of the sky
   shot([1, 4.5, 17], [7, 8, -18], 3.5);
   G.gfx.setPreset('ending', 7);
-  G.audio.play('warden_roar', { volume: 0.5, pitch: 1.5 });
+  G.audio.play('dragon_roar', { volume: 0.5, pitch: 1.1 });
   const sky = mother.root.position.clone(),
     over = new THREE.Vector3(-14, 22, -50),
     at = new THREE.Vector3();
@@ -161,6 +161,7 @@ export async function runEnding(ui) {
     'bram: Yes. | *That\u2019s* your mama.',
   );
   await flit(6.1, d.ground(6.5, -3.5) + 1.5, -0.5, 1.2, Math.PI);
+  G.audio.play('toast_cheep');
   cast.toast.play('Cheer', { loop: false, onEnd: () => cast.toast.play('Idle') });
   await wait(1);
   shot([8.6, 2.4, 9.6], [4.9, 1.5, 0], 3);

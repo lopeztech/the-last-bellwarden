@@ -1,12 +1,12 @@
 // About the game: version, privacy, licenses, and a report the player can copy when something went wrong. Nothing here is sent anywhere.
+import { GAME } from '../data/names.js';
 import { G } from '../core/ctx.js';
 import { h } from './dom.js';
 import { report } from '../core/trouble.js';
 import { VERSION } from '../version.js';
 import { sells, restore } from '../core/edition.js';
 
-const PRIVACY =
-  'Your game and settings stay on this device. Leo and the Dragon’s Egg has no adverts, no accounts and no tracking, and it sends nothing to anyone.';
+const PRIVACY = `Your game and settings stay on this device. ${GAME} has no adverts, no accounts and no tracking, and it sends nothing to anyone.`;
 const ART =
   'Models by Kay Lousberg (KayKit) and Kenney, given freely under CC0. Typefaces: Alegreya Sans and Grenze Gotisch. Built with three.js.';
 
@@ -50,7 +50,7 @@ export function aboutCard(ui) {
       'div.confirm',
       h(
         'div.cbox.metal.about',
-        h('h2', 'Leo and the Dragon’s Egg'),
+        h('h2', GAME),
         h('p.cn', `Version ${VERSION}`),
         h('p', PRIVACY),
         h('p', ART),

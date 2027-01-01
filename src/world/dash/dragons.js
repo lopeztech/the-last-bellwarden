@@ -1,0 +1,231 @@
+// The two dragons of the Sky Run: the Ashmother, who chases, and Toast, who rides on Leo's helmet and thinks Leo is his mum.
+// Her fire always just misses: it only ever lands beside the road, and nothing in the rules knows about it.
+import * as THREE from 'three';
+import { G, clamp, damp, lerp, smooth } from '../../core/ctx.js';
+import { createActor } from '../../actors/character.js';
+import { snd, fx, shake } from '../../actors/field/common.js';
+import { at, heading, START, FINISH } from './course.js';
+
+const V = () => new THREE.Vector3(),
+  spot = (d, off, up, out) => {
+    const p = at(d, off, up);
+    return out.set(p.x, p.y, p.z);
+  };
+/** She is drawn larger where she has the sky to herself, and smaller over the road, so that the lanes stay in sight */
+const SIZE = { sky: 0.62, road: 0.4 },
+  NOSE = 9.6, // from her middle to her nose, at full size
+  REST = -6; // where she waits before a run, measured from her nose to Leo
+
+export class Chaser {
+  constructor(zone) {
+    this.actor = createActor('mother_dragon');
+    this.root = new THREE.Group();
+    this.root.add(this.actor.root);
+    zone.root.add(this.root);
+    this.fire = new THREE.Mesh(
+      new THREE.IcosahedronGeometry(0.5, 2),
+      new THREE.MeshBasicMaterial({ color: new THREE.Color(1.7, 0.26, 0.02) }),
+    );
+    this.fire.visible = false;
+    zone.root.add(this.fire);
+    this.shade = new THREE.Mesh(
+      outline(),
+      new THREE.MeshBasicMaterial({
+        color: 0x1a0c30,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      }),
+    );
+    this.shade.renderOrder = 2;
+    zone.root.add(this.shade);
+    this.from = V();
+    this.to = V();
+    this.fresh();
+  }
+  /** back to the start, waiting */
+  fresh() {
+    this.nose = START + REST;
+    this.up = 2.6;
+    this.size = SIZE.sky;
+    this.off = 0;
+    this.t = 0;
+    this.beat = 0;
+    this.next = 2.4; // seconds to her next fireball
+    this.ball = -1;
+    this.side = 1;
+    this.fire.visible = false;
+    this.act('Fly');
+  }
+  act(clip) {
+    this.actor.play(clip, { loop: clip === 'Fly' });
+    this.busy = clip === 'Fly' ? 0 : this.actor.constructor.DUR[clip];
+  }
+  roar(volume = 1) {
+    this.act('Roar');
+    snd('dragon_roar', this.root.position, { volume });
+    shake(0.35, 0.9);
+  }
+  /** One frame. R: the rules. d: how far Leo has got, also after the finish. after: seconds since the run ended */
+  update(dt, R, d, after) {
+    this.t += dt;
+    let to = d - R.behind,
+      up = lerp(0.7, 3.4, clamp((R.behind - 5) / 12)),
+      size = SIZE.road;
+    if (R.state === 'ready') [to, up, size] = [START + REST, 2.6, SIZE.sky];
+    if (R.state === 'caught') {
+      // over him, and up into the sky
+      this.nose += 21 * dt;
+      up = 0.7 + after * after * 5;
+    } else if (R.state === 'done') {
+      // she breaks off above the finish and watches them go
+      to = FINISH - 1;
+      up = 5.5;
+      size = SIZE.sky;
+      this.nose = damp(this.nose, to, 1.6, dt);
+      if (after > 1.1 && !this.said) {
+        this.said = true;
+        this.roar(0.8);
+      }
+    } else if (R.state === 'ready') this.nose = to;
+    else this.nose = Math.max(Math.min(this.nose + 30 * dt, to), d - 24);
+    if (R.state !== 'done') this.said = false;
+    this.up = dt ? damp(this.up, up, 4, dt) : up;
+    this.size = dt ? damp(this.size, size, 2.2, dt) : size;
+    this.off = damp(this.off, R.state === 'running' ? R.off * 0.5 : 0, 3, dt);
+    const mid = this.nose - NOSE * this.size;
+    spot(mid, this.off, this.up, this.root.position);
+    this.root.rotation.set(0, heading(mid), clamp((R.off - this.off) * -0.06, -0.3, 0.3));
+    this.root.scale.setScalar(this.size);
+    // close behind him she holds her wings level, because raised they would hide the lanes at the sides
+    if (this.busy > 0) this.busy -= dt;
+    if (this.busy <= 0) this.actor.play(R.state === 'running' && R.behind < 11 ? 'Glide' : 'Fly');
+    this.actor.gaze(clamp((R.off - this.off) * 0.3, -1, 1), -0.5);
+    this.actor.update(dt);
+    this.#wings(dt, R);
+    this.#shade(R, d);
+    this.#fire(dt, R, d);
+  }
+  #wings(dt, R) {
+    if (R.state !== 'running' || (this.beat -= dt) > 0) return;
+    const close = R.near > 0;
+    this.beat = close ? 0.7 : 1.43;
+    snd('dragon_wing', this.root.position, { volume: close ? 1 : 0.55 });
+  }
+  /** While she is out of the picture behind, her shadow is over them */
+  #shade(R, d) {
+    const k = R.state === 'running' ? smooth(7, 13, R.behind) * smooth(0.4, 2, R.time) : 0,
+      s = this.shade,
+      here = d + 1.5 + Math.sin(this.t * 0.5) * 2.5;
+    s.visible = k > 0.01;
+    if (!s.visible) return;
+    spot(here, Math.sin(this.t * 0.37) * 0.9, 0.07, s.position);
+    const ahead = at(here + 2, 0, 0),
+      back = at(here - 2, 0, 0);
+    s.rotation.set(-Math.atan2(ahead.y - back.y, 4), heading(here), 0, 'YXZ');
+    s.scale.set(0.78 + 0.22 * Math.cos(this.t * 4.4), 1, 1);
+    s.material.opacity = 0.5 * k;
+  }
+  #fire(dt, R, d) {
+    if (R.state === 'running' && R.time > 2 && !R.lesson) this.next -= dt;
+    if (this.next <= 0) {
+      this.next = R.near > 0 ? 2.6 : 5.2;
+      this.side = -this.side;
+      this.ball = 0;
+      this.from.copy(this.root.position).y += R.near > 0 ? 1 : 7;
+      spot(Math.min(d + 17, FINISH + 6), this.side * 4.7, 0.2, this.to);
+      if (R.near > 0) this.act('Fire');
+      snd('dragon_fire', this.root.position);
+    }
+    const f = this.fire;
+    f.visible = this.ball >= 0;
+    if (this.ball < 0) return;
+    this.ball += dt / 0.75;
+    const k = Math.min(1, this.ball);
+    f.position.lerpVectors(this.from, this.to, k).y += Math.sin(k * Math.PI) * 3.2;
+    f.scale.setScalar(0.8 + 0.25 * Math.sin(this.t * 50));
+    if (G.time.frame % 3 === 0) fx('ember', f.position, { scale: 0.35 });
+    if (k < 1) return;
+    this.ball = -1;
+    f.visible = false;
+    fx('ember', this.to, { scale: 1.7 });
+    fx('smoke', this.to, { scale: 1.2 });
+    snd('dragon_burst', this.to);
+    shake(0.1, 0.2);
+  }
+  dispose() {
+    this.actor.dispose?.();
+    for (const m of [this.fire, this.shade]) {
+      m.geometry.dispose();
+      m.material.dispose();
+    }
+  }
+}
+/** Her shape from above, lying flat: wings, head and tail */
+function outline() {
+  const half = [
+    [0, 3.9],
+    [0.3, 3.5],
+    [0.28, 2.2],
+    [0.55, 1.5],
+    [1.9, 2],
+    [3.5, 1],
+    [3.2, -0.4],
+    [2.5, 0.05],
+    [2.1, -0.9],
+    [1.4, -0.3],
+    [0.85, -1],
+    [0.4, -0.9],
+    [0.2, -2.6],
+    [0.5, -3.3],
+    [0, -3.9],
+  ];
+  const s = new THREE.Shape(
+    [
+      ...half,
+      ...half
+        .slice(1, -1)
+        .reverse()
+        .map(([x, y]) => [-x, y]),
+    ].map(([x, y]) => new THREE.Vector2(x, y)),
+  );
+  const g = new THREE.ShapeGeometry(s);
+  return g.rotateX(Math.PI / 2);
+}
+
+/** How far Toast has grown: every upgrade is a little more of him. He stays small enough to sit on a helmet. */
+export const grown = ranks => Math.min(1, Object.values(ranks).reduce((a, b) => a + b, 0) / 12) * 0.6;
+
+export class Toast {
+  constructor(zone) {
+    this.actor = createActor('baby_dragon');
+    this.root = this.actor.root;
+    this.root.scale.setScalar(0.7);
+    zone.root.add(this.root);
+    this.busy = 0;
+  }
+  grow(ranks) {
+    this.actor.growth = grown(ranks);
+  }
+  do(clip, seconds = 1) {
+    this.actor.play(clip, { loop: false });
+    this.busy = seconds;
+  }
+  update(dt, P, R) {
+    const head = P.char.head;
+    head.updateWorldMatrix(true, false);
+    head.localToWorld(this.root.position.set(0, 0.86, -0.08));
+    this.root.rotation.y = P.yaw;
+    this.root.visible = P.char.root.visible;
+    this.busy = Math.max(0, this.busy - dt);
+    if (!this.busy)
+      this.actor.play(R.h > 0.4 || R.h < -0.2 ? 'Fly' : 'Ride', { speed: R.state === 'running' ? R.speed / 11 : 0.35 });
+    // he looks back at her when she is close
+    this.actor.gaze(R.near > 0 ? Math.sin(G.time.now * 1.5) * 1.3 : 0, 0.1);
+    this.actor.update(dt);
+  }
+  dispose() {
+    this.actor.dispose?.();
+  }
+}

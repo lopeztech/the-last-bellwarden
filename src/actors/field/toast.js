@@ -43,6 +43,7 @@ export class Toast {
     if (was) {
       fx('ember', r.position, { scale: 1.1 });
       snd('levelup', r.position);
+      snd('toast_cheep', r.position);
       this.play('Cheer', 1.6);
     }
   }
