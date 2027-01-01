@@ -844,7 +844,11 @@ check(
         await simUntil(page, `G.battle.active && G.battle.ui.finish`, { limit: 90, what: 'the first turn' });
       }
       await sim(page, 1.5);
-      await page.waitForTimeout(700); // the cards slide in by the browser's clock, not the game's
+      // the cards slide in by the browser's clock, not the game's, so a slow machine could measure them half way
+      await page.evaluate(() => {
+        for (const a of document.querySelector('.bt').getAnimations({ subtree: true }))
+          if (a instanceof CSSTransition || a.effect.getComputedTiming().endTime < Infinity) a.finish();
+      });
       const at = await page.evaluate(() => {
         const box = q => document.querySelector(q).getBoundingClientRect(),
           cards = ['.bt-menu', '.bt-tip', ...[1, 2, 3].map(i => `.bt-row:nth-child(${i})`)].map(q => [q, box(q)]),
