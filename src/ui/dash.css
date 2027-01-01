@@ -446,8 +446,8 @@ body.dashing .coach {
 .dpages {
   display: flex;
   justify-content: center;
-  gap: 10px;
-  margin-top: 18px;
+  gap: 8px;
+  margin-top: 14px;
 }
 #ui .dpages .fresh {
   color: var(--brass-hi);
@@ -459,15 +459,16 @@ body.dashing .coach {
   flex-direction: column;
   justify-content: center;
   gap: 3px;
-  width: 108px;
+  flex: 1;
+  max-width: 108px;
   min-height: 66px;
   border-radius: 14px;
   background: #0b1428b3;
   box-shadow: inset 0 0 0 1.5px var(--brass);
-  font-size: 17px;
+  font-size: 16px;
   pointer-events: none;
 }
-#ui .dopen.on .dpages button {
+#ui .dopen.on button {
   pointer-events: auto;
 }
 .dpages span,
@@ -806,4 +807,106 @@ body:has(.dlow) .dopen {
 }
 [data-text='large'] :is(.dsay, .dteach, .dcount, .dfar, .dopen h2, .dopen p, .dopen b) {
   zoom: 1.16;
+}
+
+/* Today's Road, offered where a run begins */
+#ui .dtoday {
+  margin-top: 12px;
+  padding: 9px 14px;
+  border-radius: 14px;
+  background: linear-gradient(100deg, #7a5212e6, #b9812ae6);
+  box-shadow: inset 0 0 0 1.5px #ffe2a0;
+  pointer-events: none;
+}
+#ui .dtoday b {
+  display: block;
+  margin: 0;
+  font: 700 21px/1.15 var(--display);
+  animation: none;
+}
+.dtoday small {
+  font-size: 15px;
+}
+.dopen .dwith {
+  font-size: 17px;
+  color: var(--cyan);
+}
+/* errands */
+.derrand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 10px 0;
+  padding: 10px 12px;
+  text-align: left;
+  border-radius: 12px;
+  background: #ffffff12;
+}
+.derrand .pt {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: #ffffff1a;
+}
+.derrand > div {
+  flex: 1;
+}
+.dcard .derrand p {
+  margin: 0 0 6px !important;
+}
+.derrand b,
+.ddone b {
+  color: var(--brass-hi);
+}
+.derrand small {
+  font-size: 15px;
+  color: var(--mute);
+}
+.dbar {
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #ffffff1f;
+}
+.dbar i {
+  display: block;
+  height: 100%;
+  background: var(--brass);
+}
+.dcard .ddone p {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 6px 0 0 !important;
+  font-size: 16px;
+}
+.ddone svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+  color: var(--brass-hi);
+}
+/* a friend to take along */
+#ui .dalong {
+  display: block;
+  margin: 6px auto;
+  padding: 0 20px;
+  min-height: 44px;
+  border-radius: 22px;
+  background: #ffffff1a;
+  box-shadow: inset 0 0 0 1.5px var(--cyan);
+  font-size: 18px;
+}
+#ui .dalong.picked,
+#ui .dalong.on {
+  background: var(--cyan);
+  color: #06222b;
+}
+.dcard > .dshort {
+  margin-bottom: 14px !important;
+}
+.dfriend {
+  min-height: 168px;
 }

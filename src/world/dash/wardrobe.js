@@ -1,8 +1,9 @@
 // What glints buy: capes for Leo and hats for Toast. Looks only, so that nobody can buy their way down a road, and always at a plain price.
 import { clamp } from '../../core/ctx.js';
 import { HOME } from './course.js';
+import { errandsDone } from './errands.js';
 
-/** dye: what becomes of the red in the cape, as recolorMap in actors/character.js takes it. dot: its colour on the shelf */
+/** errands: not for sale, but a thank-you for so many. dye: what becomes of the red in the cape, as recolorMap in actors/character.js takes it. dot: its colour on the shelf */
 export const CAPES = {
   '': { name: 'Leo\u2019s own', text: 'Patched twice. By Maren, both times.', price: 0, dot: '#d8342c' },
   sea: { name: 'Sea cape', text: 'The blue of a long way down.', price: 200, dot: '#2f7fe0', dye: { to: 212 } },
@@ -34,6 +35,27 @@ export const CAPES = {
     dot: '#f2b42e',
     dye: { to: 42, light: 1.35 },
   },
+  rose: {
+    name: 'Rose cape',
+    text: 'Maren says thank you.',
+    errands: 12,
+    dot: '#e86aa0',
+    dye: { to: 335, sat: 0.8, light: 1.3 },
+  },
+  moss: {
+    name: 'Moss cape',
+    text: 'Odile wrote you down as useful.',
+    errands: 24,
+    dot: '#6f7f3a',
+    dye: { to: 72, sat: 0.6, light: 0.8 },
+  },
+  moon: {
+    name: 'Moon cape',
+    text: 'They all chipped in. Even Sable.',
+    errands: 36,
+    dot: '#cfd8ee',
+    dye: { to: 220, sat: 0.22, light: 1.9 },
+  },
 };
 /** The shapes are in actors/hats.js */
 export const HATS = {
@@ -52,7 +74,9 @@ export const gotHome = s => (s.ends[HOME.id] ?? 0) > 0;
 /** Glints still to spend */
 export const purse = s => Math.max(0, s.glints - s.spent);
 export const owns = (s, shelf, id) =>
-  !SHELVES[shelf][id].price || !!s.owned[key(shelf, id)] || (id === 'dawn' && gotHome(s));
+  (SHELVES[shelf][id].errands ? errandsDone(s) >= SHELVES[shelf][id].errands : !SHELVES[shelf][id].price) ||
+  !!s.owned[key(shelf, id)] ||
+  (id === 'dawn' && gotHome(s));
 /** What is being worn, or the plain one if the record names something unknown or never bought */
 export const worn = (s, shelf) => {
   const id = s.worn[shelf];
@@ -63,7 +87,7 @@ export function wear(s, shelf, id) {
   const thing = SHELVES[shelf][id],
     had = owns(s, shelf, id);
   if (!had) {
-    if (purse(s) < thing.price) return null;
+    if (!(purse(s) >= thing.price)) return null;
     s.spent += thing.price;
     s.owned[key(shelf, id)] = 1;
   }

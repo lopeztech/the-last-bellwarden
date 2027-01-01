@@ -1010,7 +1010,10 @@ check(
     await F.tap('.dcard .btn', 'Run again');
     await sim(page, 1.5);
     await F.tapAt(200, 600);
-    await simUntil(page, `G.zone.run.near > 0 && G.zone.run.near < 5.5`, { limit: 60, what: 'a knock' });
+    await simUntil(page, `G.zone.run.near > 0 && G.zone.run.behind < 4.5`, {
+      limit: 60,
+      what: 'a knock, and the dragon to come close',
+    });
     await still(page, 'run-close');
     const seen = await page.evaluate(() => {
       const b = G.zone.mother.actor.headG.getWorldPosition(new THREE.Vector3()).project(G.player.camera);
@@ -2249,6 +2252,92 @@ check('explore the Sky Run up to its free end, then pay', async page => {
   assert(await page.evaluate(() => G.zone.way.id === 'meadow'), 'after a refund the last free road should be there');
 });
 
+check(
+  "explore a friend, the errands, her claws and today's road of the Sky Run",
+  async page => {
+    await page.addInitScript(() => {
+      if (localStorage.getItem('bellfall.dash.v1')) return;
+      localStorage.setItem(
+        'bellfall.dash.v1',
+        JSON.stringify({
+          v: 1,
+          runs: 9,
+          ends: { sunset: 3 },
+          tries: { sunset: 4 },
+          strays: { rimeling: 6, murkling: 2 },
+          jobs: { hops: 19 },
+          learned: Object.fromEntries(['side', 'jump', 'roll', 'log'].map(k => [k, true])),
+        }),
+      );
+    });
+    const F = await fingers(page, UPRIGHT_NOTCH);
+    await intoZone(page, 'dash', 'light');
+    const kept = () => page.evaluate(() => JSON.parse(localStorage.getItem('bellfall.dash.v1'))),
+      at = what => page.evaluate(w => document.querySelector(w)?.textContent ?? '', what);
+    page.doing = 'asking a friend along';
+    await F.tap('.dalbum');
+    await sim(page, 0.5);
+    await page.evaluate(() => document.querySelector('.dcell[data-id=murkling]').click());
+    assert(!(await at('.dalong')), 'who was caught twice is no friend yet');
+    await page.evaluate(() => document.querySelector('.dcell[data-id=rimeling]').click());
+    await F.tap('.dalong');
+    await sim(page, 0.2);
+    assert((await at('.dalong')) === 'Runs with you');
+    await still(page, 'friend');
+    await F.tap('.dcard .btn', 'Back');
+    await sim(page, 0.5);
+    assert((await kept()).with === 'rimeling' && /Rimeling runs with you/.test(await at('.dwith')));
+    assert(await page.evaluate(() => G.zone.pals.some(p => p.stray.along && p.root.visible)), 'it should be there');
+    page.doing = 'the errands';
+    await F.tap('.derrands');
+    await sim(page, 0.5);
+    assert((await page.evaluate(() => document.querySelectorAll('.derrand').length)) === 3);
+    await still(page, 'errands');
+    await F.tap('.dcard .btn', 'Back');
+    await sim(page, 0.5);
+    page.doing = 'her claws';
+    await F.tapAt(200, 200);
+    await sim(page, 0.2);
+    const built = await page.evaluate(() => G.zone.pals.length);
+    assert(built === 4, `the friend and the three ahead should be ready before the run, not ${built}`);
+    const claws = await page.evaluate(async () => {
+      const { helm } = await import('/tools/test/dashbot.mjs'),
+        z = G.zone,
+        r = z.run.rows.find(r => r.mark === 'reach');
+      while (z.run.d < r.d - 30) {
+        helm(z.run);
+        await G.sim(1 / 30);
+      }
+      while (!z.run.lesson) await G.sim(1 / 30);
+      await G.sim(0.9);
+      return {
+        lesson: z.run.lesson,
+        flies: z.mother.root.position.distanceTo(G.player.position) < 30,
+        drawn: z.hurdles.parts.reach.count,
+      };
+    });
+    assert(claws.lesson === 'reach' && claws.flies && claws.drawn > 5, JSON.stringify(claws));
+    await still(page, 'claws');
+    await runOn(page, `R.state !== 'running'`);
+    await simUntil(page, `document.querySelector('.dresult')`, { what: 'the result' });
+    await sim(page, 0.5);
+    assert(/Jump 20 times/.test(await at('.ddone')), 'the errand should be done');
+    const s = await kept();
+    assert(s.jobs.hops === 20 && s.learned.reach, JSON.stringify(s));
+    page.doing = "today's road, straight from the ready screen";
+    await page.evaluate(() => {
+      document.querySelector('.dpick')?.click();
+    });
+    await sim(page, 0.3);
+    await F.tap('.dcard .btn', 'Run again');
+    await simUntil(page, `G.zone.run.state === 'ready' && G.mode === 'field' && !G.flow.busy`, { what: 'the road' });
+    await sim(page, 0.3);
+    await F.tap('.dtoday');
+    await simUntil(page, `G.zone.run.course.kind === 'day' && G.mode === 'field' && !G.flow.busy`, { what: 'the day' });
+    assert(!(await at('.dtoday')), 'it is on already');
+  },
+  UPRIGHT,
+);
 check(
   'explore paying early in the Sky Run, large words, and leaving a run half way',
   async page => {

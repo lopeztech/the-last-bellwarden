@@ -8,6 +8,9 @@ import { hat } from '../actors/hats.js';
 import { STRAYS, strayName } from '../data/strays.js';
 import { GIFTS, giftOf, homesOf } from '../world/dash/course.js';
 import { FRIENDS, friendship, isOpen } from '../world/dash/growth.js';
+import { asked, errandsDone, isDone, ERRANDS, THANKS } from '../world/dash/errands.js';
+import { COMPANY, mayCome, comes, ask } from '../world/dash/company.js';
+import { FACES } from './faces.js';
 import { SHELVES, purse, owns, worn, wear } from '../world/dash/wardrobe.js';
 
 const times = n => (n === 1 ? 'once' : `${n} times`);
@@ -16,7 +19,7 @@ const times = n => (n === 1 ? 'once' : `${n} times`);
 export const albumCard = ({ kept }) =>
   card(
     (box, end) => {
-      const about = h('div.dabout'),
+      const about = h('div.dabout.dfriend'),
         ids = Object.keys(STRAYS).sort((a, b) => road(a) - road(b)),
         met = ids.filter(id => kept.strays[id]).length;
       const tell = id => {
@@ -26,22 +29,40 @@ export const albumCard = ({ kept }) =>
           place = homes.find(r => isOpen(kept, r.id)) ?? homes[0];
         about.replaceChildren(
           h('b', n ? strayName(id) : 'Not met yet'),
-          h('p', n ? `${GIFTS[giftOf(id)].name}: ${GIFTS[giftOf(id)].text.toLowerCase()}.` : `Seen on ${place.name}.`),
+          mayCome(kept, id)
+            ? h(
+                'button.dalong' + (comes(kept) === id ? '.picked' : ''),
+                {
+                  nav: true,
+                  onclick: () => {
+                    ask(kept, id);
+                    G.audio.play('ui_confirm');
+                    tell(id);
+                  },
+                },
+                comes(kept) === id ? 'Runs with you' : 'Take along',
+              )
+            : '',
+          n ? h('p', mayCome(kept, id) ? '' : 'As a friend it can run along. ', COMPANY[id].text) : '',
+          h('p', n ? `When caught: ${GIFTS[giftOf(id)].text.toLowerCase()}.` : `Seen on ${place.name}.`),
           h(
             'p',
             !n
               ? `Catch it for ${FRIENDS[0].glints} glints.`
               : next
-                ? `Caught ${times(n)}. At ${next.at}, ${next.name.toLowerCase()}: a stronger trick and ${next.glints} glints.`
+                ? `Caught ${times(n)}. ${next.name} at ${next.at}, for ${next.glints} glints.`
                 : `Caught ${times(n)}. Best friends.`,
           ),
         );
-        for (const b of box.querySelectorAll('.dcell')) b.classList.toggle('picked', b.dataset.id === id);
+        for (const b of box.querySelectorAll('.dcell')) {
+          b.classList.toggle('picked', b.dataset.id === id);
+          b.classList.toggle('worn', b.dataset.id === comes(kept));
+        }
       };
       box.classList.add('dwide');
       box.append(
         h('h2', 'Creatures'),
-        h('p', `${met} of ${ids.length} met`),
+        h('p', `${met} of ${ids.length} met. One friend at a time can run along.`),
         h(
           'div.dcells',
           ...ids.map(id => {
@@ -65,12 +86,52 @@ export const albumCard = ({ kept }) =>
           button('Back', () => end(null)),
         ),
       );
-      tell(ids.find(id => kept.strays[id]) ?? ids[0]);
+      tell(comes(kept) || (ids.find(id => mayCome(kept, id)) ?? ids.find(id => kept.strays[id]) ?? ids[0]));
     },
     { back: null },
   );
 /** Where a stray comes in the order of the roads */
 const road = id => homesOf(id)[0].seed;
+
+/** What the people of the islands ask, three things at a time. has(road): whether it is theirs to run */
+export const errandsCard = ({ kept, has }) =>
+  card(
+    (box, end) => {
+      const now = asked(kept, has),
+        n = errandsDone(kept);
+      box.append(
+        h('h2', 'Errands'),
+        h('p', `${n} of ${ERRANDS.length} done. ${THANKS} glints for each.`),
+        ...now.map(e => {
+          const at = kept.jobs[e.id] ?? 0;
+          return h(
+            'div.derrand',
+            h('img.pt', { src: FACES[e.who], alt: '' }),
+            h(
+              'div',
+              h('p', h('b', e.who), ` ${e.text}`),
+              h('div.dbar', h('i', { style: `width:${(at / e.need) * 100}%` })),
+              h('small', e.one ? `Best ${at} of ${e.need}` : `${at} of ${e.need}`),
+            ),
+          );
+        }),
+        now.length
+          ? ''
+          : h(
+              'p',
+              ERRANDS.every(e => isDone(kept, e))
+                ? 'Nothing left to do. They are all very proud.'
+                : 'The rest are on other roads.',
+            ),
+        n < ERRANDS.length ? h('p.dshort', `At ${12 * Math.floor(n / 12) + 12} they sew you a cape.`) : '',
+        h(
+          'div.cbs',
+          button('Back', () => end(null)),
+        ),
+      );
+    },
+    { back: null },
+  );
 
 /** Capes and hats. `show(shelf, id)` puts one on in the world behind the card, `look(shelf)` turns to where it is seen, and `save()` keeps what was bought. */
 export const wardrobeCard = ({ kept, show, look, save }) =>
@@ -108,7 +169,13 @@ export const wardrobeCard = ({ kept, show, look, save }) =>
             own = owns(kept, c.shelf, c.id);
           c.b.classList.toggle('picked', c.shelf === shelf && c.id === id);
           c.b.classList.toggle('worn', on);
-          c.b.querySelector('small').textContent = on ? 'On' : own ? '' : SHELVES[c.shelf][c.id].price;
+          c.b.querySelector('small').textContent = on
+            ? 'On'
+            : own
+              ? ''
+              : SHELVES[c.shelf][c.id].errands
+                ? 'Gift'
+                : SHELVES[c.shelf][c.id].price;
         }
         about.replaceChildren(h('b', thing.name), h('p', thing.text));
         const own = owns(kept, shelf, id),
@@ -116,19 +183,21 @@ export const wardrobeCard = ({ kept, show, look, save }) =>
         foot.replaceChildren(
           on
             ? ''
-            : !own && short > 0
-              ? h('p.dshort', `${short} more glints to go`)
-              : button(
-                  own ? 'Wear it' : `Buy for ${thing.price}`,
-                  () => {
-                    if (wear(kept, shelf, id) === 'bought') G.audio.play('levelup');
-                    else G.audio.play('ui_confirm');
-                    save();
-                    draw();
-                    focus();
-                  },
-                  '.main',
-                ),
+            : !own && thing.errands
+              ? h('p.dshort', `A gift, for ${thing.errands} errands`)
+              : !own && short > 0
+                ? h('p.dshort', `${short} more glints to go`)
+                : button(
+                    own ? 'Wear it' : `Buy for ${thing.price}`,
+                    () => {
+                      if (wear(kept, shelf, id) === 'bought') G.audio.play('levelup');
+                      else G.audio.play('ui_confirm');
+                      save();
+                      draw();
+                      focus();
+                    },
+                    '.main',
+                  ),
           button('Back', () => end(null)),
         );
       };
