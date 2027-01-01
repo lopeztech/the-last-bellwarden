@@ -1,5 +1,6 @@
 // What glints buy: capes for Leo and hats for Toast. Looks only, so that nobody can buy their way down a road, and always at a plain price.
 import { clamp } from '../../core/ctx.js';
+import { HOME } from './course.js';
 
 /** dye: what becomes of the red in the cape, as recolorMap in actors/character.js takes it. dot: its colour on the shelf */
 export const CAPES = {
@@ -28,7 +29,7 @@ export const CAPES = {
   },
   dawn: {
     name: 'Dawn cape',
-    text: 'For those who got home.',
+    text: 'Given to whoever brings Toast home.',
     price: 1500,
     dot: '#f2b42e',
     dye: { to: 42, light: 1.35 },
@@ -46,9 +47,12 @@ export const HATS = {
 export const SHELVES = { cape: CAPES, hat: HATS };
 const key = (shelf, id) => `${shelf}:${id}`;
 
+/** Has Toast been brought to his mother? The dawn cape comes with that. */
+export const gotHome = s => (s.ends[HOME.id] ?? 0) > 0;
 /** Glints still to spend */
 export const purse = s => Math.max(0, s.glints - s.spent);
-export const owns = (s, shelf, id) => !SHELVES[shelf][id].price || !!s.owned[key(shelf, id)];
+export const owns = (s, shelf, id) =>
+  !SHELVES[shelf][id].price || !!s.owned[key(shelf, id)] || (id === 'dawn' && gotHome(s));
 /** What is being worn, or the plain one if the record names something unknown or never bought */
 export const worn = (s, shelf) => {
   const id = s.worn[shelf];
@@ -81,6 +85,8 @@ export const STAGES = [
   { at: 18, name: 'Young Dragon', size: 0.8 },
 ];
 export const steps = ranks => Object.values(ranks).reduce((a, b) => a + b, 0);
+/** The stronger Toast is, the faster they go: units a second on top, so that growing never makes the road dull */
+export const zeal = ranks => 0.12 * steps(ranks);
 export const stageOf = ranks => STAGES.findLast(t => t.at <= steps(ranks));
 /** How big he is: a little more with every step, and all of it at the last stage */
 export function sizeOf(ranks) {

@@ -1,4 +1,4 @@
-// What each road of the Sky Run looks like: its light, its song if it has one of its own, the place it goes through, how its hurdles are drawn, and who gives chase if it is not the dragon.
+// What each road of the Sky Run looks like: its light, its song if it has one of its own, the place it goes through, what its steps sound like if not like stone, how its hurdles are drawn, and who gives chase if it is not the dragon.
 import { buildBridge } from './build.js';
 import { buildVault, VAULT_SHAPES } from './vault.js';
 import { buildStorm, STORM_SHAPES, STORM_PAINTS } from './storm.js';
@@ -7,7 +7,7 @@ import { buildMeadow, MEADOW_SHAPES } from './meadow.js';
 
 export const PLACES = {
   sunset: { preset: 'title', build: buildBridge },
-  meadow: { preset: 'skystair', music: 'field', build: buildMeadow, shapes: MEADOW_SHAPES },
+  meadow: { preset: 'skystair', step: 'grass', music: 'field', build: buildMeadow, shapes: MEADOW_SHAPES },
   vault: { preset: 'vault', build: buildVault, shapes: VAULT_SHAPES },
   storm: { preset: 'nightstorm', music: 'battle', build: buildStorm, shapes: STORM_SHAPES, paints: STORM_PAINTS },
   nest: {

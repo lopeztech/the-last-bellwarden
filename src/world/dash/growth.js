@@ -25,6 +25,8 @@ const fresh = () => ({
   worn: {},
   long: {}, // the Long Run: {tries, best}
   day: {}, // the last of Today's Roads that was run: {date, tries, done}
+  medals: {}, // for each road which of MEDALS are won, as a sum of their bits
+  stamps: 0, // how many of Today's Roads were finished
   all: 0, // every road opened for someone trying the game out
 });
 const plain = o => o !== null && typeof o === 'object' && !Array.isArray(o);
@@ -34,7 +36,8 @@ export const wanting = (s, id) => {
   const i = ROADS.indexOf(roadOf(id));
   return i ? Math.max(0, TO_OPEN - (s.ends[ROADS[i - 1].id] ?? 0)) : 0;
 };
-export const isOpen = (s, id) => !!s.all || !wanting(s, id);
+/** A payment opens every road at once. s.paid is set by whoever asks the shop, and never believed from a stored record. */
+export const isOpen = (s, id) => !!s.all || !!s.paid || !wanting(s, id);
 /** Caught this often, a stray is a friend, and then a close one. Each step brings glints. */
 export const FRIENDS = [
   { at: 1, name: 'Met', glints: 10 },
@@ -64,15 +67,16 @@ function clean(s) {
   s.ends = whole(s.ends, roads);
   s.strays = whole(s.strays, STRAY_KINDS);
   s.long = whole(s.long, ['tries', 'best'], 1e9);
-  s.day = whole(s.day, ['date', 'tries', 'done'], 1e9);
-  for (const k of ['runs', 'finished', 'glints', 'spent']) s[k] = Math.min(1e9, Math.floor(s[k]));
+  s.day = whole(s.day, ['date', 'road', 'tries', 'done'], 1e9);
+  s.medals = whole(s.medals, roads, 7);
+  for (const k of ['runs', 'finished', 'glints', 'spent', 'stamps']) s[k] = Math.min(1e9, Math.floor(s[k]));
   s.best = Math.min(1, s.best);
   s.growth = Math.min(5, s.growth);
   s.learned = Object.fromEntries(Object.entries(s.learned).filter(([, v]) => v === true));
 }
 /** Text of a record to a record. Anything unreadable in it is as good as new. */
-export function parse(text) {
-  const out = fresh();
+export function parse(text, paid = false) {
+  const out = { ...fresh(), ...(paid && { paid }) };
   let s;
   try {
     s = JSON.parse(text);
@@ -80,7 +84,7 @@ export function parse(text) {
     return out;
   }
   if (!plain(s) || s.v !== 1) return out;
-  for (const k in out)
+  for (const k in fresh())
     if (typeof out[k] === 'string') continue;
     else if (typeof out[k] === 'number' ? Number.isFinite(s[k]) && s[k] >= 0 : plain(s[k])) out[k] = s[k];
   if (ROADS.some(r => r.id === s.road)) out.road = s.road;
@@ -118,21 +122,31 @@ const judge = text => {
   }
 };
 /** The record, or the one before it if that cannot be read */
-export function load() {
+export function load(paid) {
   const text = read(KEY);
-  if (text && judge(text) === 'fine') return parse(text);
+  if (text && judge(text) === 'fine') return parse(text, paid);
   if (text && !read(DAMAGED)) write(DAMAGED, text);
   const back = read(BACKUP);
-  return parse(back && judge(back) === 'fine' ? back : null);
+  return parse(back && judge(back) === 'fine' ? back : null, paid);
 }
 /** Returns whether it was really stored. The record before becomes the backup. */
 export function keep(s) {
   const old = read(KEY),
-    text = JSON.stringify(s);
+    text = JSON.stringify({ ...s, paid: undefined });
   if (old && judge(old) === 'newer') return false;
   if (old && old !== text && judge(old) === 'fine') write(BACKUP, old);
   return write(KEY, text);
 }
+/** Three for each road, and glints for each. bit: how it is kept. */
+export const MEDALS = [
+  { bit: 1, name: 'Not one knock', won: run => !run.knocks && !run.saves },
+  { bit: 2, name: 'All three creatures', won: run => run.caught.length >= 3 },
+  { bit: 4, name: 'Eight glints in ten', won: run => run.glints >= 0.8 * run.left.filter(g => !g.bonus).length },
+];
+export const MEDAL = 50;
+export const medalsOf = (s, id) => MEDALS.filter(m => (s.medals[id] ?? 0) & m.bit);
+/** So many of Today's Roads fill a page of stamps, on any days at all, and a full page brings a larger present */
+export const PAGE = { stamps: 7, glints: 300 };
 /** Folds a finished or lost run into the record. Returns who came closer, whether it was the furthest yet, the road it opened, and glints given as a present.
  * present: what the first finish of a day brings */
 export function settle(s, run, present = 0) {
@@ -143,18 +157,27 @@ export function settle(s, run, present = 0) {
     next = kind ? null : ROADS[ROADS.indexOf(road) + 1],
     shut = next && !isOpen(s, next.id);
   s.runs++;
-  let given = 0;
+  let given = 0,
+    medals = [],
+    page = false;
   if (kind === 'long') {
     s.long = { tries: (s.long.tries ?? 0) + 1, best: Math.max(s.long.best ?? 0, Math.floor(run.total)) };
   } else if (kind === 'day') {
     const was = s.day.date === date ? s.day : {};
-    if (run.state === 'done' && !was.done) given = present;
-    s.day = { date, tries: (was.tries ?? 0) + 1, done: run.state === 'done' || was.done ? 1 : 0 };
+    if (run.state === 'done' && !was.done) {
+      given = present;
+      page = ++s.stamps % PAGE.stamps === 0;
+      if (page) given += PAGE.glints;
+    }
+    s.day = { ...was, date, tries: (was.tries ?? 0) + 1, done: run.state === 'done' || was.done ? 1 : 0 };
   } else {
     s.tries[road.id] = (s.tries[road.id] ?? 0) + 1;
     if (run.state === 'done') {
       s.finished++;
       s.ends[road.id] = (s.ends[road.id] ?? 0) + 1;
+      medals = MEDALS.filter(m => !((s.medals[road.id] ?? 0) & m.bit) && m.won(run));
+      for (const m of medals) s.medals[road.id] = (s.medals[road.id] ?? 0) | m.bit;
+      given = medals.length * MEDAL;
     }
     s.best = Math.max(s.best, far);
   }
@@ -169,7 +192,7 @@ export function settle(s, run, present = 0) {
     s.glints += step.glints;
   }
   s.growth += run.growth;
-  return { closer, further, opened: shut && isOpen(s, next.id) ? next : null, given };
+  return { closer, further, opened: shut && isOpen(s, next.id) ? next : null, given, medals, page };
 }
 /** The upgrades on offer now, or none if he has not grown enough */
 export function offers(s) {

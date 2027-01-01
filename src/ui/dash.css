@@ -745,3 +745,65 @@ body:has(.dlow) .dopen {
 .dwarn {
   color: #ffc9b8;
 }
+
+/* a medal is square, so that it is not taken for a step or a stamp */
+.dpips i.medal,
+.dmedals i.medal {
+  border-radius: 2px;
+  transform: rotate(45deg);
+}
+.dmedals {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 16px;
+  color: var(--brass-hi);
+}
+.dmedals i.medal {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 8px;
+  background: var(--brass-hi);
+}
+.dstamps {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 10px 0;
+  color: var(--mute);
+}
+.dextra .dpips {
+  margin-top: 4px;
+}
+/* how it went comes first, then what it brought */
+.dresult > * {
+  animation: drise 0.32s ease-out both;
+}
+.dresult > :nth-child(3) {
+  animation-delay: 0.12s;
+}
+.dresult > :nth-child(n + 4) {
+  animation-delay: 0.24s;
+}
+@keyframes drise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dresult > * {
+    animation: none;
+  }
+}
+/* the text size setting */
+[data-text='large'] .dcard {
+  zoom: 1.14;
+  width: min(420px, 80vw);
+  max-height: calc((100dvh - 24px - var(--st) - var(--sb)) / 1.14);
+}
+[data-text='large'] :is(.dsay, .dteach, .dcount, .dfar, .dopen h2, .dopen p, .dopen b) {
+  zoom: 1.16;
+}

@@ -49,6 +49,7 @@ export class Dash {
     Object.assign(this, {
       glints: 0,
       knocks: 0,
+      saves: 0, // knocks that Toast or a friend took
       caught: [],
       lesson: null,
       about: null,
@@ -178,6 +179,11 @@ export class Dash {
       this.hearts = 1;
       this.#tell('mended');
     }
+    const { big } = this.course;
+    if (big && !this.big && this.d > big.d - 34) {
+      this.big = true;
+      this.#tell('big', { say: big.say });
+    }
     this.#rows();
     if (this.state !== 'running') return;
     this.#pick();
@@ -254,6 +260,7 @@ export class Dash {
       this.mend = 0;
       if (this.ward) this.ward--;
       else this.hearts--;
+      this.saves++;
       this.safe = 1.2;
       this.#tell('saved', { ...more, by: what });
       return;
@@ -323,7 +330,20 @@ export class Dash {
   }
   /** Goes on from another stretch of the same run, already running */
   follow(last) {
-    for (const k of ['near', 'hearts', 'mend', 'ward', 'magnet', 'ram', 'glints', 'knocks', 'lane', 'behind', 'time'])
+    for (const k of [
+      'near',
+      'hearts',
+      'mend',
+      'ward',
+      'magnet',
+      'ram',
+      'glints',
+      'knocks',
+      'saves',
+      'lane',
+      'behind',
+      'time',
+    ])
       this[k] = last[k];
     this.off = (this.lane - 1) * LANE;
     this.caught = [...last.caught];
@@ -341,6 +361,6 @@ export class Dash {
   }
   /** What the run was worth, as a share of one step of growth */
   get growth() {
-    return this.total / (FINISH - START) + this.glints / 250;
+    return this.total / (FINISH - START) + this.glints / 290;
   }
 }

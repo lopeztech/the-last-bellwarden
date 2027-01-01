@@ -149,6 +149,7 @@ export const ROADS = [
   }),
   new Road({
     id: 'nest',
+    home: true,
     name: 'The Nest',
     seed: 200000,
     quick: 2,
@@ -174,6 +175,8 @@ export const ROADS = [
     ],
   }),
 ];
+/** The road that ends the story: there is nowhere to run to past it */
+export const HOME = ROADS.find(r => r.home);
 export const roadOf = id => ROADS.find(r => r.id === id) ?? ROADS[0];
 
 /** A log rolls across the road, slowly enough to be seen coming, and is in its own lane just as the runner gets there */
@@ -234,6 +237,23 @@ export const giftOf = id => FAMILY.find(([, ids]) => ids.includes(id))[0];
 const row = (d, kinds, lane) => ({ d, kinds, lane });
 const all = k => [k, k, k];
 
+/** Rows that belong together, met one after another at the usual beat. Each step is three lanes from left to right, and the lane that is the way past.
+ * w: wall, l: low, b: bar, x: what only this road has, -: nothing. rich: a lane that is harder than the way past, and pays for it. */
+const FIGURES = [
+  { steps: ['-ww 0', 'w-w 1', 'ww- 2', 'w-w 1'] },
+  { steps: ['lll 1', 'bbb 1', 'lll 1'] },
+  { steps: ['w-w 1', 'wlw 1', 'wbw 1', 'wlw 1'] },
+  { steps: ['lw- 2', 'bw- 2', 'lw- 2'], rich: 0 },
+];
+/** What each road saves for its last third, and what is called out as it begins */
+const BIG = {
+  sunset: { say: 'The long parade!', steps: ['bbb 1', 'lll 1', 'wbw 1', 'wlw 1', 'bbb 1', 'lll 1'] },
+  meadow: { say: 'Stampede of logs!', steps: ['x-- 1', '-x- 2', '--x 1', '-x- 0', 'x-- 1', 'lll 1'] },
+  vault: { say: 'The hall of blades!', steps: ['x-- 1', '-x- 0', 'x-- 1', '--x 1', '-x- 2', '--x 1'] },
+  storm: { say: 'The storm has found you!', steps: ['!', '!', '!', 'lll 1', '!', '!'] },
+  nest: { say: 'The sea is rising!', steps: ['xxx 1', 'w-w 1', 'xxx 1', 'xxx 1', 'bbb 1', 'xxx 1'] },
+};
+const LAST = 0.62; // how far along a road its big moment may begin
 const ROAM = 40, // how far from its first place an open stretch may be in later runs
   CLOSE = 10;
 /** Where a run has its open stretches, and which gaps are open: none next to a stretch, and up to two more are bridged as well */
@@ -246,6 +266,23 @@ function openings(road, seed) {
     free = road.gaps.filter(g => !meetings.some(m => g.b > m.a - CLOSE && g.a < m.b + CLOSE)),
     spare = seed ? [R.pick(free), R.pick(free)].slice(0, Math.max(0, free.length - 4)) : [];
   return { meetings, gaps: free.filter(g => !spare.includes(g)) };
+}
+const KINDS = { w: 'wall', l: 'low', b: 'bar', '-': null };
+/** One step of a figure as a row at distance d */
+function step(d, { text, turned, rich }, extra, k, R) {
+  if (text === '!') return { ...row(d, [null, null, null], 1), mark: k > 0.7 ? 'two' : 'one', way: R.pick([-1, 1]) };
+  const [lanes, way] = text.split(' '),
+    kinds = [...lanes].map(c => (c === 'x' ? extra : KINDS[c])),
+    at = l => (turned ? 2 - l : l),
+    lane = at(+way),
+    hit = at(lanes.indexOf('x'));
+  if (turned) kinds.reverse();
+  // a log comes from the far side, as in layOut
+  return {
+    ...row(d, kinds, lane),
+    way: extra === 'blade' || hit === 1 ? (lane === 2 ? -1 : 1) : hit - 1,
+    rich: rich === undefined ? undefined : at(rich),
+  };
 }
 /** Everything that stands on `road` the `run`th time it is run, counted from 0. Each row's `lane` is a way past it, and the glints mark that way.
  * more: for the runs in extras.js. {seed: in place of the number of the run, push: units a second on top, rare: only the strays seldom met, kind, n} */
@@ -266,7 +303,11 @@ export function layOut(run, road = ROADS[0], more = {}) {
       mark: extra === 'strike',
     });
   let d = first ? 124 : run || !extra ? 40 : 70,
-    last = '';
+    last = '',
+    todo = [],
+    big = null;
+  const hard = climb(run, more.kind === 'long' ? ROADS[0] : road),
+    flip = R() < 0.5;
   while (d < FINISH - 24) {
     const shut =
       GAPS.find(g => d > g.a - 9 && d < g.b + 9) ?? MEETINGS.find(m => d > m.a && d < m.b && (d = m.b) && false);
@@ -279,10 +320,24 @@ export function layOut(run, road = ROADS[0], more = {}) {
       continue;
     }
     const k = d / FINISH;
+    if (!todo.length && run && !big && k > LAST) {
+      big = { d, say: BIG[road.id].say };
+      todo = BIG[road.id].steps.map(text => ({ text, turned: flip }));
+    } else if (!todo.length && run && k > 0.12 && R() < 0.12 + 0.2 * hard) {
+      const f = R.pick(FIGURES),
+        turned = R() < 0.5;
+      todo = f.steps.map(text => ({ text, turned, rich: f.rich }));
+    }
+    if (todo.length) {
+      const r = step(d, todo.shift(), extra, k, R);
+      lane = r.lane;
+      rows.push(r);
+      last = '';
+      d += pace(d, run, road, more) * (1.3 - 0.3 * k - 0.16 * hard) * R.range(0.97, 1.05);
+      continue;
+    }
     const choice =
-      k < 0.3 - 0.2 * climb(run, road)
-        ? ['split', 'split', 'low', 'bar']
-        : ['split', 'low', 'bar', 'door', 'door', 'mixed'];
+      k < 0.3 - 0.2 * hard ? ['split', 'split', 'low', 'bar'] : ['split', 'low', 'bar', 'door', 'door', 'mixed'];
     if (extra) choice.push(extra, extra, extra);
     let what = R.pick(choice),
       way,
@@ -326,16 +381,29 @@ export function layOut(run, road = ROADS[0], more = {}) {
       if (hit === 1 && k > 0.3) kinds[2 - lane] = 'wall';
     } else kinds.fill(what);
     rows.push({ ...row(d, kinds, lane), way, mark });
-    d += pace(d, run, road, more) * ((run ? 1.3 : 1.55) - 0.3 * k - 0.16 * climb(run, road)) * R.range(0.95, 1.15);
+    d += pace(d, run, road, more) * ((run ? 1.3 : 1.55) - 0.3 * k - 0.16 * hard) * R.range(0.95, 1.15);
   }
+  // a creature has something to hop over as well, low and never in every lane
+  if (run)
+    for (const [i, m] of MEETINGS.entries())
+      for (const at of [20.5, 35.5]) {
+        const kinds = all('low'),
+          way = R.int(0, 2);
+        kinds[way] = null;
+        if (at < 30 || i === 0) kinds[(way + 1) % 3] = null;
+        rows.push({ ...row(m.a + at, kinds, way), soft: true });
+      }
   rows.sort((a, b) => a.d - b.d);
   // glints: a short line along the way past each row, lifted where the way is a jump
-  const line = (mid, l, lift, low) => {
+  const line = (mid, l, lift, low, bonus) => {
     for (let i = -2; i <= 2; i++)
-      glints.push({ d: mid + i * 1.5, off: (l - 1) * LANE, h: low ? 0.55 : 0.9 + lift * (1 - (i * i) / 5) });
+      glints.push({ d: mid + i * 1.5, off: (l - 1) * LANE, h: low ? 0.55 : 0.9 + lift * (1 - (i * i) / 5), bonus });
   };
-  for (const r of rows)
-    if (!r.mark) line(r.d, r.lane, ['low', 'wave'].includes(r.kinds[r.lane]) ? 1.25 : 0, r.kinds[r.lane] === 'bar');
+  for (const r of rows) {
+    if (r.rich >= 0) line(r.d, r.rich, r.kinds[r.rich] === 'low' ? 1.25 : 0, r.kinds[r.rich] === 'bar', true);
+    if (!r.mark && !r.soft)
+      line(r.d, r.lane, ['low', 'wave'].includes(r.kinds[r.lane]) ? 1.25 : 0, r.kinds[r.lane] === 'bar');
+  }
   for (const g of GAPS) {
     // over a gap they already lead to the way past whatever comes next
     const near = rows.find(r => r.d > g.a && !r.mark) ?? rows.filter(r => r.d < g.a).at(-1);
@@ -352,5 +420,5 @@ export function layOut(run, road = ROADS[0], more = {}) {
       turns: [R.pick([-1, 1]), R.pick([-1, 1])],
     };
   });
-  return { ...more, more, run, road, gaps: GAPS, rows, glints, strays };
+  return { ...more, more, run, road, gaps: GAPS, big, rows, glints, strays };
 }

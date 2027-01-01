@@ -8,11 +8,11 @@ import { FACES } from './faces.js';
 import { createActor } from '../actors/character.js';
 import { hat } from '../actors/hats.js';
 import { strayName } from '../data/strays.js';
-import { FINISH, START, GIFTS, ROADS } from '../world/dash/course.js';
+import { FINISH, START, GIFTS, ROADS, HOME } from '../world/dash/course.js';
 import { UPGRADES } from '../world/dash/rules.js';
-import { isOpen, wanting, cost, TO_OPEN } from '../world/dash/growth.js';
-import { canBuy, stageOf, sizeOf, worn } from '../world/dash/wardrobe.js';
-import { extrasOpen, TWISTS } from '../world/dash/extras.js';
+import { isOpen, wanting, cost, MEDALS, medalsOf, PAGE } from '../world/dash/growth.js';
+import { canBuy, gotHome, stageOf, sizeOf, worn } from '../world/dash/wardrobe.js';
+import { extrasOpen, dayOf, TWISTS } from '../world/dash/extras.js';
 import { tale, longTale } from '../world/dash/tales.js';
 
 const LESSONS = {
@@ -32,7 +32,9 @@ const next = (kept, way, { kind, twist, date }) => {
   if (kind === 'long') return kept.long.best ? `Your furthest is ${far(kept.long.best)}` : 'Run until you are caught';
   if (kind) return kept.day.date === date && kept.day.done ? 'Done for today. Run it for fun' : TWISTS[twist].text;
   const to = ROADS[ROADS.indexOf(way) + 1],
-    n = to && !isOpen(kept, to.id) ? wanting(kept, to.id) : 0;
+    n = to && !isOpen(kept, to.id) ? wanting(kept, to.id) : 0,
+    medal = (kept.ends[way.id] ?? 0) > 0 && MEDALS.find(m => !medalsOf(kept, way.id).includes(m));
+  if (!n && medal) return `Next medal: ${medal.name.toLowerCase()}`;
   return n ? `Reach the end ${times(n)} to open ${to.name}` : `Run ${(kept.tries[way.id] ?? 0) + 1}`;
 };
 const hand = () => device() === 'touch';
@@ -47,8 +49,8 @@ export class DashHud {
     this.total = h('em.dfar');
     this.stars = way.meetings.map(() => h('u'));
     this.gifts = h('div.dgifts');
-    this.line = h('div.dsay');
-    this.teach = h('div.dteach');
+    this.line = h('div.dsay', { role: 'status' });
+    this.teach = h('div.dteach', { role: 'status' });
     this.open = h('div.dopen');
     this.top = h(
       'div.dtop',
@@ -84,7 +86,7 @@ export class DashHud {
       kept.runs
         ? h(
             'div.dpages',
-            this.#page('map', 'map', 'Roads'),
+            this.#page('map', 'map', 'Roads', extrasOpen(kept) && !(kept.day.date === dayOf() && kept.day.done)),
             this.#page('album', 'feather', 'Creatures'),
             this.#page('wardrobe', 'armor', 'Wardrobe', canBuy(kept)),
           )
@@ -200,6 +202,7 @@ export const pauseCard = () =>
             ? 'Swipe left or right, up to jump, down to roll.'
             : 'Arrow keys: left, right, up to jump, down to roll.',
         ),
+        h('p', 'If you leave, you keep what you have earned so far.'),
         h(
           'div.cbs',
           button('Keep running', () => end('on'), '.main'),
@@ -210,12 +213,14 @@ export const pauseCard = () =>
   );
 
 /** After a run: how it went, who was caught, and one upgrade to choose if Toast has grown enough */
-export const resultCard = ({ run, kept, closer, further, opened, given, unsaved, offers, choose }) =>
+export const resultCard = ({ run, kept, closer, further, opened, given, medals, page, unsaved, offers, choose }) =>
   card((box, end, focus) => {
+    box.classList.add('dresult');
     const won = run.state === 'done',
       { road, kind } = run.course,
       long = kind === 'long',
-      home = road === ROADS.at(-1) && !kind,
+      home = road === HOME && !kind,
+      race = gotHome(kept) && road !== HOME, // she only chases them for the fun of it now
       grown = h('i'),
       called = h('span'),
       foot = h('div.dfoot');
@@ -232,8 +237,11 @@ export const resultCard = ({ run, kept, closer, further, opened, given, unsaved,
     const lines = long
         ? longTale(kept.long.tries)
         : kind
-          ? tale(won ? '' : road.id, kept.runs, won) // the story goes on along the roads alone
-          : tale(road.id, won ? kept.ends[road.id] : kept.tries[road.id], won),
+          ? tale(won ? '' : road.id, kept.runs, won, { home: race }) // the story goes on along the roads alone
+          : tale(road.id, won ? kept.ends[road.id] : kept.tries[road.id], won, {
+              home: gotHome(kept),
+              past: ROADS.slice(ROADS.indexOf(road) + 1).some(r => kept.ends[r.id]),
+            }),
       said = [];
     for (let i = 0; i < lines.length; i += 2)
       said.push(h('p', h('img.pt', { src: FACES[lines[i]], alt: '' }), h('span', h('b', lines[i]), lines[i + 1])));
@@ -251,7 +259,7 @@ export const resultCard = ({ run, kept, closer, further, opened, given, unsaved,
       focus();
     };
     box.append(
-      h('h2', won ? (home ? 'Home' : 'You got away!') : 'Singed!'),
+      h('h2', won ? (home ? 'Home' : race ? 'You won the race!' : 'You got away!') : race ? 'She won!' : 'Singed!'),
       h('div.dtale', ...said),
       h(
         'div.dnums',
@@ -263,10 +271,25 @@ export const resultCard = ({ run, kept, closer, further, opened, given, unsaved,
         h(
           'div',
           h('b', run.worth + extra),
-          h('span', given ? `Glints, ${given} for today` : extra ? `Glints, ${extra} from friends` : 'Glints'),
+          h(
+            'span',
+            given && kind
+              ? `Glints, ${given} for today`
+              : given
+                ? `Glints, ${given} for medals`
+                : extra
+                  ? `Glints, ${extra} from friends`
+                  : 'Glints',
+          ),
         ),
         h('div', h('b', long ? run.caught.length : `${run.caught.length} of 3`), h('span', 'Caught')),
       ),
+      medals.length
+        ? h('p.dmedals', ...medals.map(m => h('span', h('i.medal.on'), m.name)))
+        : kind === 'day'
+          ? h('div.dstamps', stampsEl(kept, page), h('span', page ? 'A full page!' : 'Stamps'))
+          : '',
+      home && kept.ends[road.id] === 1 ? h('p', 'The dawn cape is yours. It is in the wardrobe.') : '',
       seen.length ? h('div.dpals', ...seen) : '',
       h('div.dgrow', called, h('div', grown)),
       unsaved
@@ -307,6 +330,12 @@ export const resultCard = ({ run, kept, closer, further, opened, given, unsaved,
     );
   });
 
+/** The page of stamps for Today's Roads. full: it has just been filled, and a new one begins after this. */
+const stampsEl = (kept, full) =>
+  h(
+    'span.dpips',
+    ...Array.from({ length: PAGE.stamps }, (_, i) => h(full || i < kept.stamps % PAGE.stamps ? 'i.on' : 'i')),
+  );
 /** Toast has become something new: a picture of him as he is now */
 const hail = kept => {
   const now = stageOf(kept.ranks),
@@ -337,8 +366,8 @@ const LOOKS = {
   storm: 'Lightning that takes aim',
   nest: 'Over a sea of fire, and home',
 };
-const way = (id, name, text, end) =>
-  h('button.dextra', { nav: true, onclick: () => end(id) }, h('b', name), h('small', text));
+const way = (id, name, text, end, more) =>
+  h('button.dextra', { nav: true, onclick: () => end(id) }, h('b', name), h('small', text), more);
 /** The roads, highest last. Resolves to the id of the one picked, 'day' or 'long' for a run of another kind, or null. day: what today brings. fresh: a road that has only just opened */
 export const mapCard = ({ kept, here, day, fresh, openAll }) =>
   card(
@@ -349,25 +378,26 @@ export const mapCard = ({ kept, here, day, fresh, openAll }) =>
           'div.droads',
           ...[...ROADS].reverse().map(r => {
             const open = isOpen(kept, r.id),
-              ends = kept.ends[r.id] ?? 0,
+              buy = locked(`dash:${r.id}`),
+              medals = medalsOf(kept, r.id),
               before = ROADS[ROADS.indexOf(r) - 1];
             return h(
               `button.droad.${r.id}` + (r === here ? '.here' : '') + (r === fresh ? '.fresh' : ''),
-              { nav: open, disabled: !open, onclick: () => open && end(r.id) },
-              h('span.dmark', { html: icon(open && !locked(`dash:${r.id}`) ? 'run' : 'lock') }),
+              { nav: open || buy, disabled: !open && !buy, onclick: () => end(r.id) },
+              h('span.dmark', { html: icon(open && !buy ? 'run' : 'lock') }),
               h(
                 'span',
                 h('b', r.name),
                 h(
                   'small',
-                  locked(`dash:${r.id}`)
-                    ? 'In the full game'
-                    : open
-                      ? LOOKS[r.id]
-                      : `Finish ${before.name} ${times(wanting(kept, r.id))}`,
+                  buy ? 'In the full game' : open ? LOOKS[r.id] : `Finish ${before.name} ${times(wanting(kept, r.id))}`,
                 ),
               ),
-              h('span.dpips', ...Array.from({ length: TO_OPEN }, (_, i) => h(i < ends ? 'i.on' : 'i'))),
+              h(
+                'span.dpips',
+                { 'aria-label': `${medals.length} of ${MEDALS.length} medals` },
+                ...MEDALS.map(m => h(medals.includes(m) ? 'i.medal.on' : 'i.medal')),
+              ),
             );
           }),
         ),
@@ -379,6 +409,7 @@ export const mapCard = ({ kept, here, day, fresh, openAll }) =>
                 "Today's Road",
                 kept.day.date === day.date && kept.day.done ? 'Done. Another tomorrow' : day.road.name,
                 end,
+                stampsEl(kept),
               ),
               way(
                 'long',

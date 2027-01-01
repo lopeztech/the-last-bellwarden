@@ -2224,6 +2224,86 @@ check('explore the Sky Run up to its free end, then pay', async page => {
   assert(await page.evaluate(() => G.zone.way.id === 'meadow'), 'after a refund the last free road should be there');
 });
 
+check(
+  'explore paying early in the Sky Run, large words, and leaving a run half way',
+  async page => {
+    await openTill(page);
+    await page.addInitScript(() => {
+      if (localStorage.getItem('bellfall.dash.v1')) return;
+      localStorage.setItem(
+        'bellfall.dash.v1',
+        JSON.stringify({
+          v: 1,
+          runs: 5,
+          ends: { sunset: 1 },
+          tries: { sunset: 5 },
+          medals: { sunset: 1 },
+          learned: Object.fromEntries(['side', 'jump', 'roll', 'log', 'blade', 'strike', 'wave'].map(k => [k, true])),
+        }),
+      );
+    });
+    const F = await fingers(page, UPRIGHT_NOTCH);
+    await intoZone(page, 'dash', 'light');
+    const fits = what =>
+      page.evaluate(what => {
+        for (const e of document.querySelectorAll('.layer:not(.leaving) button, .dopen.on *, .dcard')) {
+          const r = e.getBoundingClientRect();
+          if (r.width && (r.left < -1 || r.right > innerWidth + 1))
+            throw new Error(`${what}: "${e.textContent}" is cut off`);
+        }
+      }, what);
+    await page.evaluate(() => (document.documentElement.dataset.text = 'large'));
+    await fits('the ready screen in large words');
+    assert(
+      /Next medal|more times|once more/.test(await page.evaluate(() => document.querySelector('.dopen p').textContent)),
+      'there should be something to run for',
+    );
+    await still(page, 'large-ready');
+    await F.tap('.dmap');
+    await sim(page, 0.5);
+    await page.waitForTimeout(400);
+    await fits('the map in large words');
+    await still(page, 'large-map');
+    page.doing = 'paying before the road was earned';
+    await page.evaluate(() => (window.till.next = 'bought'));
+    await F.tap('.droad.storm');
+    await simUntil(page, `document.querySelector('.offer .btn.main')?.textContent.includes('US$')`, {
+      limit: 5,
+      what: 'the offer',
+    });
+    await sim(page, 0.3);
+    await F.tap('.offer .btn', 'US$');
+    await simUntil(page, `G.zone.way.id === 'storm' && G.mode === 'field' && !G.flow.busy`, { what: 'the storm' });
+    page.doing = 'leaving half way';
+    await F.tapAt(200, 600);
+    await runOn(page, `R.d > 300`);
+    const moved = await page.evaluate(async () => {
+      // somebody new in the picture is what once threw the camera off
+      const { createActor } = await import('/src/actors/character.js'),
+        someone = createActor('knight'),
+        at = G.camera.position.clone();
+      G.scene.add(someone.root);
+      G.gfx.shake(0.4, 0.5);
+      for (let i = 0; i < 3; i++) G.draw();
+      someone.root.removeFromParent();
+      someone.dispose();
+      return G.camera.position.distanceTo(at);
+    });
+    assert(moved < 1e-6, `a shake should leave the camera where it was, and it moved ${moved}`);
+    const had = await page.evaluate(() => G.zone.run.worth);
+    await F.tap('.dpause');
+    await sim(page, 0.4);
+    await fits('the pause in large words');
+    await Promise.all([page.waitForEvent('load'), F.tap('.dcard .btn', 'Leave').catch(() => {})]);
+    const s = await page.evaluate(() => JSON.parse(localStorage.getItem('bellfall.dash.v1')));
+    assert(
+      had > 10 && s.glints >= had && s.runs === 6 && s.growth > 0.4,
+      `${had} glints, kept as ${JSON.stringify(s)}`,
+    );
+    assert(!('paid' in s), 'a payment is for the shop to remember');
+  },
+  UPRIGHT,
+);
 check('explore up to the end of the free part, then pay', async page => {
   await openTill(page);
   await intoZone(page, 'overworld');

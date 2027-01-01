@@ -13,18 +13,22 @@ import { Zone } from './zone.js';
 import { DashHud, pauseCard, resultCard, mapCard } from '../ui/dash.js';
 import { albumCard, wardrobeCard } from '../ui/dashbook.js';
 import { Swipes } from '../ui/swipes.js';
-import { checkOwned, locked } from '../core/edition.js';
-import { layOut, roadOf, ROADS, LANE, FINISH, START, GIFTS } from './dash/course.js';
+import { checkOwned, locked, sells } from '../core/edition.js';
+import { layOut, roadOf, ROADS, HOME, LANE, FINISH, START, GIFTS } from './dash/course.js';
 import { Dash } from './dash/rules.js';
-import { load, keep, friendship, settle, offers, choose } from './dash/growth.js';
-import { CAPES, SHELVES, worn } from './dash/wardrobe.js';
-import { today, dayOf, dayCourse, stretch, stretchRoad, PRESENT } from './dash/extras.js';
+import { isOpen, load, keep, friendship, settle, offers, choose } from './dash/growth.js';
+import { CAPES, SHELVES, worn, zeal, gotHome } from './dash/wardrobe.js';
+import { today, dayOf, dayCourse, stretch, stretchRoad, PRESENT, pin } from './dash/extras.js';
 import { ADVENTURE } from '../adventure.js';
 import { hurdles, glintSwarm, planks } from './dash/build.js';
 import { PLACES } from './dash/places.js';
 import { Chaser, Toast } from './dash/dragons.js';
 
 const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24]; // the climb of a chain of glints
+/** Has the one payment been made, where there is a shop? */
+const bought = () => sells() && !shut(HOME.id);
+/** A short buzz in the hand, where the device can */
+const buzz = ms => !calmMotion() && navigator.vibrate?.(ms);
 const shut = id => locked(`dash:${id}`);
 /** Set while a run from extras.js is on, because each of its stretches is built afresh: {kind: 'long', turn, n, last} or {kind: 'day', day} */
 let extra = null;
@@ -40,7 +44,7 @@ export class SkyRun extends Zone {
   /** and it has a Toast of its own */
   noToast = true;
   async build() {
-    this.kept = load();
+    this.kept = load(bought());
     // a road that is no longer theirs, as after a refund, is left for the last free one
     while (shut(this.kept.road)) this.kept.road = ROADS[ROADS.indexOf(roadOf(this.kept.road)) - 1].id;
     const way = (this.way =
@@ -89,14 +93,15 @@ export class SkyRun extends Zone {
   }
   /** Sets out the next run and waits for a tap */
   #fresh() {
-    const last = extra?.last;
+    const last = extra?.last,
+      push = zeal(this.kept.ranks);
     if (last) extra.last = null;
     this.run = new Dash(
       extra?.kind === 'long'
-        ? stretch(this.way, extra.turn, extra.n)
+        ? stretch(this.way, extra.turn, extra.n, push)
         : extra
-          ? dayCourse(extra.day)
-          : layOut(this.kept.tries[this.way.id] ?? 0, this.way),
+          ? dayCourse(extra.day, push)
+          : layOut(this.kept.tries[this.way.id] ?? 0, this.way, { push }),
       this.kept.ranks,
       this.kept.learned,
       this.kept.runs ? 0 : 1,
@@ -155,7 +160,14 @@ export class SkyRun extends Zone {
   async pause() {
     if (G.mode !== 'field' || this.ending || G.flow.busy) return;
     const pick = await pauseCard();
-    if (pick === 'leave') return this.leave();
+    if (pick === 'leave') {
+      // what was earned so far is theirs
+      if (this.run.state === 'running') {
+        settle(this.kept, this.run);
+        keep(this.kept);
+      }
+      return this.leave();
+    }
     this.easeIn = 0; // the run comes back up to speed, so nobody is thrown straight into a hurdle
     this.swipes.letGo();
   }
@@ -201,6 +213,8 @@ export class SkyRun extends Zone {
   async #travel(fresh) {
     const here = extra ? null : this.way,
       day = today(this.kept, shut);
+    pin(this.kept, day);
+    keep(this.kept);
     // the release has no such button: it is for whoever tries the game on its page
     let to = await mapCard({ kept: this.kept, here, day, fresh, openAll: ADVENTURE });
     if (to === 'all') {
@@ -212,6 +226,8 @@ export class SkyRun extends Zone {
     if (!to || (to === this.way.id && !extra)) return false;
     if (shut(to)) await checkOwned(1500); // a parent may have said yes since the game started
     if (shut(to) && !(await G.ui.offer('roads'))) return false;
+    this.kept.paid = bought();
+    if (!isOpen(this.kept, to)) return false;
     extra = null;
     this.kept.road = to;
     keep(this.kept);
@@ -289,6 +305,10 @@ export class SkyRun extends Zone {
       snd('puzzle_solved');
       this.#through().catch(e => slip(e, 'the next stretch'));
     }
+    if (n.what === 'big') {
+      this.mother.roar();
+      this.hud.say(n.say);
+    }
     if (n.what === 'mended') {
       snd('toast_cheep', p);
       this.hud.say('His shell has mended');
@@ -310,6 +330,7 @@ export class SkyRun extends Zone {
     if (n.what === 'catch') {
       const q = this.#pal(n.stray);
       snd('resonance_ready', p);
+      buzz(20);
       fx('levelup', q?.pos ?? p, { scale: 0.7 });
       q?.actor.play('Taunt', { loop: false });
       this.toast.do('Cheer', 1.2);
@@ -325,6 +346,7 @@ export class SkyRun extends Zone {
   #hurt(n, P) {
     const p = P.position;
     snd('hurt', p);
+    buzz(n.what === 'caught' ? 120 : 50);
     fx('hurt', _a.copy(p).setY(p.y + 1.1), { color: 0xff6b57 });
     shake(0.4, 0.3);
     G.gfx.hitStop(0.07);
@@ -334,7 +356,10 @@ export class SkyRun extends Zone {
     P.char.play('Hit_A', { loop: false, fade: 0.05, speed: 1.6 });
     this.toast.do('Hit_A', 0.5);
     snd('dragon_roar', this.mother.root.position, { volume: 0.7, pitch: 1.15 });
-    this.hud.say(`${this.home ? 'He' : 'She'} is right behind you! Stay on your feet`);
+    const who = this.home ? 'He' : 'She';
+    this.hud.say(
+      `${who} is ${gotHome(this.kept) && !this.home ? 'gaining on' : 'right behind'} you! Stay on your feet`,
+    );
   }
   /** Lightning comes down in every lane it has marked */
   #strike(row) {
@@ -443,6 +468,7 @@ export class SkyRun extends Zone {
     P.yaw = o.yaw = dt ? dampAngle(o.yaw, R.state === 'ready' ? this.way.heading(d) : yaw, 16, dt) : yaw;
     o.lean = damp(o.lean, slide * 0.28, 14, dt);
     this.#clip(P, over >= far);
+    this.#steps(p, dt);
     P.squashG.scale.set(1, 1, 1);
     P.spinG.rotation.set(R.state === 'running' ? 0.12 : 0, 0, o.lean, 'YXZ');
     P.root.position.copy(p);
@@ -464,6 +490,18 @@ export class SkyRun extends Zone {
     this.hurdles.show(d);
     this.#camera(P, dt, d);
     if (G.gfx.focusTarget !== undefined) G.gfx.focusTarget = P.position;
+  }
+  /** His footsteps, by the distance he runs */
+  #steps(p, dt) {
+    const R = this.run;
+    if (R.state !== 'running' || R.h > 0 || R.roll > 0) return;
+    this.stride = (this.stride ?? 0) + R.speed * dt;
+    if (this.stride < 2.5) return;
+    this.stride %= 2.5;
+    this.foot = !this.foot;
+    const surface = PLACES[this.way.id].step ?? 'stone';
+    snd(`step_${surface}`, p, { volume: 0.34, pitch: this.foot ? 1.04 : 0.94 });
+    if (this.foot) fx('step', p, { surface });
   }
   #clip(P, there) {
     const R = this.run,

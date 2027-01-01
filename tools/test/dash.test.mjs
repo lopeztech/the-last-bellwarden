@@ -31,7 +31,11 @@ test('a steady runner gets through every layout without a knock, in about a minu
     assert.equal(run.knocks, 0, `run ${n} had ${run.knocks} knocks`);
     assert.ok(run.time > 44 && run.time < 75, `run ${n} took ${run.time.toFixed(0)} s`);
     assert.equal(run.caught.length, 3, `run ${n}: ${run.caught.length} strays could be caught`);
-    assert.ok(run.glints > run.left.length * 0.6, `run ${n}: ${run.glints} of ${run.left.length} glints`);
+    const usual = run.left.filter(g => !g.bonus);
+    assert.ok(
+      usual.filter(g => g.taken).length > usual.length * 0.6,
+      `run ${n}: ${usual.filter(g => g.taken).length} of ${usual.length} glints`,
+    );
   }
 });
 test('doing nothing is caught, and soon', () => {
@@ -403,7 +407,7 @@ test('the Long Run goes from road to road, faster each time, and keeps what was 
   for (let turn = 0; turn < 8; turn++) {
     let last = null,
       before = 0;
-    for (let n = 0; n < 10; n++) {
+    for (let n = 0; n < 16; n++) {
       const road = X.stretchRoad(s, free, turn, n);
       assert.notEqual(road.id, 'nest');
       assert.notEqual(road, last?.course.road, 'the same road twice running');
@@ -424,7 +428,7 @@ test('the Long Run goes from road to road, faster each time, and keeps what was 
       assert.ok(Math.abs(run.total - (n + 1) * (C.FINISH - C.START)) < 1);
       last = run;
     }
-    assert.ok(last.caught.length >= 28, `${last.caught.length} of 30 could be caught`);
+    assert.ok(last.caught.length >= 45, `${last.caught.length} of 48 could be caught`);
   }
 });
 test('the Long Run ends when they are caught, and only its furthest is kept', () => {
@@ -460,10 +464,13 @@ test("Today's Road is the same all day, only ever one the player has, and brings
     }
     assert.equal(`${run.state} ${run.knocks}`, 'done 0', `${date} on ${day.road.id}`);
     if (day.twist === 'feast') assert.equal(run.worth, run.glints * 2);
-    assert.equal(S.settle(s, run, X.PRESENT).given, 100);
+    const full = s.stamps % 7 === 6,
+      got = S.settle(s, run, X.PRESENT);
+    assert.deepEqual([got.given, got.page], full ? [400, true] : [100, false]);
     assert.equal(S.settle(s, run, X.PRESENT).given, 0);
     assert.deepEqual(s.day, { date, tries: 2, done: 1 });
   }
+  assert.equal(s.stamps, 60);
   assert.equal(seen.size, C.ROADS.length + Object.keys(X.TWISTS).length);
   assert.deepEqual(s.ends, {});
 });
@@ -481,11 +488,89 @@ test('the gaps and the open stretches are somewhere else from run to run, and ne
       for (const g of gaps) used.add(g);
       for (const s of strays) {
         assert.ok(!gaps.some(g => g.b > s.d - 9 && g.a < s.d + 62), `${road.id}, run ${n}: a gap where a creature is`);
-        assert.ok(!rows.some(r => r.d > s.d && r.d < s.d + 60), `${road.id}, run ${n}: a hurdle where a creature is`);
+        const near = rows.filter(r => r.d > s.d && r.d < s.d + 60);
+        assert.equal(near.length, n ? 2 : 0, `${road.id}, run ${n}: a creature should have company`);
+        assert.ok(
+          near.every(r => r.kinds.every(k => !k || k === 'low') && r.kinds.includes(null)),
+          `${road.id}, run ${n}: only low hurdles where a creature is, and a lane without one`,
+        );
       }
     }
     assert.ok(ways.size > 15, `${road.id} has only ${ways.size} sets of gaps in 40 runs`);
     assert.ok(starts.size > 35);
     assert.equal(used.size, road.gaps.length, 'every gap should be open in some run');
   }
+});
+
+test('the stronger Toast is, the faster the road, and it can still be run without a knock', () => {
+  const ranks = Object.fromEntries(Object.entries(UPGRADES).map(([k, u]) => [k, u.most])),
+    push = W.zeal(ranks);
+  assert.ok(push > 2);
+  for (const road of C.ROADS)
+    for (let n = 1; n < 40; n++) {
+      const run = new Dash(C.layOut(n, road, { push }), ranks, { ...KNOWS });
+      run.go();
+      while (run.state === 'running') {
+        helm(run);
+        run.step(1 / 60);
+      }
+      assert.deepEqual([run.state, run.knocks + run.saves], ['done', 0], `${road.id} ${n} at ${run.d.toFixed(0)}`);
+      assert.equal(run.caught.length, 3);
+    }
+});
+test('every road has a big moment of its own in its last third, from the second run on', () => {
+  const said = new Set();
+  for (const road of C.ROADS) {
+    assert.equal(C.layOut(0, road).big, null);
+    for (let n = 1; n < 40; n++) {
+      const { big, rows } = C.layOut(n, road);
+      assert.ok(big.d > 400 && big.d < 660, `${road.id} ${n}: ${big.d}`);
+      said.add(big.say);
+      const then = rows.filter(r => r.d >= big.d && !r.soft).slice(0, 6);
+      assert.ok(then.length >= 4);
+      if (road.extra)
+        assert.ok(then.filter(r => r.mark || r.kinds.includes(road.extra)).length >= 3, `${road.id} ${n}`);
+    }
+  }
+  assert.equal(said.size, C.ROADS.length);
+});
+test('a payment opens every road at once, and a stored record cannot claim one', () => {
+  assert.ok(C.ROADS.every(r => S.isOpen(S.parse(null, true), r.id)));
+  assert.equal(S.parse('{"v":1,"road":"nest"}', true).road, 'nest');
+  assert.ok(!S.isOpen(S.parse('{"v":1,"paid":true}'), 'vault'));
+});
+test('each road has three medals, each won and paid for once', () => {
+  const s = S.parse(null),
+    { run } = play(2);
+  for (const g of run.left) g.taken = true;
+  run.glints = run.left.length;
+  const before = s.glints,
+    got = S.settle(s, run);
+  assert.deepEqual([got.medals.length, got.given], [3, 150]);
+  assert.ok(s.glints >= before + run.worth + 150);
+  assert.deepEqual(S.settle(s, run).medals, []);
+  assert.equal(S.medalsOf(S.parse(JSON.stringify(s)), 'sunset').length, 3);
+  const hurt = S.parse(null);
+  run.saves = 1;
+  assert.ok(!S.settle(hurt, run).medals.some(m => m.bit === 1), 'a knock that a shell took is still a knock');
+});
+test("Today's Road stays what it was when another road opens", () => {
+  for (let i = 1; i < 30; i++) {
+    const s = S.parse(null),
+      date = 20270100 + i;
+    s.ends.sunset = 3;
+    const day = X.today(s, free, date);
+    X.pin(s, day);
+    s.all = 1;
+    assert.equal(X.today(s, free, date).road, day.road);
+    assert.equal(X.today(S.parse(JSON.stringify(s)), free, date).road, day.road);
+  }
+});
+test('no line of the story comes after what it leads up to, and the ending changes what is said and worn', () => {
+  const s = S.parse(null);
+  assert.notDeepEqual(tale('vault', 2, true), tale('vault', 2, true, { past: true }));
+  assert.notDeepEqual(tale('sunset', 1, false), tale('sunset', 1, false, { home: true }));
+  assert.ok(!W.owns(s, 'cape', 'dawn'));
+  s.ends.nest = 1;
+  assert.ok(W.owns(s, 'cape', 'dawn'));
 });
