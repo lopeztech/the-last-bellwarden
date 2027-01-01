@@ -6,6 +6,8 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z),
 const _p = V(),
   _l = V(),
   _a = V();
+/** held sideways on a phone, the menu covers the lower left, so the line-up stands further right */
+const PHONE = matchMedia('(max-height: 500px) and (orientation: landscape)');
 export class Director {
   constructor() {
     this.camera = new THREE.PerspectiveCamera(36, 16 / 9, 0.1, 900);
@@ -88,7 +90,9 @@ export class Director {
       this._sh = this.shift;
       this._as = asp;
       c.fov = F;
-      if (Math.abs(this.shift) > 0.002) c.setViewOffset(1000, 1000, this.shift * 1000, 0, 1000, 1000);
+      // three.js takes the camera's aspect from these numbers, so they must keep the screen's shape
+      const w = 1000 * asp;
+      if (Math.abs(this.shift) > 0.002) c.setViewOffset(w, 1000, this.shift * w, 0, w, 1000);
       else c.clearViewOffset();
       c.updateProjectionMatrix();
     }
@@ -120,17 +124,20 @@ export class Director {
   /** over the shoulder of the hero who is choosing */
   command(u) {
     const b = this.big,
-      h = u.home;
+      h = u.home,
+      phone = PHONE.matches;
     return b > 1
       ? {
           pos: v => v.set(h.x - 4.6, 2.5, h.z + 2.7 + Math.sin(this.time * 0.3) * 0.25),
           look: v => v.set(3.4, 3.1, h.z * 0.2 - 0.9),
           fov: 48,
+          shift: phone ? -0.12 : 0,
         }
       : {
-          pos: v => v.set(h.x - 4.3, 3.45, h.z + 1.9 + Math.sin(this.time * 0.3) * 0.22),
-          look: v => v.set(1.6, 0.55, h.z * 0.3 - 0.35),
+          pos: v => v.set(h.x - (phone ? 5.2 : 4.3), phone ? 3.9 : 3.45, h.z + 1.9 + Math.sin(this.time * 0.3) * 0.22),
+          look: v => v.set(1.6, phone ? 0.1 : 0.55, h.z * 0.3 - 0.35),
           fov: 40,
+          shift: phone ? -0.12 : 0,
         };
   }
   /** looking at one or more foes while targeting */

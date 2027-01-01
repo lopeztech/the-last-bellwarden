@@ -827,6 +827,57 @@ check('look at every arena', async page => {
   }
 });
 
+check(
+  'battle view on a phone keeps its shape and the foes in sight',
+  async page => {
+    await intoZone(page, 'overworld');
+    for (const size of ['normal', 'large']) {
+      await page.evaluate(size => {
+        document.documentElement.dataset.text = size;
+        document.documentElement.style.cssText = '--sl:59px;--sr:59px;--sb:20px';
+        document.body.dataset.device = 'touch';
+      }, size);
+      if (size === 'normal') {
+        await page.evaluate(() => {
+          G.flow.battle('field_mixed', {});
+        });
+        await simUntil(page, `G.battle.active && G.battle.ui.finish`, { limit: 90, what: 'the first turn' });
+      }
+      await sim(page, 1.5);
+      await page.waitForTimeout(700); // the cards slide in by the browser's clock, not the game's
+      const at = await page.evaluate(() => {
+        const box = q => document.querySelector(q).getBoundingClientRect(),
+          cards = ['.bt-menu', '.bt-tip', ...[1, 2, 3].map(i => `.bt-row:nth-child(${i})`)].map(q => [q, box(q)]),
+          hit = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1,
+          bad = [];
+        cards.forEach(([q, a], i) => {
+          for (const [r, b] of cards.slice(i + 1)) if (hit(a, b)) bad.push(`${q} covers ${r}`);
+          if (a.right > innerWidth - 50 || a.bottom > innerHeight) bad.push(`${q} is off the screen`);
+          for (const u of G.battle.units.values()) {
+            if (u.hero) continue;
+            const p = u.chest.project(G.battle.dir.camera),
+              x = ((p.x + 1) / 2) * innerWidth,
+              y = ((1 - p.y) / 2) * innerHeight;
+            if (x < 0 || x > innerWidth || y < 0 || y > innerHeight) bad.push(`${u.f.id} is out of view`);
+            if (hit(a, { left: x - 2, right: x + 2, top: y - 2, bottom: y + 2 })) bad.push(`${q} covers ${u.f.id}`);
+          }
+        });
+        return bad;
+      });
+      assert(!at.length, `with ${size} text: ${at.join('; ')}`);
+    }
+    await page.evaluate(() => D.tap('confirm')); // choosing a target moves the view sideways
+    await sim(page, 1);
+    const shape = await page.evaluate(() => {
+      const e = G.battle.dir.camera.projectionMatrix.elements;
+      return { moved: Math.abs(G.battle.dir.shift), off: e[5] / e[0] / (innerWidth / innerHeight) };
+    });
+    assert(shape.moved > 0.02, 'the view should have moved aside for the target');
+    assert(Math.abs(shape.off - 1) < 0.02, `the battle is stretched ${shape.off.toFixed(2)} times`);
+  },
+  PHONE,
+);
+
 // Fights run back to back in one visit, as they do in play, which also shows whether one leaves a mess for the next.
 const below = id => ['undercroft', 'boss'].includes(ENCOUNTERS[id].arena);
 for (const zone of ['overworld', 'undercroft'])
