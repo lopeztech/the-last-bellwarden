@@ -1,7 +1,8 @@
 // Packs the game for release into dist/: one script and one stylesheet in place of over a hundred files, with nothing fetched from anywhere else.
 //   node tools/build.mjs          for the apps and the desktop download
 //   node tools/build.mjs --page   for a web page whose host adds scripts of its own, so without the content policy
-// The source still runs as it is, without this step. Paths matter: the script sits two folders deep, as src/core/ does, so that ../../assets/ is right in both.
+// The source still runs as it is, without this step. Each version has a folder of its own, so a browser can never run an old copy after an update.
+// Paths matter: the script sits two folders deep, as src/core/ does, so that ../../assets/ is right in both.
 import { build, transform } from 'esbuild';
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -22,7 +23,8 @@ const release = {
 };
 const page = process.argv.includes('--page'),
   OUT = join(ROOT, 'dist'),
-  APP = join(OUT, 'app', 'js'),
+  HOME = `app/${VERSION}`,
+  APP = join(OUT, HOME),
   at = (...p) => join(ROOT, ...p);
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(APP, { recursive: true });
@@ -70,10 +72,10 @@ const policy =
 let out = html
   .replace(/<link rel="stylesheet"[^>]*>\n/g, '')
   .replace(/<script type="importmap">[\s\S]*?<\/script>\n/, '')
-  .replace(/<script type="module" src="[^"]+">/, '<script type="module" src="./app/js/game.js">');
+  .replace(/<script type="module" src="[^"]+">/, `<script type="module" src="./${HOME}/game.js">`);
 out = out.replace(
   '</head>',
-  `<link rel="stylesheet" href="./app/js/game.css">\n<link rel="modulepreload" href="./app/js/game.js">\n${art.map(f => `<link rel="preload" as="fetch" crossorigin href="./assets/${f}">`).join('\n')}\n</head>`,
+  `<link rel="stylesheet" href="./${HOME}/game.css">\n<link rel="modulepreload" href="./${HOME}/game.js">\n${art.map(f => `<link rel="preload" as="fetch" crossorigin href="./assets/${f}">`).join('\n')}\n</head>`,
 );
 if (!page)
   out = out.replace(
