@@ -9,7 +9,7 @@ import { wayOf } from '../../src/ui/swipes.js';
 import { tale } from '../../src/world/dash/tales.js';
 import { helm } from './dashbot.mjs';
 
-const KNOWS = { side: true, jump: true, roll: true, log: true, blade: true };
+const KNOWS = { side: true, jump: true, roll: true, log: true, blade: true, strike: true };
 const play = (n, { road, ranks, steer = helm, learned = { ...KNOWS } } = {}) => {
   const run = new Dash(C.layOut(n, road), ranks, learned),
     saw = [];
@@ -168,6 +168,28 @@ test('a blade is over its own lane when the runner arrives, and nowhere near the
         assert.equal(run.knocks, lane === hit ? 1 : 0, `a blade for lane ${hit}, standing in ${lane}`);
       }
     }
+});
+test('lightning marks the lane the runner is in, gives time to leave it, and leaves one beside it free', () => {
+  for (const mark of ['one', 'two'])
+    for (const lane of [0, 1, 2])
+      for (const way of [-1, 1])
+        for (const moves of [false, true]) {
+          const rows = [{ d: 50, kinds: [null, null, null], way, mark, lane: 1 }],
+            run = new Dash({ ...C.layOut(3, C.ROADS[3]), rows }, {}, { ...KNOWS }),
+            saw = [];
+          run.go();
+          run.lane = lane;
+          let warned = 0;
+          while (run.d < 52) {
+            saw.push(...run.step(1 / 60).map(n => n.what));
+            if (run.rows[0].aimed && run.d < 50) warned += 1 / 60;
+            if (warned > 0.5 && moves && run.lane === lane) run.act(run.rows[0].lane < lane ? 'left' : 'right');
+          }
+          assert.ok(warned > 1, `only ${warned.toFixed(2)} s of warning`);
+          assert.equal(run.rows[0].kinds.filter(Boolean).length, mark === 'two' ? 2 : 1);
+          assert.equal(run.knocks, moves ? 0 : 1, `lane ${lane}, ${mark}, ${moves ? 'moving' : 'standing still'}`);
+          assert.ok(saw.indexOf('mark') < saw.indexOf('strike') && saw.includes('mark'));
+        }
 });
 test('a swipe is told by its longer side, and winning and losing have lines of their own', () => {
   assert.deepEqual(

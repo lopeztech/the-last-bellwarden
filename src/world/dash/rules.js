@@ -1,6 +1,6 @@
 // The rules of the Sky Run: lanes, jumping, rolling, knocks, the dragon behind and the strays ahead. Pure state, no drawing.
 import { clamp, damp } from '../../core/ctx.js';
-import { LANE, FINISH, START, GIFTS, giftOf, offOf, pace } from './course.js';
+import { LANE, FINISH, START, GIFTS, giftOf, offOf, pace, WARN } from './course.js';
 
 const JUMP = 9.8,
   FALL = 30,
@@ -17,7 +17,8 @@ const NEAR = 9; // seconds she stays close after a knock
 const HEED = 4.6, // a lesson is given this far before what it is about, and the run stands still here until it is done
   HALT = 1.8;
 /** What each kind of hurdle teaches */
-const TEACHES = { wall: 'side', low: 'jump', bar: 'roll', log: 'log', blade: 'blade' };
+const TEACHES = { wall: 'side', low: 'jump', bar: 'roll', log: 'log', blade: 'blade', strike: 'strike' };
+const FALLS = 2.4; // lightning comes down when he is this near
 
 /** What the player may choose after a run, and what each step of it does */
 export const UPGRADES = {
@@ -45,7 +46,7 @@ export class Dash {
       behind: BEHIND.far,
     });
     this.left = course.glints.map(g => ({ ...g, taken: false }));
-    this.rows = course.rows.map(r => ({ ...r, broken: [false, false, false], met: false }));
+    this.rows = course.rows.map(r => ({ ...r, kinds: [...r.kinds], broken: [false, false, false], met: false }));
     this.strays = course.strays.map(s => ({ ...s, state: 'waiting', off: (s.lane - 1) * LANE, hop: 0, turn: 0 }));
     this.news = [];
   }
@@ -99,12 +100,28 @@ export class Dash {
       to = this.lane + (a === 'left' ? -1 : a === 'right' ? 1 : 0);
     if (this.lesson !== 'side') {
       const step = to !== this.lane && to >= 0 && to < 3,
-        also = (this.lesson === 'log' && (step || a === 'jump')) || (this.lesson === 'blade' && step);
+        also = (this.lesson === 'log' && (step || a === 'jump')) || (['blade', 'strike'].includes(this.lesson) && step);
       if (a !== this.lesson && !also) return false;
     } else if (to === this.lane || to < 0 || to > 2) return false;
     else if (r.kinds[to] === 'wall') return Math.abs(r.lane - to) < Math.abs(r.lane - this.lane); // one lane nearer to the way through
     this.lesson = null;
     return true;
+  }
+  /** Lightning takes aim at the lane he is in, and later in a run at one more, and always leaves the lane beside him free */
+  #mark(r, ahead) {
+    if (!r.aimed) {
+      r.aimed = true;
+      const me = this.lane;
+      r.lane = me === 1 ? 1 + r.way : 1;
+      r.kinds.forEach((_, i) => {
+        if (i === me || (r.mark === 'two' && i !== r.lane)) r.kinds[i] = 'strike';
+      });
+      this.#tell('mark', { row: r });
+    }
+    if (!r.struck && ahead < FALLS) {
+      r.struck = true;
+      this.#tell('strike', { row: r });
+    }
   }
   /** Stops for whoever has yet to learn what the row ahead needs, and is not already doing it */
   #teach(r, ahead) {
@@ -174,14 +191,21 @@ export class Dash {
   #rows() {
     for (const r of this.rows) {
       const ahead = r.d - this.d;
-      if (ahead > 14) break;
+      if (ahead > WARN) break;
+      if (r.mark) this.#mark(r, ahead);
       this.#teach(r, ahead);
       if (ahead < -0.45 && !r.met) {
         r.met = true;
         // getting past unhurt is what shows that it is understood
         const what =
           TEACHES[r.kinds[this.lane]] ??
-          (r.kinds.includes('log') ? 'log' : r.kinds.includes('blade') ? 'blade' : r.kinds.includes('wall') && 'side');
+          (r.kinds.includes('log')
+            ? 'log'
+            : r.kinds.includes('blade')
+              ? 'blade'
+              : r.mark
+                ? 'strike'
+                : r.kinds.includes('wall') && 'side');
         if (what && this.safe <= 0 && !r.broken.some(Boolean)) this.learned[what] = true;
       }
       // Toast's fire reaches a little way ahead

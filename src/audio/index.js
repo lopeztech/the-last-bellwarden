@@ -60,6 +60,9 @@ const RUN_SFX = [
   'dragon_fire',
   'dragon_wing',
   'dragon_burst',
+  'lumen_bolt',
+  'volt',
+  'thunder',
 ];
 const ZONE_TRACKS = new Set(['village', 'field', 'skystair', 'dungeon']),
   NOOP = { stop() {}, set() {}, playing: false },

@@ -225,9 +225,9 @@ await packed('dist', UPRIGHT, 30, async ({ page, is, until, start }) => {
   is(kept?.runs === 1, `the run was kept as ${JSON.stringify(kept)}`);
   is(await page.evaluate(() => !localStorage.getItem('bellfall.save.v1')), 'the run wrote an adventure save');
   // every road finds its art in the package
-  for (const road of ['meadow', 'vault']) {
+  for (const road of ['meadow', 'vault', 'storm']) {
     await page.evaluate(road => {
-      const ends = { sunset: 3, meadow: 3 };
+      const ends = { sunset: 3, meadow: 3, vault: 3 };
       localStorage.setItem('bellfall.dash.v1', JSON.stringify({ v: 1, runs: 9, road, ends }));
       document.querySelector('.dpick')?.click();
       G.flow.goto('dash').catch(e => console.error(e));

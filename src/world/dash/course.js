@@ -112,6 +112,29 @@ export const ROADS = [
       { a: 562, b: 624 },
     ],
   }),
+  new Road({
+    id: 'storm',
+    name: 'Night Storm',
+    seed: 150000,
+    quick: 1.5,
+    extra: 'strike',
+    turn: d => 0.36 * Math.sin(d / 58 + 1.7) + 0.18 * Math.sin(d / 26),
+    rise: d => 0.03 * d + 2 * Math.sin(d / 38 + 2),
+    gaps: [
+      { a: 116, b: 120 },
+      { a: 228, b: 232.4 },
+      { a: 304, b: 308.4 },
+      { a: 424, b: 428.6 },
+      { a: 492, b: 496.6 },
+      { a: 630, b: 634.6 },
+      { a: 720, b: 724.6 },
+    ],
+    meetings: [
+      { a: 150, b: 212 },
+      { a: 340, b: 402 },
+      { a: 556, b: 618 },
+    ],
+  }),
 ];
 export const roadOf = id => ROADS.find(r => r.id === id) ?? ROADS[0];
 
@@ -120,6 +143,8 @@ const ROLL = 0.21,
   VERGE = 6.2; // where it waits, and where it comes to rest
 /** A blade swings over all three lanes, once in so many units of the run, and is over its own lane just as the runner gets there */
 const SWING = 26;
+/** Lightning marks its lanes when the runner is this near, and not before: it aims at the lane they are in, so nobody can know it ahead */
+export const WARN = 19;
 /** How far right of the middle whatever fills lane i of a row is, with the runner `ahead` units short of it */
 export function offOf(r, i, ahead) {
   const own = (i - 1) * LANE;
@@ -148,7 +173,7 @@ const FAMILY = [
 ];
 export const giftOf = id => FAMILY.find(([, ids]) => ids.includes(id))[0];
 
-/** low: jump it. bar: roll under it. wall: go round it. log: jump it, or be elsewhere when it arrives. blade: be elsewhere. */
+/** low: jump it. bar: roll under it. wall: go round it. log: jump it, or be elsewhere when it arrives. blade: be elsewhere. strike: see WARN. */
 const row = (d, kinds, lane) => ({ d, kinds, lane });
 const all = k => [k, k, k];
 
@@ -161,7 +186,8 @@ export function layOut(run, road = ROADS[0]) {
   let lane = 1;
   const first = !run && road === ROADS[0];
   if (first) rows.push(row(42, [null, 'wall', null], 2), row(64, all('low'), 2), row(87, all('bar'), 2));
-  if (!run && extra) rows.push({ ...row(46, [null, extra, null], 2), way: 1 });
+  if (!run && extra)
+    rows.push({ ...row(46, [null, extra === 'strike' ? null : extra, null], 2), way: 1, mark: extra === 'strike' });
   let d = first ? 124 : run || !extra ? 40 : 70,
     last = '';
   while (d < FINISH - 24) {
@@ -180,7 +206,8 @@ export function layOut(run, road = ROADS[0]) {
       k < 0.3 - 0.2 * climb(run) ? ['split', 'split', 'low', 'bar'] : ['split', 'low', 'bar', 'door', 'door', 'mixed'];
     if (extra) choice.push(extra, extra, extra);
     let what = R.pick(choice),
-      way;
+      way,
+      mark = false;
     if (what === last) what = 'split';
     last = what;
     const kinds = [null, null, null],
@@ -199,6 +226,9 @@ export function layOut(run, road = ROADS[0]) {
       kinds[1] = R.pick(['low', 'bar']);
       kinds[2] = R.pick(['low', 'bar', 'wall']);
       if (kinds[lane] === 'wall') lane = 1;
+    } else if (what === 'strike') {
+      mark = k > 0.35 ? 'two' : 'one';
+      way = R.pick([-1, 1]);
     } else if (what === 'blade') {
       const hit = R.pick([0, 1, 2].filter(l => l !== to));
       lane = to;
@@ -215,7 +245,7 @@ export function layOut(run, road = ROADS[0]) {
       kinds[hit] = extra;
       if (hit === 1 && k > 0.3) kinds[2 - lane] = 'wall';
     } else kinds.fill(what);
-    rows.push({ ...row(d, kinds, lane), way });
+    rows.push({ ...row(d, kinds, lane), way, mark });
     d += pace(d, run, road) * ((run ? 1.3 : 1.55) - 0.3 * k - 0.16 * climb(run)) * R.range(0.95, 1.15);
   }
   rows.sort((a, b) => a.d - b.d);
@@ -224,7 +254,7 @@ export function layOut(run, road = ROADS[0]) {
     for (let i = -2; i <= 2; i++)
       glints.push({ d: mid + i * 1.5, off: (l - 1) * LANE, h: low ? 0.55 : 0.9 + lift * (1 - (i * i) / 5) });
   };
-  for (const r of rows) line(r.d, r.lane, r.kinds[r.lane] === 'low' ? 1.25 : 0, r.kinds[r.lane] === 'bar');
+  for (const r of rows) if (!r.mark) line(r.d, r.lane, r.kinds[r.lane] === 'low' ? 1.25 : 0, r.kinds[r.lane] === 'bar');
   for (const g of GAPS) {
     const before = rows.filter(r => r.d < g.a).at(-1);
     line((g.a + g.b) / 2, before?.lane ?? 1, 1.25);

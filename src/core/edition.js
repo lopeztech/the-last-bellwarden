@@ -9,6 +9,7 @@ import { note } from './trouble.js';
 const KEY = 'bellfall.owned.v1'; // so the game opens without a network
 const PAID = new Set([
   'undercroft', // and the ending that follows it
+  'dash:storm',
   'dash:vault', // the roads of the Sky Run above the meadow
 ]);
 /** Where someone wakes if their save is in a part they do not own, as after a refund */

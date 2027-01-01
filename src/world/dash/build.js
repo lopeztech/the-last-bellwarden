@@ -1,6 +1,6 @@
 // The place the Sky Run goes through, and the things on it. Built from the same stones as the rest of the islands.
 import * as THREE from 'three';
-import { G, rng } from '../../core/ctx.js';
+import { G, rng, clamp } from '../../core/ctx.js';
 import { createTerrainMaterial, createRockMaterial } from '../../gfx/terrain.js';
 import { createTrees, createPlants } from '../../gfx/foliage.js';
 import { createMurk, createDistantIslands, createClouds } from '../../gfx/sky.js';
@@ -9,7 +9,7 @@ import { Batch, M4, at as move, merge, paint, tint } from '../overworld/util.js'
 import { archPanel, stoneBlock, voussoirs, bunting, C } from '../overworld/shapes.js';
 import { isletGeometry } from '../overworld/skystair.js';
 import { glows } from '../overworld/ambient.js';
-import { HALF, LANE, LENGTH, FINISH, offOf } from './course.js';
+import { HALF, LANE, LENGTH, FINISH, WARN, offOf } from './course.js';
 
 const HUNG = 11.5; // the strings of flags: above the camera also when it is at its highest, or they would hide the road
 export const HANG = 11.6; // how high above the road a blade swings from
@@ -88,7 +88,7 @@ export function paving(B, road, tone = BRIDGE_STONE) {
     for (const d of [g.a - 0.2, g.b + 0.2])
       B.geo(stoneBlock(HALF * 2, 0.16, 0.34, 0, 0.02, 0, 0, C.brass, C.brassHi, d, 0.04), stand(d), paint(), loose);
 }
-function viaduct(B, road) {
+export function viaduct(B, road) {
   const { stand } = placing(road);
   const span = 17;
   for (let d = FROM, i = 0; d < LENGTH - span; d += span, i++) {
@@ -256,12 +256,13 @@ export const SHAPES = {
     ]),
 };
 /** shapes: {kind: a function that builds it}. The place may have its own look for each kind. */
-export function hurdles(zone, road, shapes = SHAPES) {
+/** paints: materials for the kinds that are not plainly painted */
+export function hurdles(zone, road, shapes = SHAPES, paints = {}) {
   const parts = {},
     { spot, stand } = placing(road);
   for (const [k, f] of Object.entries(shapes)) {
-    const m = (parts[k] = new THREE.InstancedMesh(f(), paint(), 160));
-    m.castShadow = m.receiveShadow = true;
+    const m = (parts[k] = new THREE.InstancedMesh(f(), paints[k]?.() ?? paint(), 160));
+    m.castShadow = m.receiveShadow = !paints[k];
     m.frustumCulled = false;
     m.count = 0;
     zone.root.add(m);
@@ -280,7 +281,12 @@ export function hurdles(zone, road, shapes = SHAPES) {
         if (d === -99 || (r.d > d - 12 && r.d < d + 130))
           r.kinds.forEach((k, i) => {
             if (!k || r.broken[i]) return;
-            if (k !== 'log' && k !== 'blade') return parts[k].setMatrixAt(n[k]++, stand(r.d, (i - 1) * LANE));
+            if (!['log', 'blade', 'strike'].includes(k))
+              return parts[k].setMatrixAt(n[k]++, stand(r.d, (i - 1) * LANE));
+            if (k === 'strike') {
+              const s = 1 - 0.3 * clamp((r.d - d) / WARN);
+              return parts[k].setMatrixAt(n[k]++, stand(r.d, (i - 1) * LANE).scale(_s.setScalar(s)));
+            }
             const off = offOf(r, i, r.d - d);
             if (k === 'blade') {
               _e.set(0, road.heading(r.d), Math.asin(off / (HANG - 1)), 'YXZ');
