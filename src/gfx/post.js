@@ -1,9 +1,18 @@
 // OWNER: graphics. Screen passes: bloom, sun shafts, depth of field, final grade, and the scene wipes (shatter, iris, fade).
 import * as THREE from 'three';
 import { MipmapBlurPass, EffectPass, SMAAEffect, SMAAPreset, EdgeDetectionMode } from 'postprocessing';
-import { N8AOPostPass } from 'n8ao';
 import { G, rng, clamp } from '../core/ctx.js';
 import { U } from './materials.js';
+/** Soft shadows in corners. Only the two upper tiers draw them, so phones, which never use those, are spared the download. */
+let AOPass = null,
+  asked = null;
+export const loadAO = () =>
+  (asked ??= import('n8ao').then(
+    m => {
+      AOPass = m.N8AOPostPass;
+    },
+    e => console.warn('no soft shadows', e), // the game looks a little flatter without them, and plays the same
+  ));
 const VS = 'varying vec2 vUv; void main(){ vUv = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }';
 const tri = new THREE.BufferGeometry();
 tri.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
@@ -127,8 +136,9 @@ export class Post {
   }
   setAO(scene, camera, on) {
     if (!on) return;
+    if (!AOPass) return void loadAO();
     if (!this.ao) {
-      const a = (this.ao = new N8AOPostPass(scene, camera, this.w, this.h));
+      const a = (this.ao = new AOPass(scene, camera, this.w, this.h));
       a.autoDetectTransparency = false;
       const c = a.configuration;
       c.halfRes = true;

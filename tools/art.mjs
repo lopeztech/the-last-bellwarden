@@ -11,6 +11,21 @@ const io = new NodeIO()
   .registerExtensions(ALL_EXTENSIONS)
   .registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
 
+/** The moves the release keeps. The knight's code also names those of the adventure, which nobody can make there.
+ *  tools/test/clips.test.mjs fails if the run asks for one that is not here. */
+export const RUN_CLIPS = [
+  'Cheer',
+  'Death_A',
+  'Dodge_Forward',
+  'Hit_A',
+  'Idle',
+  'Jump_Idle',
+  'Jump_Land',
+  'Jump_Start',
+  'Running_A',
+  'Walking_A',
+];
+
 /** Disposes of whatever nothing points at any more: meshes first, then what they were made of */
 function sweep(root) {
   const lists = ['listMeshes', 'listSkins', 'listMaterials', 'listTextures', 'listAccessors'];
@@ -26,8 +41,8 @@ function drop(node) {
 }
 
 /** Rewrites the models in `assets` to hold only what `code` names. Returns what is left.
- *  cast: the only characters to keep, for a package where the code still names others. Skeletons take their moves and weapons with them. */
-export async function trimArt(assets, code, { cast } = {}) {
+ *  cast: the only characters to keep, for a package where the code still names others. Skeletons take their moves and weapons with them. *  clips: the only moves to keep, in the same way. */
+export async function trimArt(assets, code, { cast, clips } = {}) {
   const named = new Set([...code.matchAll(/(["'`])([\w-]+)\1/g)].map(m => m[2])),
     bare = new Set([...code.matchAll(/[{,]([A-Za-z_]\w*):/g)].map(m => m[1])), // a minified table writes its names without quotes
     bones = !cast || cast.some(c => c.startsWith('skel')),
@@ -73,7 +88,7 @@ export async function trimArt(assets, code, { cast } = {}) {
     const p = `chars/anims_${rig}.json`,
       doc = await open(p);
     for (const a of doc.getRoot().listAnimations()) {
-      if (used(a.getName())) {
+      if (clips ? clips.includes(a.getName()) : used(a.getName())) {
         left.clips++;
         continue;
       }

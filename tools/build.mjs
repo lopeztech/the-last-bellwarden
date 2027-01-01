@@ -6,8 +6,8 @@
 // Paths matter: the script sits two folders deep, as src/core/ does, so that ../../assets/fonts/ is right in both.
 import { build, transform } from 'esbuild';
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-import { trimArt } from './art.mjs';
+import { basename, join, resolve } from 'node:path';
+import { RUN_CLIPS, trimArt } from './art.mjs';
 import { ROOT, entry, html, importMap } from './page.mjs';
 import { VERSION } from '../src/version.js';
 
@@ -49,6 +49,19 @@ const runOnly = {
     }));
   },
 };
+// Only one part is fetched apart from the rest: the soft shadows, which phones never draw. Every other import() is packed in place.
+const inPlace = {
+  name: 'in-place',
+  setup(b) {
+    b.onLoad({ filter: /src[\\/].*\.js$/ }, a => ({
+      contents: readFileSync(a.path, 'utf8').replace(
+        /\bimport\(('\.[^']+')\)/g,
+        'Promise.resolve().then(() => require($1))',
+      ),
+      loader: 'js',
+    }));
+  },
+};
 /** The characters of the release. Everybody else in it is built by code. */
 const CAST = ['knight'];
 const page = process.argv.includes('--page'),
@@ -71,12 +84,24 @@ const common = {
 const made = await build({
   ...common,
   entryPoints: [resolve(ROOT, entry)],
-  outfile: join(APP, 'game.js'),
+  outdir: APP,
+  entryNames: 'game',
+  chunkNames: '[name]-[hash]',
+  splitting: true,
   format: 'esm',
-  plugins: [importMap, release, ...(page ? [] : [runOnly])],
+  plugins: [importMap, release, ...(page ? [] : [runOnly]), inPlace],
   keepNames: false,
   metafile: true,
 });
+/** The scripts that game.js cannot start without */
+const scripts = readdirSync(APP).filter(f => f.endsWith('.js')),
+  first = Object.entries(made.metafile.outputs)
+    .find(([f]) => f.endsWith('/game.js'))[1]
+    .imports.filter(i => i.kind === 'import-statement')
+    .map(i => basename(i.path)),
+  code = scripts.map(f => readFileSync(join(APP, f), 'utf8')).join('\n');
+if (scripts.length !== first.length + 2)
+  throw new Error(`there should be one script to fetch later, and there are these: ${scripts.join(', ')}`);
 if (!page) {
   // src/adventure.js names every part of the adventure. None of them may have come in by another way.
   const parts = [...readFileSync(at('src/adventure.js'), 'utf8').matchAll(/(?:from |import\()'\.\/([^']+)'/g)].map(
@@ -103,7 +128,7 @@ if (page)
 for (const f of ['dsp.js', 'sfxdefs.js']) cpSync(at('src/audio', f), join(APP, f));
 cpSync(at('assets/fonts'), join(OUT, 'assets/fonts'), { recursive: true });
 for (const f of ['chars', 'kits', 'manifest.json']) cpSync(at('assets', f), join(APP, 'art', f), { recursive: true });
-const left = await trimArt(join(APP, 'art'), readFileSync(join(APP, 'game.js'), 'utf8'), page ? {} : { cast: CAST });
+const left = await trimArt(join(APP, 'art'), code, page ? {} : { cast: CAST, clips: RUN_CLIPS });
 
 const kept = JSON.parse(readFileSync(join(APP, 'art/manifest.json'), 'utf8')),
   art = [
@@ -120,7 +145,7 @@ let out = html
   .replace(/<script type="module" src="[^"]+">/, `<script type="module" src="./${HOME}/game.js">`);
 out = out.replace(
   '</head>',
-  `<link rel="stylesheet" href="./${HOME}/game.css">\n<link rel="modulepreload" href="./${HOME}/game.js">\n${art.map(f => `<link rel="preload" as="fetch" crossorigin href="./${HOME}/art/${f}">`).join('\n')}\n</head>`,
+  `<link rel="stylesheet" href="./${HOME}/game.css">\n${['game.js', ...first].map(f => `<link rel="modulepreload" href="./${HOME}/${f}">`).join('\n')}\n${art.map(f => `<link rel="preload" as="fetch" crossorigin href="./${HOME}/art/${f}">`).join('\n')}\n</head>`,
 );
 if (!page) out = out.replace(/<meta name="claude:search"[^>]*>\n/, ''); // it speaks of the adventure, and only the web page's host reads it
 if (!page)
@@ -147,5 +172,5 @@ const files = readdirSync(OUT, { recursive: true })
   size = f => statSync(f).size,
   mb = n => (n / 1048576).toFixed(1);
 console.log(
-  `Built ${VERSION}: ${files.length} files, ${mb(files.reduce((n, f) => n + size(f), 0))} MB, of which the script is ${mb(size(join(APP, 'game.js')))} MB. The art keeps ${left.props} props and ${left.clips} animations.`,
+  `Built ${VERSION}: ${files.length} files, ${mb(files.reduce((n, f) => n + size(f), 0))} MB, of which the script is ${mb(code.length)} MB. The art keeps ${left.props} props and ${left.clips} animations.`,
 );

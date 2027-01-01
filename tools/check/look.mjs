@@ -28,7 +28,8 @@ export const ARENAS = { meadow: 'field_mixed', sky: 'marshal', undercroft: 'cryp
 
 /** Draws one frame and returns what it cost, how it measures and the picture itself */
 export const photograph = page =>
-  page.evaluate(() => {
+  page.evaluate(async () => {
+    await G.gfx.whole();
     // The first frame after a jump redraws everything, so it does not count. Light redraws shadows every second frame, so take the dearer of two.
     G.draw();
     let calls = 0,

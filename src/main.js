@@ -265,7 +265,7 @@ async function boot() {
       frame(dt);
     };
     requestAnimationFrame(loop);
-    await checkOwned();
+    await Promise.all([checkOwned(), G.gfx.whole()]);
     document.body.classList.add('upright'); // the title can be read either way up
     document.getElementById('boot').remove();
     G.ready = true;
