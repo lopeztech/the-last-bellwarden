@@ -639,6 +639,48 @@ check('explore how each kind of foe comes at Bram', async page => {
   assert(!r.caught && r.saw.includes('lunge'), `a step aside did not avoid the charge: ${r.saw}`);
 });
 
+check('explore the vows on the Party page', async page => {
+  await intoZone(page, 'overworld');
+  await page.setViewportSize(PHONE.viewport);
+  const told = await page.evaluate(async () => {
+    for (const m of G.state.party) m.level = 6;
+    G.flow.tellVows();
+    G.flow.tellVows(); // once is enough
+    await G.sim(0.3);
+    const n = document.querySelector('#ui').textContent.split('can make a vow').length - 1;
+    G.ui.openMenu('party');
+    await G.sim(1);
+    return n;
+  });
+  assert(told === 1, `the player was told ${told} times`);
+  const r = await page.evaluate(async () => {
+    const pick = async v => {
+      document.querySelector(`[data-vow="${v}"]`).click();
+      await G.sim(0.2);
+    };
+    const might = () =>
+      +[...document.querySelectorAll('.st')].find(e => /Might/.test(e.textContent)).lastChild.textContent;
+    const a = might();
+    await pick('3-1');
+    const b = might();
+    await pick('3-0');
+    return [
+      a,
+      b,
+      might(),
+      document.querySelectorAll('.vow').length,
+      document.querySelectorAll('.vow[aria-pressed=true]').length,
+    ];
+  });
+  assert(r[1] === r[0] + 3 && r[2] === r[0] && r[3] === 4 && r[4] === 1, `vows did not take: ${r}`);
+  await page.evaluate(async () => {
+    const card = document.querySelector('.mcard');
+    card.scrollTop = 250;
+    await G.sim(0.2);
+  });
+  await page.screenshot({ path: `${OUT}/vows.png` });
+});
+
 check('explore springs and the Chimes page', async page => {
   await intoZone(page, 'overworld');
   const r = await page.evaluate(async () => {

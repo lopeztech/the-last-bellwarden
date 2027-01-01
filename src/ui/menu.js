@@ -8,6 +8,7 @@ import { QUESTS, QUEST_ORDER, FAVOURS, objective } from '../data/quests.js';
 import { save } from '../data/state.js';
 import { drawMap } from './map.js';
 import * as S from '../data/strays.js';
+import { VOWS, VOW_LEVELS, reached, takeVow, waiting } from '../data/vows.js';
 import { ENEMIES } from '../data/encounters.js';
 import { strayEl } from './stage.js';
 const TABS = [
@@ -279,6 +280,7 @@ class Menu {
               h('div', h('small', 'Resonance'), h('b', sig.name), h('p', sig.desc)),
             )
           : null,
+        ...this.vows(m),
         h(
           'div.xp',
           h('span', xp.need ? `${fmt(xp.need - xp.into)} XP to level ${m.level + 1}` : 'Highest level'),
@@ -286,6 +288,46 @@ class Menu {
         ),
       ),
     );
+  }
+
+  /** two promises at each level that gives one; tap to take or change */
+  vows(m) {
+    const next = VOW_LEVELS.find(l => l > m.level),
+      left = waiting(m);
+    return [
+      h('h3.vowh', left ? `Vows: ${left} to choose` : 'Vows'),
+      ...reached(m).map(l =>
+        h(
+          'div.vows',
+          ...VOWS[m.id][l].map((v, i) => {
+            const on = m.vows?.[l] === i;
+            return h(
+              'button.vow',
+              {
+                nav: true,
+                'data-vow': `${l}-${i}`,
+                'aria-pressed': String(on),
+                onclick: () => {
+                  if (!takeVow(m, l, i)) return;
+                  const s = P.memberStats(m);
+                  m.hp = Math.min(m.hp, s.hpMax);
+                  m.mp = Math.min(m.mp, s.mpMax);
+                  G.audio.play('ui_confirm', { pitch: 1.2 });
+                  const card = this.body.querySelector('.mcard').scrollTop;
+                  this.render();
+                  this.body.querySelector('.mcard').scrollTop = card;
+                  this.refocus(`[data-vow="${l}-${i}"]`);
+                },
+              },
+              h('b', v.name),
+              h('p', v.desc),
+              h('div.sl', { html: statLine(v.stats) }),
+            );
+          }),
+        ),
+      ),
+      next ? h('p.vown', `${reached(m).length ? 'The next' : 'The first'} vow comes at level ${next}.`) : null,
+    ];
   }
 
   gear() {
@@ -677,7 +719,7 @@ class Menu {
             ...(s
               ? [
                   h('span', 'Level'),
-                  h('b', s.level >= S.GROWN ? `${s.level}, grown` : `${s.level}, grows up at ${S.GROWN}`),
+                  h('b', [s.level, S.stageName(s.level), S.nextStage(s.level)].filter(Boolean).join(', ')),
                   next ? h('span', 'Next') : null,
                   next ? h('b', `${next} XP`) : null,
                   h('span', 'Gift'),

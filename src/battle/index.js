@@ -4,7 +4,7 @@ import { G, clamp, ease, tween, wait } from '../core/ctx.js';
 import { HEROES, ELEMENTS, gainXp, gainAp } from '../data/party.js';
 import { ENCOUNTERS, ENEMIES } from '../data/encounters.js';
 import { addGlints, addItem } from '../data/state.js';
-import { CALL_TURNS, canBefriend, companion, meet, strayXp } from '../data/strays.js';
+import { CALL_TURNS, canBefriend, companion, meet, shareXp } from '../data/strays.js';
 import { Combat } from './core.js';
 import { Unit } from './stage.js';
 import { Director } from './director.js';
@@ -650,12 +650,12 @@ export class Battle {
     }
     c.commit(true);
     const r = c.rewards();
+    const up = shareXp(r.xp);
     if (this.friend) {
-      const up = strayXp(this.friend, r.xp);
       if (up)
         this.ui.caption(
           up.grew
-            ? `${ENEMIES[this.friend.id].name} has grown up!`
+            ? `${ENEMIES[this.friend.id].name} ${up.grew === 'elder' ? 'is an elder now' : 'has grown up'}!`
             : `${ENEMIES[this.friend.id].name} is now level ${up.level}`,
           { sec: 2.4 },
         );

@@ -6,6 +6,12 @@ import { xpFor, MAX_LEVEL } from './party.js';
 
 /** level at which a stray grows up: bigger, and its gift is stronger */
 export const GROWN = 8;
+/** and this is when it has seen everything: its gift is stronger again */
+export const ELDER = 14;
+const stage = level => (level >= ELDER ? 2 : level >= GROWN ? 1 : 0);
+export const stageName = level => ['young', 'grown', 'elder'][stage(level)];
+/** What to look forward to, or '' */
+export const nextStage = level => ['grows up at ' + GROWN, 'an elder at ' + ELDER, ''][stage(level)];
 /** hero turns before a companion can answer a call */
 export const CALL_TURNS = 3;
 
@@ -106,12 +112,18 @@ export const meet = id => {
 };
 export const met = id => (G.state.bestiary[id]?.seen ?? 0) > 0;
 
-/** Experience for a stray. Returns {level, grew} when it went up. */
+/** After a fight the one that walks with the party learns from all of it, and the rest hear about it. Returns what strayXp does for the first. */
+export function shareXp(n) {
+  const pal = companion();
+  for (const s of G.state.strays) if (s !== pal) strayXp(s, Math.round(n / 2));
+  return pal ? strayXp(pal, n) : null;
+}
+/** Experience for a stray. Returns {level, grew} when it went up; grew is the stage it reached, or null. */
 export function strayXp(s, n) {
   const before = s.level;
   s.xp += n;
   while (s.level < MAX_LEVEL && s.xp >= xpFor(s.level + 1)) s.level++;
-  return s.level > before ? { level: s.level, grew: before < GROWN && s.level >= GROWN } : null;
+  return s.level > before ? { level: s.level, grew: stage(s.level) > stage(before) ? stageName(s.level) : null } : null;
 }
 /** A befriended creature comes home. A second of the same kind teaches the first what it knows. */
 export function keepStray(id, level) {
@@ -128,7 +140,7 @@ export function keepStray(id, level) {
 /** A kept stray as a fighter that can lend one blow */
 export function strayFighter(s) {
   const d = ENEMIES[s.id],
-    g = s.level >= GROWN ? 1.25 : 1,
+    g = [1, 1.25, 1.5][stage(s.level)],
     up = v => v * (1 + 0.135 * (s.level - 1)) * g;
   return {
     uid: 'stray' + s.uid,

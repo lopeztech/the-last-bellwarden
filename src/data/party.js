@@ -6,6 +6,7 @@
 //   G.state.equipment[i] = gearId                   gear in the bag (not worn); duplicates allowed
 //   G.state.items        = { itemId: count }
 // Icons: every entry has an `icon` key; battle/icons.js exports icon(key) -> inline SVG string for all of them (menus may use it or draw their own).
+import { taken } from './vows.js';
 import { G, clamp } from '../core/ctx.js';
 export { ENCOUNTERS, ENEMIES } from './encounters.js';
 
@@ -696,6 +697,7 @@ export function memberStats(m, over = {}) {
   };
   for (const g of Object.values({ ...m.gear, ...over.gear })) if (g && GEAR[g]) add(GEAR[g].stats);
   for (const c of m.chimes.slice(0, chimeSlots(m)).map(chimeByUid)) if (c) add(CHIMES[c.id].bonus);
+  for (const v of taken(m)) add(v.stats);
   const r = { level: m.level, slots: chimeSlots(m), crit: s.crit, res: s.res };
   for (const k of ['str', 'mag', 'def', 'spr', 'spd']) r[k] = Math.round(s[k]);
   r.hpMax = Math.round(s.hp);
