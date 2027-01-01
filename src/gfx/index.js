@@ -115,6 +115,7 @@ const seen = new WeakSet(),
   _c3 = new THREE.Vector3(),
   _im = new THREE.Matrix4(),
   _p = new THREE.Vector3(),
+  _still = new THREE.Vector3(), // where the camera really is while it shakes, and nothing else
   _q = new THREE.Quaternion(),
   _e = new THREE.Euler(),
   _qs = new THREE.Quaternion(),
@@ -509,7 +510,7 @@ export class Gfx {
     let shook = false;
     if (S.a > 0 && sk > 0) {
       shook = true;
-      _p.copy(c.position);
+      _still.copy(c.position);
       _q.copy(c.quaternion);
       const a = S.a * sk * sk,
         t = G.time.now * 34 + S.s,
@@ -555,7 +556,7 @@ export class Gfx {
     } else this.post.histValid = false;
     this.post.finish(p, c, D, F.v, 0);
     if (shook) {
-      c.position.copy(_p);
+      c.position.copy(_still);
       c.quaternion.copy(_q);
       c.updateMatrixWorld(true);
     }

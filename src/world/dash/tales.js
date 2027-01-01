@@ -73,10 +73,25 @@ const LONG = [
 ];
 /** For the card after the `n`th Long Run */
 export const longTale = n => LONG[n % LONG.length];
-/** [who, what they say, ...] for the card after a run: the story goes on with the `n`th finish of a road, and a lost run, the `n`th try, has lines of its own */
-export const tale = (road, n, won) =>
-  won
-    ? (BEATS[road]?.[n - 1] ?? LATER[n % LATER.length])
-    : road === 'nest'
-      ? COLD[n % COLD.length]
-      : LOST[n % LOST.length];
+/** Once he is home, nobody is hunted any more: it is a race */
+const RACE = [
+  ['Toast', 'Mama let us win.', 'Leo', 'She did not let us.', 'Toast', 'She did.'],
+  ['Maren', 'She has nobody to hunt now. She just likes the run.', 'Leo', 'So does he.'],
+  ['Pell', 'She waved! With a whole wing!', 'Odile', 'That was my roof.'],
+  ['Sable', 'She still looks at my hats.', 'Leo', 'Everyone looks at your hats.'],
+];
+const BEATEN = [
+  ['Leo', 'She won that one.', 'Toast', 'Mama fast!'],
+  ['Maren', 'She set you down gently, I see.', 'Leo', 'On my head.'],
+  ['Pell', 'Best of three?', 'Toast', 'Best of ten!'],
+];
+/** [who, what they say, ...] for the card after a run: the story goes on with the `n`th finish of a road, and a lost run, the `n`th try, has lines of its own.
+ * past: a road further up has been finished, so the lines of this one would come too late. home: the story is over. */
+export const tale = (road, n, won, { past, home } = {}) =>
+  home && (road !== 'nest' || (won && n > 5))
+    ? (won ? RACE : BEATEN)[n % (won ? RACE : BEATEN).length]
+    : won
+      ? ((past ? null : BEATS[road]?.[n - 1]) ?? LATER[n % LATER.length])
+      : road === 'nest'
+        ? COLD[n % COLD.length]
+        : LOST[n % LOST.length];

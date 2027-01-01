@@ -6,8 +6,9 @@ export function helm(run, { chase = true } = {}) {
     next = run.rows.find(r => r.d > run.d - 0.5),
     stray = run.strays.find(s => s.state === 'running' && s.d > run.d);
   let to = run.lane;
-  if (next && next.d - run.d < v * 1.2) to = next.lane;
-  else if (stray && chase) to = stray.lane;
+  // after a creature he takes a low hurdle in his stride
+  if (stray && chase && (!next || next.soft || next.d - run.d >= v * 1.2)) to = stray.lane;
+  else if (next && next.d - run.d < v * 1.2) to = next.lane;
   if (run.lesson)
     return run.act(
       run.lesson === 'side'

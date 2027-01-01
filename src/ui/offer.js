@@ -18,8 +18,8 @@ const WORDS = {
   ],
   roads: [
     'The way up',
-    'This is where the free roads end. The Old Vault is next, and the dragon\u2019s nest is somewhere above it.',
-    'One payment opens every road from here up, for good. There are no adverts and nothing else to buy. Toast keeps all he has learned.',
+    'The first two roads are free. Above them are the Old Vault, the Night Storm and the dragon\u2019s nest, where the story ends.',
+    'One payment opens every road at once, for good. There are no adverts and nothing else to buy. Toast keeps all he has learned.',
   ],
 };
 

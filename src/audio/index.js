@@ -42,6 +42,8 @@ export const SFX_ALIAS = {
 };
 /** What the running level plays most. Any other sound is made the first time it is asked for. */
 export const RUN_SFX = [
+  'step_stone',
+  'step_grass',
   'jump',
   'land',
   'dash',
