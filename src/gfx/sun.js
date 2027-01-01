@@ -68,11 +68,13 @@ class SunShadow extends THREE.LightShadow {
     const c = _c.setFromMatrixPosition(view.matrixWorld),
       F = (this._far ??= { c: new THREE.Vector3(1e9, 0, 0), d: new THREE.Vector3(), n: 0, w: 0 });
     F.n++;
+    const turned = F.d.distanceToSquared(sunDir); // while the hour changes the sun creeps, and far shadows may lag a little behind it
     const redraw =
       !this.map ||
       F.w !== this.mapSize.x ||
       F.c.distanceToSquared(c) > step * step ||
-      F.d.distanceToSquared(sunDir) > 1e-5 ||
+      turned > 0.02 ||
+      (turned > 1e-5 && F.n > 24) ||
       F.n > 600;
     if (redraw) {
       F.c.copy(c);

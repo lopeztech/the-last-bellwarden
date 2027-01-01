@@ -1,4 +1,5 @@
 // OWNER: overworld team. The archipelago: Hearthmere, the meadow and the Skystair in one seamless zone.
+import { atHour } from './hours.js';
 import * as THREE from 'three';
 import { G, rng } from '../core/ctx.js';
 import { flag } from '../data/state.js';
@@ -333,12 +334,19 @@ export class Overworld extends Zone {
     if (this.area === a) return;
     this.area = a;
     const s = AREAS[a];
-    this.preset = s.preset;
+    this.preset = atHour(s.preset);
     this.music = s.music;
     this.title = s.title;
-    G.gfx.setPreset(s.preset, first ? 0 : 2.5);
+    G.gfx.setPreset(this.preset, first ? 0 : 2.5);
     G.audio.music(s.music);
     if (!first) G.ui.zoneCard(s.title, s.sub);
+  }
+  /** The light turns slowly when the hour changes */
+  #passTime() {
+    const now = atHour(AREAS[this.area].preset);
+    if (now === this.preset) return;
+    this.preset = now;
+    G.gfx.setPreset(now, 12);
   }
   async init() {
     await super.init();
@@ -348,6 +356,7 @@ export class Overworld extends Zone {
     super.update(dt);
     const p = G.player?.position;
     if (!p || G.player.zone !== this) return;
+    if (this.area) this.#passTime();
     const pl = G.player;
     if (!this.area) {
       this.#enter(this.areaAt(p), true);
