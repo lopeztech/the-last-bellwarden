@@ -771,6 +771,27 @@ check('look at the light tier', async page => {
     judge(`light-${spot}`, await photograph(page), OUT, LIGHT_BUDGET);
   }
 });
+check('look at every hour of the day', async page => {
+  await intoZone(page, 'overworld', 'light');
+  const hours = { morning: 'gate', noon: 'skystair', gold: 'undercroft', dusk: 'ring', night: 'done' };
+  for (const [hour, quest] of Object.entries(hours)) {
+    page.doing = hour;
+    const light = await page.evaluate(async quest => {
+      G.state.quest = quest;
+      if (quest === 'done') G.state.playtime = 17 * 60; // the days pass by themselves after the story
+      await G.sim(0.1);
+      return G.zone.preset;
+    }, quest);
+    assert(hour === 'noon' ? !light.includes('_') : light.endsWith(`_${hour}`), `the light is ${light}`);
+    await sim(page, 12.5); // the light turns slowly
+    await page.evaluate(() => [1, 2, 3].forEach(G.draw)); // far shadows catch up with the sun once, which photograph() must not count
+    judge(`hour-${hour}`, await photograph(page), OUT, LIGHT_BUDGET);
+  }
+  page.doing = 'a fight by night';
+  await startFight(page, 'field_mixed');
+  await simUntil(page, `G.battle.active && G.battle.ui.top`, { limit: 90, what: 'the first turn' });
+  judge('battle-night', await photograph(page), OUT, LIGHT_BUDGET);
+});
 check('look at every arena', async page => {
   await open(page, '&dev=1&zone=none', 'high');
   for (const [arena, id] of Object.entries(ARENAS)) {

@@ -6,6 +6,7 @@ import { ENCOUNTERS, ENEMIES } from '../data/encounters.js';
 import { addGlints, addItem } from '../data/state.js';
 import { CALL_TURNS, canBefriend, companion, meet, shareXp } from '../data/strays.js';
 import { Combat } from './core.js';
+import { atHour } from '../world/hours.js';
 import { Unit } from './stage.js';
 import { Director } from './director.js';
 import { getArena, dropArenas, FORMATION } from './arena.js';
@@ -90,7 +91,7 @@ export class Battle {
     this.dir.update(0);
     for (const u of this.units.values()) u.update(0);
     G.gfx.focusTarget = V(0, 0, 0);
-    G.gfx.setView(this.arena.scene, this.dir.camera, this.arena.preset);
+    G.gfx.setView(this.arena.scene, this.dir.camera, atHour(this.arena.preset));
     this.arena.live();
     let out;
     sfx('battle_start');
