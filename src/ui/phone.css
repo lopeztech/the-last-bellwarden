@@ -434,7 +434,8 @@ body[data-device='touch'] #ui .bt:has(.bt-cmd:is(.d2, .d3, .aiming):not(.sus) .b
     padding-right: 1rem !important;
   }
   html .coach {
-    top: 5.6rem;
+    top: auto;
+    bottom: 1.2rem;
     font-size: 1.2rem;
   }
 }
@@ -508,5 +509,16 @@ body[data-device='touch'] #ui .bt:has(.bt-cmd:is(.d2, .d3, .aiming):not(.sus) .b
   }
   html[data-text='large'] .bt-rb {
     padding-left: 0.6rem;
+  }
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .gcard {
+    top: 5.2rem;
+    max-width: 50vw;
+    padding: 0.6rem 2rem 0.7rem;
+  }
+  .gcard b {
+    font-size: 1.7rem;
   }
 }

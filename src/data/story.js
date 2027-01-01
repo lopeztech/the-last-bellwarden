@@ -1,4 +1,4 @@
-// OWNER: UI/story team. Every spoken line, story beat and NPC in The Last Bellwarden.
+// OWNER: UI/story team. Every spoken line, story beat and NPC in Bram and the Broken Bell.
 // Line shorthand: 'who: text' or 'who/Clip: text' (the speaker plays that animation once).
 // Markup inside text:  *stressed*   _quiet_   ~shaken~   | a short breath
 import { G, wait } from '../core/ctx.js';
@@ -9,6 +9,7 @@ import { WATCHES, stood, nextWatch, watchesStood } from './watches.js';
 import { ENCOUNTERS } from './encounters.js';
 import { STRAY_IDS } from './strays.js';
 import { LOOKS } from './looks.js';
+import { answer } from './doors.js';
 import { slip } from '../core/trouble.js';
 export { QUESTS };
 
@@ -47,6 +48,7 @@ export const CAST = {
     color: '#d58bff',
     look: { actor: 'hollow_warden', fallback: 'skel_warrior' },
   },
+  neighbour: { name: 'Through the door', pitch: 1.2, color: '#e8d3b4' },
   narrator: { name: '', pitch: 0.8, color: '#fff4dc' },
 };
 export const castId = who =>
@@ -108,19 +110,32 @@ const BEATS = {
     if (flag('opened_eyes')) return;
     setFlag('opened_eyes');
     await G.flow.cutscene(async () => {
-      G.player.char?.play?.('Lie_Idle', { fade: 0 });
-      await wait(1.4);
-      await say('bram: Mm. | Five more minutes.', 'bram: \u2026It\u2019s very bright, for midnight.');
-      await Promise.race([G.player.char?.act?.('Lie_StandUp', { speed: 1.3 }), wait(1.8)]);
-      G.player.char?.play?.('Idle');
+      const P = G.player,
+        pell = G.zone.entities.get('pell'),
+        maren = G.zone.entities.get('maren'),
+        at = P.position,
+        near = (x, y, z) => at.clone().set(at.x + x, at.y + y, at.z + z);
+      P.pose = 'Lie_Idle';
+      pell?.moveTo(at.clone().set(at.x + 2.3, at.y, at.z - 1.2), -1);
+      P.shot({ pos: near(-2.4, 1.7, -3), look: near(0.5, 0.7, 0), fov: 42, dur: 0 });
+      await wait(0.8);
+      await say('pell: Bram! *Bram!* Wake up! | We\u2019re *falling!*', 'bram: Mm. | Five more minutes.');
+      P.pose = 'Lie_StandUp';
+      await wait(1.5);
+      P.pose = null;
       await say(
-        'bram: The candle\u2019s burned out. | The rope\u2019s cold.',
-        'bram: I only sat down. I only sat *down* for a moment.',
-        'bram: And nobody rang the morning bell, because the person who rings the morning bell is |_me._',
-        'bram: Right. Up. Maren will be at the tower. | Maren will know what to do.',
+        'pell: The bell broke! There was a big *bang,* and now all the clouds are going _up!_',
+        'bram: The bell. | I only sat down. I only sat *down* for a moment.',
+      );
+      // look where to go, and at who is waiting there
+      if (maren) P.shot({ pos: near(2.2, 3.4, 6.2), look: at.clone().set(0, 10, -4), fov: 40, dur: 1.4 });
+      await say(
+        'pell: Elder Maren\u2019s up by the tower. Top of the big steps. | She said to *fetch* you.',
+        'bram: Right. Up. Maren will know how to stop it.',
         'bram: _Maren will ask what happened._',
       );
     });
+    G.ui.hud.goalCard();
     save(true);
   },
 
@@ -147,6 +162,7 @@ const BEATS = {
         'odile: Who was on watch, incidentally? For the report.',
         'bram: \u2026I\u2019d have to check the book.',
         'odile: Do.',
+        'bram: The Skystair\u2019s straight across the meadow. The first piece is at the top.',
       );
     });
     save(true);
@@ -260,8 +276,8 @@ const BEATS = {
       if (!flag('warden_spoke')) {
         await say(
           'warden: Who goes there.',
-          'bram: The\u2014 | the bell-warden. Of Hearthmere.',
-          'warden: No. | *I* am the bell-warden of Hearthmere.',
+          'bram: The\u2014 | the warden of the bell. Of Hearthmere.',
+          'warden: No. | *I* am the warden of the bell.',
           'odile: Orrin. | The first one. He is in the front of the *book,* Bram. He has been dead three hundred years.',
           'warden: I heard no bell at midnight. | So I rose. I looked for the watch. And there was _no one on the watch._',
           'warden: A piece of it fell to me. I am keeping it safe. | Somebody ought to.',
@@ -412,6 +428,8 @@ const byStage = t => {
   for (let i = ORDER.indexOf(stage()); i >= 0; i--) if (t[ORDER[i]]) return [ORDER[i], t[ORDER[i]]];
   return ['', { a: [] }];
 };
+/** Bram knocks at a door (src/data/doors.js) */
+export const knock = id => say(answer(id, stage(), ORDER));
 /** {stage:{a:[first time lines], b:[every time after]}} */
 async function chat(npc, table) {
   const [s, t] = byStage(table);
@@ -479,8 +497,8 @@ const NPCS = {
       await say(
         'maren: There you are. | You\u2019ve got your boots on the wrong feet, love.',
         'bram: Maren, the bell\u2014',
-        'maren: Cracked, side to side. Two shards gone clean out of it. And we\u2019re a good way lower than we were at supper.',
-        'maren: Tobin measured it with a string. | He wants to sell me the string.',
+        'maren: Cracked, side to side, and two pieces gone clean out of it. | So there\u2019s nothing holding us up.',
+        'maren: We\u2019ve been sinking since midnight. If it isn\u2019t rung *tonight,* we go down into the Murk. Houses and all.',
         'bram: What happened? | _I mean. Does anyone know what happened?_',
         'maren: \u2026',
         'maren: I expect someone will tell me, when they\u2019re ready.',
@@ -488,7 +506,7 @@ const NPCS = {
       );
       await say(
         'odile: Odile Vantreaux, Court Inspector of Bells. I arrived last night to inspect a bell. This morning there is less of it.',
-        'maren: One piece went up, and lodged at the top of the Skystair. The other went down through the ruins. That one will need the first one to open the door, I should think. | They miss each other.',
+        'maren: One piece landed at the top of the *Skystair.* The other fell under the old *ruins.* | Bring me both, and we can ring it tonight.',
         'bram: I\u2019ll get them. Both. Today.',
         'odile: *We* will. I need them for the report. You may carry things.',
         'maren: Bram. | Before you go. When you took the watch from me, what did I say to you?',
@@ -503,6 +521,7 @@ const NPCS = {
       setQuest('gate');
       save(true);
       await say(
+        'maren: The Skystair first. Out through the gate, past the market, and over the bridge. | Follow the bell\u2019s light. It knows where its pieces went.',
         'odile: The gate, then. Try to keep up.',
         'bram: You don\u2019t know where it is.',
         'odile: I will know when I am *there.*',
@@ -562,7 +581,9 @@ const NPCS = {
           'tobin/Cheer: Bram! My friend! Catastrophe! | Have you considered *shopping?*',
           'tobin: Everything\u2019s half price. | Everything was doubled this morning. But it\u2019s half price *now.*',
         ],
-        b: ['tobin: Prices are falling almost as fast as we are!'],
+        b: [
+          'tobin: Prices are falling almost as fast as we are! | Maren\u2019s waiting for you, by the way. Up by the bell.',
+        ],
       },
       gate: {
         a: [
@@ -636,7 +657,9 @@ const NPCS = {
           'bram: \u2026It\u2019s complicated.',
           'pell: Grown-ups say that when it\u2019s one person.',
         ],
-        b: ['pell: If the island goes all the way down, will we be a *normal* island?'],
+        b: [
+          'pell: If the island goes all the way down, will we be a *normal* island? | Ask Maren! She\u2019s up by the bell!',
+        ],
       },
       gate: {
         a: [

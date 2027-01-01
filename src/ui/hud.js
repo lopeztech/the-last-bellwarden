@@ -10,6 +10,7 @@ import { CAST, parseLine, BANTER } from '../data/story.js';
 import { flag, setFlag } from '../data/state.js';
 const _v = new THREE.Vector3(),
   _f = new THREE.Vector3();
+const EDGE = { x: 0.8, y: 0.62 }; // how far out the goal's mark may go, clear of the corners
 export class Hud {
   constructor(ui) {
     this.ui = ui;
@@ -33,16 +34,18 @@ export class Hud {
       {
         html: '<svg viewBox="0 0 24 30"><path d="M12 1l9 11-9 17L3 12z" fill="#0d1b2e" stroke="#5fe3e0" stroke-width="2"/><path d="M12 7l4.500 5.500L12 21l-4.500-8.500z" fill="#5fe3e0"/></svg>',
       },
+      (this.markN = h('b')),
       (this.markD = h('span')),
     );
     this.pr = h('div.hprompt');
     this.toasts = h('div.htoasts');
     this.card = h('div.zcard');
+    this.goal = h('div.gcard', { role: 'status' });
     this.saved = h('div.hsaved', { html: `${icon('bell')}<span>Saved</span>` });
     this.bark = h('div.hbark');
     this.menuBtn = h('button.hmenu', { onclick: () => ui.openMenu(), html: icon('settings'), 'aria-label': 'Menu' });
     this.el = h('div.hud', this.party, this.gl, this.obj, this.mark, this.pr, this.bark, this.menuBtn);
-    this.top = h('div.htop', this.toasts, this.card, this.saved);
+    this.top = h('div.htop', this.toasts, this.card, this.goal, this.saved);
     ui.root.append(this.el, this.top);
     const b = G.bus,
       wake = () => {
@@ -65,9 +68,7 @@ export class Hud {
     b.on('quest', id => {
       this.wake();
       this.drawObj(true);
-      const q = QUESTS[id];
-      if (q && G.mode !== 'title' && !flag('finished'))
-        this.toast(q.title, { sub: 'New goal', kind: 'quest', icon: 'quest' });
+      if (QUESTS[id] && G.mode !== 'title' && !flag('finished')) this.goalCard();
     });
     b.on('flag', () => {
       this.objDirty = true;
@@ -87,6 +88,7 @@ export class Hud {
   setVisible(v) {
     this.vis = v;
     if (!v) this.card.classList.remove('go');
+    if (!v) this.goal.classList.remove('go');
     this.el.classList.toggle('show', v);
     if (v) {
       this.dirty = true;
@@ -155,6 +157,7 @@ export class Hud {
     if (key === this.objKey) return;
     this.oTitle.textContent = o.title;
     this.oText.textContent = o.text;
+    this.markN.textContent = o.goal.who ?? '';
     if (this.objKey) {
       this.obj.classList.remove('new');
       void this.obj.offsetWidth;
@@ -203,6 +206,33 @@ export class Hud {
     this.cardT = 4.2;
     this.due = [title, sub];
     if (G.mode === 'field') this.#showCard();
+  }
+  /** What to do next, and why, in the middle of the screen. It waits until nobody is talking and the place's name has gone. */
+  goalCard() {
+    this.goalDue = true;
+    this.goalT = 0;
+  }
+  #tellGoal(dt) {
+    if (!this.goalDue) return;
+    const on = this.goal.classList.contains('go');
+    if (G.mode !== 'field' || G.flow.busy || this.due || !this.vis) {
+      if (on) this.goal.classList.remove('go');
+      return;
+    }
+    if (on) {
+      if ((this.goalT -= dt) <= 0) {
+        this.goalDue = false;
+        this.goal.classList.remove('go');
+      }
+      return;
+    }
+    const o = objective();
+    if (!o) return;
+    this.goalT = 6.5;
+    this.goal.replaceChildren(h('small', 'Your goal'), h('b', o.text), h('p', QUESTS[o.id].summary));
+    void this.goal.offsetWidth;
+    this.goal.classList.add('go');
+    G.audio.play('quest', { volume: 0.6 });
   }
   /** The place's name never lies over people talking: it waits, or comes back if they cut in early */
   #minding(dt) {
@@ -292,6 +322,7 @@ export class Hud {
   }
   update(dt) {
     this.#minding(dt);
+    this.#tellGoal(dt);
     for (const e of [...this.toasts.children]) {
       e._t -= dt;
       if (e._t <= 0 && !e._out) {
@@ -364,8 +395,16 @@ export class Hud {
       this.markD.textContent = m + ' m';
     }
     _v.set(g.x, g.y + 3.4, g.z).project(cam);
-    const on = _v.z < 1 && Math.abs(_v.x) < 0.94 && Math.abs(_v.y) < 0.9 && d > 9;
-    const o = on ? (this.calm < 7 ? 0.95 : 0.45) : 0;
+    // off the screen, the mark waits at the edge nearest to it
+    const behind = _v.z > 1;
+    if (behind) _v.x = _v.x > 0 ? -2 : 2;
+    const on = d > 5,
+      // the top left corner holds the goal's words, with the party under them on a phone
+      left = EDGE.x - (innerHeight < 600 ? 0.38 * clamp((_v.y + 0.3) / 0.15) : 0),
+      top = EDGE.y - 0.17 * clamp(-_v.x / 0.1);
+    _v.x = clamp(_v.x, -left, EDGE.x);
+    _v.y = behind ? 0.1 : clamp(_v.y, -EDGE.y, top);
+    const o = on ? (this.calm < 7 ? 1 : 0.7) : 0;
     if (this.mo !== o) this.mark.style.opacity = this.mo = o;
     if (on)
       this.mark.style.transform = `translate(${((_v.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px,${((-_v.y * 0.5 + 0.5) * innerHeight).toFixed(1)}px)`;

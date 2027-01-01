@@ -1,4 +1,4 @@
-// OWNER: audio team. The sound of The Last Bellwarden: music, effects, ambience. All synthesised in the browser (see dsp.js, sfxdefs.js, songs.js).
+// OWNER: audio team. The sound of Bram and the Broken Bell: music, effects, ambience. All synthesised in the browser (see dsp.js, sfxdefs.js, songs.js).
 // Every method is safe to call at any time: before unlock(), with no AudioContext, or with an unknown id.
 import { G, clamp } from '../core/ctx.js';
 import { Bank } from './bank.js';

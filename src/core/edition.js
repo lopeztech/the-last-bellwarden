@@ -1,5 +1,5 @@
 // What the player may enter. The first part of the game is free; one payment opens the rest, for good.
-// An app's wrapper puts a small shop on window.bellwardenShop. Where there is none, as in the desktop download, everything is open.
+// An app's wrapper puts a small shop on window.bramShop. Where there is none, as in the desktop download, everything is open.
 //   price()   -> Promise of the price as the store writes it, such as "US$4.99"
 //   owned()   -> Promise of true or false, straight from the store
 //   buy()     -> Promise of 'bought', 'cancelled' or 'waiting' (a parent has been asked)
@@ -11,7 +11,7 @@ const PAID = new Set(['undercroft']); // the Undercroft and the ending that foll
 /** Where someone wakes if their save is in a part they do not own, as after a refund */
 export const FREE_SPOT = { zone: 'overworld', spawn: 'undercroft_door' };
 
-const shop = () => globalThis.bellwardenShop ?? null;
+const shop = () => globalThis.bramShop ?? null;
 const remember = yes => {
   try {
     if (yes) localStorage.setItem(KEY, '1');

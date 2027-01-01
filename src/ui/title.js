@@ -89,7 +89,7 @@ export async function runTitle(ui) {
       }),
     );
     const L = ui.push(el, {});
-    L.nav.first();
+    L.nav.first(matchMedia('(orientation: portrait) and (max-width: 560px)').matches ? '.trun' : undefined);
   });
   document.body.classList.remove('upright');
   ui.scene = null;

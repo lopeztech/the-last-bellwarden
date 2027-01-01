@@ -24,7 +24,7 @@ export const HEROES = {
   bram: {
     name: 'Bram',
     actor: 'knight',
-    title: 'Bell-warden',
+    title: 'Bell-ringer',
     color: '#5aa9ff',
     icon: 'bram',
     desc: 'Sturdy, kind and usually late. Hits hard and takes blows meant for others.',

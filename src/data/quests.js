@@ -7,36 +7,62 @@ const f = k => !!G.state.flags[k];
 export const QUEST_ORDER = ['wake', 'gate', 'skystair', 'undercroft', 'warden', 'ring', 'done'];
 export const QUESTS = {
   wake: {
-    title: 'Late',
-    summary: 'You slept through the bell. The whole island noticed.',
-    goals: [{ text: 'Speak with Elder Maren by the bell tower', at: { overworld: ['maren', 'bell_tower'] } }],
+    title: 'Sinking',
+    summary:
+      'You slept, the bell was not rung, and it cracked. Now the island is sinking. Elder Maren will know how to stop it.',
+    goals: [
+      { text: 'Find Elder Maren at the bell tower', who: 'Elder Maren', at: { overworld: ['maren', 'bell_tower'] } },
+    ],
   },
   gate: {
-    title: 'Out of Bounds',
-    summary: 'Two shards flew from the bell when it cracked. The first went up. Naturally.',
-    goals: [{ text: 'Leave through the village gate', at: { overworld: ['village_gate'] } }],
+    title: 'Two Pieces',
+    summary: 'Two pieces broke off the bell. The first is at the top of the Skystair, outside the village.',
+    goals: [
+      {
+        text: 'Go out through the village gate',
+        who: 'Village gate',
+        at: { overworld: ['gate_ambush', 'village_gate'] },
+      },
+    ],
   },
   skystair: {
     title: 'The High Shard',
-    summary: 'One shard came down at the top of the Skystair, where an old soldier has decided it is his.',
+    summary: 'The first piece of the bell is at the top of the Skystair. An old soldier has decided it is his.',
     goals: [
       {
-        text: 'Cross the meadow towards the Skystair',
+        text: 'Cross the meadow to the Skystair',
+        who: 'The Skystair',
         done: () => f('sable_joined'),
         at: { overworld: ['sable_rescue', 'skystair_base'] },
       },
-      { text: 'Climb the Skystair', done: () => f('marshal_defeated'), at: { overworld: ['skystair_top'] } },
-      { text: 'Take the Sky Shard', done: () => f('shard_sky'), at: { overworld: ['shard_sky', 'skystair_top'] } },
+      {
+        text: 'Climb to the top of the Skystair',
+        who: 'The top',
+        done: () => f('marshal_defeated'),
+        at: { overworld: ['skystair_top'] },
+      },
+      {
+        text: 'Take the Sky Shard',
+        who: 'Sky Shard',
+        done: () => f('shard_sky'),
+        at: { overworld: ['shard_sky', 'skystair_top'] },
+      },
     ],
   },
   undercroft: {
     title: 'What the Meadow Keeps',
-    summary: 'The second shard went down, through the ruins, into the crypt beneath the island.',
-    goals: [{ text: 'Enter the Undercroft in the meadow ruins', at: { overworld: ['undercroft_door'] } }],
+    summary: 'One piece found. The second fell through the meadow ruins, into the crypt beneath the island.',
+    goals: [
+      {
+        text: 'Enter the Undercroft in the meadow ruins',
+        who: 'The Undercroft',
+        at: { overworld: ['undercroft_door'] },
+      },
+    ],
   },
   warden: {
     title: 'The First Watch',
-    summary: 'Somebody is still on duty down here. He has been for three hundred years.',
+    summary: 'The second piece is down here, and somebody is guarding it. He has been on duty for three hundred years.',
     goals: [
       {
         text: 'Find a way across the deep halls',
@@ -63,10 +89,11 @@ export const QUESTS = {
   },
   ring: {
     title: 'Ring It',
-    summary: 'Two shards, one bell, and something you ought to say out loud first.',
+    summary: 'You have both pieces. Ring the bell before midnight, and the island will rise again.',
     goals: [
       {
-        text: 'Return to the bell tower and ring the Great Bell',
+        text: 'Go back to the bell tower and ring the Great Bell',
+        who: 'The Great Bell',
         at: { overworld: ['ring_bell', 'bell_tower'], undercroft: ['exit_portal', 'portal', 'exit', 'boss_door'] },
       },
     ],
@@ -84,7 +111,7 @@ export const QUESTS = {
     ],
   },
 };
-/** The step the player is on right now: {id, title, text, index, total} */
+/** The step the player is on right now: {id, title, text, index, total}. who: the few words that stand over the place itself */
 export function objective() {
   const id = G.state.quest,
     q = QUESTS[id];

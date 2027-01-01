@@ -299,7 +299,7 @@ export class BellRun extends Zone {
     const R = this.run,
       B = this.bell,
       was = this.bellAt;
-    if (R.state === 'running') this.bellAt = Math.max(Math.min(this.bellAt + 15 * dt, d - R.bell), d - 24);
+    if (R.state === 'running') this.bellAt = Math.max(Math.min(this.bellAt + 28 * dt, d - R.bell), d - 24);
     if (R.state === 'caught') this.bellAt = Math.min(this.bellAt + 13 * dt, d + 40);
     if (R.state === 'done') this.bellAt += 13 * dt;
     const last = GAPS.at(-1);

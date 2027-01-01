@@ -49,7 +49,7 @@ export function report() {
   const g = G.gfx,
     s = G.state;
   return [
-    `The Last Bellwarden ${VERSION}`,
+    `Bram and the Broken Bell ${VERSION}`,
     `Device: ${navigator.userAgent}`,
     `Screen: ${innerWidth} x ${innerHeight} at ${devicePixelRatio}`,
     `Graphics: ${g?.card ?? 'unknown'}, ${G.quality}`,

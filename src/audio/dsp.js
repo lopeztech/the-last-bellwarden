@@ -1,4 +1,4 @@
-// The Last Bellwarden sound synthesis: a small DSP toolkit and every musical instrument, rendered sample by sample at start-up.
+// Bram and the Broken Bell sound synthesis: a small DSP toolkit and every musical instrument, rendered sample by sample at start-up.
 // RULE: this file has no imports and only `export const/function` at line starts, so bank.js can run it inside a blob Worker.
 // Every instrument is rendered to a few notes (a multisample); the engine then only has to play buffers, which keeps steady CPU cost tiny.
 
