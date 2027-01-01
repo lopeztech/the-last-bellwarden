@@ -9,6 +9,11 @@ export function helm(run, { chase = true } = {}) {
   // after a creature he takes a low hurdle in his stride
   if (stray && chase && (!next || next.soft || next.d - run.d >= v * 1.2)) to = stray.lane;
   else if (next && next.d - run.d < v * 1.2) to = next.lane;
+  // with nothing to dodge he goes where the glints are
+  else {
+    const g = run.left.find(g => !g.taken && g.d > run.d + 2);
+    if (g && g.d < run.d + v) to = Math.round(g.off / LANE) + 1;
+  }
   if (run.lesson)
     return run.act(
       run.lesson === 'side'

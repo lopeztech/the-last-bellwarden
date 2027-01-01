@@ -148,10 +148,24 @@ const intoZone = async (page, zone, quality) => {
   await simUntil(page, `G.mode === 'field' && !G.flow.busy`, { what: `the ${zone} to load` });
 };
 
+/** Opens the adventure's own menu from the title, and presses `label` there if it is given */
+const adventure = async (page, label) => {
+  await page.evaluate(() =>
+    [...document.querySelectorAll('.titem')].find(b => b.textContent.includes('Adventure')).click(),
+  );
+  await simUntil(page, `document.querySelector('.advc')`, { what: "the adventure's menu" });
+  if (label)
+    await page.evaluate(
+      l => [...document.querySelectorAll('.advc .btn')].find(b => b.textContent.startsWith(l)).click(),
+      label,
+    );
+};
+
 check('new game, walk, jump, save and continue', async page => {
   await open(page);
   await simUntil(page, `G.ui.layers.length && document.querySelector('.titem')`, { what: 'the title menu' });
   await draw(page);
+  await adventure(page, 'New game');
   await simUntil(page, `document.querySelector('.intro')`, { press: 'confirm', what: 'the opening story' });
   await simUntil(page, `G.zone && !document.querySelector('.intro:not(.leaving)')`, {
     press: 'cancel',
@@ -199,6 +213,7 @@ check('new game, walk, jump, save and continue', async page => {
   const before = await page.evaluate(() => G.state.glints);
   await open(page);
   await simUntil(page, `document.querySelector('.titem')`, { what: 'the title menu after a reload' });
+  await adventure(page, 'Continue');
   await simUntil(page, `G.mode === 'field' && !G.flow.busy`, { press: 'confirm', what: 'Continue to load the save' });
   const after = await page.evaluate(() => G.state.glints);
   assert(after === before, `saved ${before} glints but loaded ${after}`);
@@ -207,6 +222,7 @@ check('new game, walk, jump, save and continue', async page => {
 check('story from the first morning to the ending', async page => {
   await open(page);
   await simUntil(page, `document.querySelector('.titem')`, { what: 'the title menu' });
+  await adventure(page, 'New game');
   await simUntil(page, `document.querySelector('.intro')`, { press: 'confirm', what: 'the opening story' });
   await simUntil(page, `G.zone`, { press: 'cancel', what: 'the island' });
   await page.evaluate(async () => {
@@ -247,6 +263,7 @@ check(
   async page => {
     await open(page);
     await simUntil(page, `document.querySelector('.titem')`, { what: 'the title menu' });
+    await adventure(page, 'New game');
     await simUntil(page, `document.querySelector('.intro')`, { press: 'confirm', what: 'the opening story' });
     assert(await page.evaluate(() => G.zone?.id === 'overworld'), 'the opening story should be told in the game world');
     await page.evaluate(() => {
@@ -571,7 +588,10 @@ check('a damaged save is replaced by the one before it, and New game keeps the o
   });
   await open(page);
   await simUntil(page, `document.querySelector('.titem')`, { what: 'the title menu' });
-  const items = () => page.evaluate(() => [...document.querySelectorAll('.titem')].map(e => e.innerText));
+  const items = async () => {
+    await adventure(page);
+    return page.evaluate(() => [...document.querySelectorAll('.advc .btn')].map(e => e.innerText));
+  };
   assert((await items())[0].startsWith('Continue'), 'the backup was not offered');
   await page.evaluate(async () => {
     const s = await import('/src/data/state.js');
@@ -899,7 +919,7 @@ check(
       face.x > 50 && face.x < 350 && face.y > 200 && face.y < face.menu && face.facing > 0.5,
       `the title should show Leo's face, clear of the name and the menu: ${JSON.stringify(face)}`,
     );
-    await F.tap('.titem', 'Sky Run');
+    await F.tap('.titem', 'Play');
     await simUntil(page, `G.zone?.id === 'dash' && G.mode === 'field' && !G.flow.busy`, { what: 'the Sky Run' });
     await notTurned('on the way into the run');
     await sim(page, 1);
@@ -990,7 +1010,10 @@ check(
     await F.tap('.dcard .btn', 'Run again');
     await sim(page, 1.5);
     await F.tapAt(200, 600);
-    await simUntil(page, `G.zone.run.near > 0 && G.zone.run.near < 5.5`, { limit: 60, what: 'a knock' });
+    await simUntil(page, `G.zone.run.near > 0 && G.zone.run.behind < 4.5`, {
+      limit: 60,
+      what: 'a knock, and the dragon to come close',
+    });
     await still(page, 'run-close');
     const seen = await page.evaluate(() => {
       const b = G.zone.mother.actor.headG.getWorldPosition(new THREE.Vector3()).project(G.player.camera);
@@ -1941,13 +1964,17 @@ check(
     await sim(page, 1);
     await fits('the title');
     page.doing = 'the title pages';
-    await F.tap('.titem', 'Controls');
+    await F.tap('.titem', 'Adventure');
+    await sim(page, 0.5);
+    await fits('the adventure menu');
+    await F.tap('.advc .btn', 'Controls');
     await fits('the controls');
     assert(
       await page.evaluate(() => document.querySelectorAll('.ctl .tbtn').length >= 6),
       'the controls should show the buttons on the screen',
     );
     await F.tap('.btn', 'Got it');
+    await F.tap('.advc .btn', 'Back');
     await F.tap('.titem', 'About');
     await F.tap('.btn', 'problem report');
     await fits('About');
@@ -1956,7 +1983,8 @@ check(
       'the problem report is empty',
     );
     await F.tap('.btn', 'Done');
-    await F.tap('.titem', 'Continue');
+    await F.tap('.titem', 'Adventure');
+    await F.tap('.advc .btn', 'Continue');
     await simUntil(page, `G.mode === 'field' && !G.flow.busy`, { what: 'Continue to load the save' });
     await sim(page, 1);
     await fits('the island');
@@ -2224,6 +2252,92 @@ check('explore the Sky Run up to its free end, then pay', async page => {
   assert(await page.evaluate(() => G.zone.way.id === 'meadow'), 'after a refund the last free road should be there');
 });
 
+check(
+  "explore a friend, the errands, her claws and today's road of the Sky Run",
+  async page => {
+    await page.addInitScript(() => {
+      if (localStorage.getItem('bellfall.dash.v1')) return;
+      localStorage.setItem(
+        'bellfall.dash.v1',
+        JSON.stringify({
+          v: 1,
+          runs: 9,
+          ends: { sunset: 3 },
+          tries: { sunset: 4 },
+          strays: { rimeling: 6, murkling: 2 },
+          jobs: { hops: 19 },
+          learned: Object.fromEntries(['side', 'jump', 'roll', 'log'].map(k => [k, true])),
+        }),
+      );
+    });
+    const F = await fingers(page, UPRIGHT_NOTCH);
+    await intoZone(page, 'dash', 'light');
+    const kept = () => page.evaluate(() => JSON.parse(localStorage.getItem('bellfall.dash.v1'))),
+      at = what => page.evaluate(w => document.querySelector(w)?.textContent ?? '', what);
+    page.doing = 'asking a friend along';
+    await F.tap('.dalbum');
+    await sim(page, 0.5);
+    await page.evaluate(() => document.querySelector('.dcell[data-id=murkling]').click());
+    assert(!(await at('.dalong')), 'who was caught twice is no friend yet');
+    await page.evaluate(() => document.querySelector('.dcell[data-id=rimeling]').click());
+    await F.tap('.dalong');
+    await sim(page, 0.2);
+    assert((await at('.dalong')) === 'Runs with you');
+    await still(page, 'friend');
+    await F.tap('.dcard .btn', 'Back');
+    await sim(page, 0.5);
+    assert((await kept()).with === 'rimeling' && /Rimeling runs with you/.test(await at('.dwith')));
+    assert(await page.evaluate(() => G.zone.pals.some(p => p.stray.along && p.root.visible)), 'it should be there');
+    page.doing = 'the errands';
+    await F.tap('.derrands');
+    await sim(page, 0.5);
+    assert((await page.evaluate(() => document.querySelectorAll('.derrand').length)) === 3);
+    await still(page, 'errands');
+    await F.tap('.dcard .btn', 'Back');
+    await sim(page, 0.5);
+    page.doing = 'her claws';
+    await F.tapAt(200, 200);
+    await sim(page, 0.2);
+    const built = await page.evaluate(() => G.zone.pals.length);
+    assert(built === 4, `the friend and the three ahead should be ready before the run, not ${built}`);
+    const claws = await page.evaluate(async () => {
+      const { helm } = await import('/tools/test/dashbot.mjs'),
+        z = G.zone,
+        r = z.run.rows.find(r => r.mark === 'reach');
+      while (z.run.d < r.d - 30) {
+        helm(z.run);
+        await G.sim(1 / 30);
+      }
+      while (!z.run.lesson) await G.sim(1 / 30);
+      await G.sim(0.9);
+      return {
+        lesson: z.run.lesson,
+        flies: z.mother.root.position.distanceTo(G.player.position) < 30,
+        drawn: z.hurdles.parts.reach.count,
+      };
+    });
+    assert(claws.lesson === 'reach' && claws.flies && claws.drawn > 5, JSON.stringify(claws));
+    await still(page, 'claws');
+    await runOn(page, `R.state !== 'running'`);
+    await simUntil(page, `document.querySelector('.dresult')`, { what: 'the result' });
+    await sim(page, 0.5);
+    assert(/Jump 20 times/.test(await at('.ddone')), 'the errand should be done');
+    const s = await kept();
+    assert(s.jobs.hops === 20 && s.learned.reach, JSON.stringify(s));
+    page.doing = "today's road, straight from the ready screen";
+    await page.evaluate(() => {
+      document.querySelector('.dpick')?.click();
+    });
+    await sim(page, 0.3);
+    await F.tap('.dcard .btn', 'Run again');
+    await simUntil(page, `G.zone.run.state === 'ready' && G.mode === 'field' && !G.flow.busy`, { what: 'the road' });
+    await sim(page, 0.3);
+    await F.tap('.dtoday');
+    await simUntil(page, `G.zone.run.course.kind === 'day' && G.mode === 'field' && !G.flow.busy`, { what: 'the day' });
+    assert(!(await at('.dtoday')), 'it is on already');
+  },
+  UPRIGHT,
+);
 check(
   'explore paying early in the Sky Run, large words, and leaving a run half way',
   async page => {

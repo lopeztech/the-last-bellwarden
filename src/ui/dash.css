@@ -904,6 +904,9 @@ body:has(.dlow) .dopen {
   background: var(--cyan);
   color: #06222b;
 }
+.dcard > .dshort {
+  margin-bottom: 14px !important;
+}
 .dfriend {
   min-height: 168px;
 }

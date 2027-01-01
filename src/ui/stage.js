@@ -164,7 +164,7 @@ export function portraitEl(id, cls = '') {
 }
 
 /** A picture of anything that can be built, filling the frame, made once for each key. Returns a canvas to put in the page. */
-export function thingEl(key, make, { turn = 0.4, up = 0.25, fit = 0.94 } = {}) {
+export function thingEl(key, make, { turn = 0.4, up = 0.25, fit = 0.94 } = /** @type {any} */ ({})) {
   if (!cache.has(key)) {
     const o = make(),
       root = o.root ?? o,
@@ -256,13 +256,14 @@ export class Turntable {
     this.cam.position.set(0, camY, d);
     this.cam.lookAt(0, y, 0);
   }
-  prop(id, { size = 1.5, spin = 1.1, tilt = 0 } = {}) {
+  prop(id, { size = 1.5, spin = 1.1, tilt = 0 } = /** @type {any} */ ({})) {
     this.clear();
     this.key = id;
     const o = typeof id === 'string' ? G.assets.prop(id) : id;
     this.show(o, size, spin, tilt);
   }
-  /** an ember from the nest */
+  /** an ember from the nest
+   * @param {any} color */
   shard(color = '#ff8a2e') {
     this.clear();
     this.key = 'shard';

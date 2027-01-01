@@ -10,6 +10,8 @@ import { beat, BEAT_IDS } from '../data/story.js';
 import { setQuest, save } from '../data/state.js';
 /* keeps the game's first name so existing saves still load */ const SET = 'bellfall.settings.v1';
 export class UI {
+  /** @type {any} */
+  scene;
   constructor(root) {
     this.root = root;
     this.layers = [];
@@ -92,7 +94,7 @@ export class UI {
     this.layers.push(L);
     return L;
   }
-  pop(L, { gone = 260 } = {}) {
+  pop(L, { gone = 260 } = /** @type {any} */ ({})) {
     const i = this.layers.indexOf(L);
     if (i >= 0) this.layers.splice(i, 1);
     L.el.classList.add('leaving');

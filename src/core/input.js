@@ -44,6 +44,8 @@ const PAD = {
   15: ['right'],
 };
 export class Input {
+  /** @type {any} */
+  lastTouch;
   constructor(canvas) {
     this.canvas = canvas;
     this.down = new Set();

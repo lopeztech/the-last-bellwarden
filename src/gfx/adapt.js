@@ -32,6 +32,7 @@ const LATE = 36,
  *  Graphics on Auto). If 60 stays out of reach it holds a steady 30 (held), and the loop in main.js draws every second screen refresh.
  *  While held it only acts on frames that miss 30, and now and then it tests whether 60 has become possible. */
 export class Pacer {
+  saver = false;
   constructor(tier = 'high', auto = true, held = false) {
     this.set(tier, auto, held);
   }

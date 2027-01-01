@@ -38,6 +38,7 @@ export class Swipes {
     const still = e => {
       if (!onUi(e)) e.stopPropagation();
     };
+    /** @type {[string, (e: any) => void][]} */
     this.list = [
       ['pointerdown', down],
       ['pointermove', move],

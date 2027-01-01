@@ -118,7 +118,7 @@ function patch(s, own, char) {
       );
 }
 /** Per-character effects: {flash:0..1, color:hex, dissolve:0..1, burn:hex} */
-export function setCharFx(mats, { flash, color, dissolve, burn } = {}) {
+export function setCharFx(mats, { flash, color, dissolve, burn } = /** @type {any} */ ({})) {
   for (const m of mats) {
     const f = fxOf.get(m);
     if (f) {

@@ -96,7 +96,7 @@ export function glow(color, k = 1.6) {
 }
 const _c = new THREE.Color();
 /** paint a geometry: vertical gradient lo -> hi, faces varied a little so flat areas feel hand-cut */
-export function tint(g, lo, hi = lo, { vary = 0.06, seed = 1, flat = true } = {}) {
+export function tint(g, lo, hi = lo, { vary = 0.06, seed = 1, flat = true } = /** @type {any} */ ({})) {
   if (flat && g.index) g = g.toNonIndexed();
   if (flat) g.computeVertexNormals();
   g.computeBoundingBox();
@@ -202,7 +202,7 @@ export class Batch {
     this.tris = 0;
   }
   /** geometry with a matrix. collide true adds the triangles to physics */
-  geo(g, matrix, material = paint(), { collide = true, shadow = true, chunk } = {}) {
+  geo(g, matrix, material = paint(), { collide = true, shadow = true, chunk } = /** @type {any} */ ({})) {
     _v.setFromMatrixPosition(matrix);
     if (!chunk) {
       const b = g.boundingSphere ?? (g.computeBoundingSphere(), g.boundingSphere);
@@ -226,7 +226,19 @@ export class Batch {
     x,
     y,
     z,
-    { yaw = 0, scale = 1, col = 'mesh', tilt = 0, roll = 0, shadow = true, skip, chunk, sx = 1, sy = 1, sz = 1 } = {},
+    {
+      yaw = 0,
+      scale = 1,
+      col = 'mesh',
+      tilt = 0,
+      roll = 0,
+      shadow = true,
+      skip,
+      chunk,
+      sx = 1,
+      sy = 1,
+      sz = 1,
+    } = /** @type {any} */ ({}),
   ) {
     if (id === 'h_post_lantern') (this.zone.lanterns ??= []).push(new THREE.Vector3(x, y, z)); // its lamp hangs clear of its post, where physics has nothing (camera.js)
     const src = G.assets.props.get(id);

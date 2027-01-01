@@ -416,6 +416,8 @@ export function layOut(run, road = ROADS[0], more = {}) {
   };
   for (const r of rows) {
     if (r.rich >= 0) line(r.d, r.rich, r.kinds[r.rich] === 'low' ? 1.25 : 0, r.kinds[r.rich] === 'bar', true);
+    // for whoever got out from under her claws, and already on the way past what comes next
+    if (r.mark === 'reach') line(r.d + r.len + 5, rows.find(q => q.d > r.d && !q.mark)?.lane ?? 1, 0, false, true);
     if (!r.mark && !r.soft)
       line(r.d, r.lane, ['low', 'wave'].includes(r.kinds[r.lane]) ? 1.25 : 0, r.kinds[r.lane] === 'bar');
   }

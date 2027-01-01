@@ -29,7 +29,7 @@ export class Zone {
   }
   update(dt) {
     for (const f of this.updaters) f(dt);
-    this.entities.updatePlatforms?.(dt);
+    /** @type {any} */ (this.entities).updatePlatforms?.(dt); // field/common.js adds it
     this.physics.sync();
     this.entities.update(dt);
   }
