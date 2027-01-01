@@ -6,7 +6,7 @@ import { FOG } from './chunks.js';
 import { Sun } from './sun.js';
 import { PRESETS } from './presets.js';
 import { SKY, createSky } from './sky.js';
-import { Post } from './post.js';
+import { Post, loadAO } from './post.js';
 import { WATER } from './water.js';
 import { tickFoliage, releaseFoliage } from './foliage.js';
 import { calmMotion, isPhone } from '../core/device.js';
@@ -179,6 +179,10 @@ export class Gfx {
     if (on === this.pacer.saver) return;
     this.pacer.saver = on;
     if (this.picked) this.setQuality(this.picked);
+  }
+  /** Resolves when everything the current tier draws with is here */
+  whole() {
+    return this.q.ao ? loadAO() : Promise.resolve();
   }
   #useTier() {
     const q = (G.quality = this.pacer.tier);

@@ -30,7 +30,7 @@ Every pull request runs these checks, and `Ready to merge` passes only if all of
 - **Assets**: damaged models, props the code asks for that do not exist, prop names that the packer could not find, and total size
 - **Playthrough**: a real browser starts a new game, walks, jumps, saves and continues, visits every entry point in both zones, and fights every battle with every enemy move
 - **Story**: plays the main story in order from the first morning to the credits, solving each dungeon puzzle on the way, and travels back and forth to see that memory does not pile up
-- **Look**: photographs 15 views at high quality, fails any that are blank, black, washed out or over the drawing budget, and keeps the pictures with the run. Four of the places are also taken on the Light graphics level, which has a much smaller budget
+- **Look**: photographs 15 views at high quality, fails any that are blank, black, washed out or over the drawing budget, and keeps the pictures with the run. Four of the places are also taken on the Light graphics level, which has a much smaller budget. Each road of the Sky Run is also driven from end to end on an upright phone, and its dearest moment must stay within that budget
 - **Packed game**: packs the release and the web page, and plays both with the network cut off. The release is played by touch on an upright phone
 
 To run them yourself: `npm ci`, `npx playwright install chromium`, then `npm run check`. To run one part, add a word from its name: `npm run check:play -- story`.
@@ -43,9 +43,15 @@ A one-thumb running level for a phone held upright (`src/world/dash.js`): Leo ru
 
 `npm run build` packs the Sky Run alone into `dist/`, with nothing fetched from anywhere else. That is what goes on itch.io. `npm run build:app` packs the same into `dist-app/` for the iPhone app: there the paid roads stay shut until the store says they were paid for, even if the store cannot be reached. `npm run build:page` packs both games into `dist-page/` for the game's web page. `npm run build:itch` packs the Sky Run into `dist-itch.zip`, ready to upload to itch.io as a browser game. There the game runs inside itch.io's page, where an iPhone may forget progress, so its title offers to open the game on its own page.
 
-The packer leaves out every prop and animation that the packed code does not name (`tools/art.mjs`), so write those names out in full. The repo keeps whole art kits, and a new prop needs no other step. The playthrough uses the trimmed art too, so a missing prop fails it. The release also leaves out every character but the knight (`CAST` in `tools/build.mjs`) and the adventure's script, and `npm run check:build` fails if a package grows past its size limit.
+The packer leaves out every prop and animation that the packed code does not name (`tools/art.mjs`), so write those names out in full. The repo keeps whole art kits, and a new prop needs no other step. The playthrough uses the trimmed art too, so a missing prop fails it. The release also leaves out every character but the knight (`CAST` in `tools/build.mjs`), every move the run never makes (`RUN_CLIPS` in `tools/art.mjs`) and the adventure's script. The soft shadows that only fast computers draw are a script of their own, so phones never download them. The size is checked too: `npm run check:build` fails if a package grows past its size limit.
 
-Raise `src/version.js` with every release. Every merge to `main` keeps all the packed games for 90 days under that run's artifacts on GitHub, so going back to an earlier version means taking an earlier package.
+Raise `src/version.js` with every release. Every merge to `main` keeps all the packed games for 90 days under that run's artifacts on GitHub, so an earlier version can be put back without building it:
+
+1. Open the last good commit's run under Actions, Checks, and download `leo-and-the-dragons-egg`.
+2. For itch.io, zip what is inside `dist/` and upload it in place of the current file. For the web page, publish what is inside `dist-page/`.
+3. On `main`, revert the pull request that broke the game and raise `src/version.js`, so that the next release does not bring the fault back.
+
+Progress is kept in the player's browser, not in the package. Before going back, check that the older version can read what the newer one saved.
 
 ### The free part
 
