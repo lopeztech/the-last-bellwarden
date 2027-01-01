@@ -1,5 +1,5 @@
-// The Sky Run as data: where the road goes, and what stands on it in each run. No three.js here, so it can be tested in plain Node.
-// The road and its gaps never change. Hurdles, glints and strays are laid out afresh for every run, from the number of the run.
+// The Sky Run as data: where the roads go, and what stands on it in each run. No three.js here, so it can be tested in plain Node.
+// A road and its gaps never change. Hurdles, glints and strays are laid out afresh for every run, from the number of the run.
 import { rng } from '../../core/ctx.js';
 
 export const LANE = 2.3; // from the middle of one lane to the middle of the next
@@ -10,56 +10,100 @@ export const START = 8,
 const STEP = 0.5,
   BACK = 40; // the road also runs this far behind the start
 
-/** Which way the road turns, and how high it lies, at distance d */
-const turn = d => 0.34 * Math.sin(d / 62) + 0.16 * Math.sin(d / 23 + 1);
-const rise = d => -0.035 * d + 1.6 * Math.sin(d / 41);
-const LINE = (() => {
-  const out = [];
-  let x = 0,
-    z = 0;
-  for (let d = -BACK; d <= LENGTH + STEP; d += STEP) {
-    const a = turn(d);
-    out.push({ x, y: rise(d), z, tx: Math.sin(a), tz: Math.cos(a) });
-    x += Math.sin(a) * STEP;
-    z += Math.cos(a) * STEP;
+/** One road through the sky. turn(d): which way it heads, rise(d): how high it lies. gaps: empty air right across it. meetings: open stretches, each with one stray. */
+class Road {
+  constructor(o) {
+    Object.assign(this, { seed: 0, quick: 0, extra: null }, o);
+    this.heading = o.turn;
+    this.pieces = [...this.gaps, { a: LENGTH }].map((g, i) => [i ? this.gaps[i - 1].b : -BACK, g.a]);
+    this.line = [];
+    let x = 0,
+      z = 0;
+    for (let d = -BACK; d <= LENGTH + STEP; d += STEP) {
+      const a = o.turn(d);
+      this.line.push({ x, y: o.rise(d), z, tx: Math.sin(a), tz: Math.cos(a) });
+      x += Math.sin(a) * STEP;
+      z += Math.cos(a) * STEP;
+    }
   }
-  return out;
-})();
-/** The place at distance d, `off` units to the runner's right, `up` above the road */
-export function at(d, off = 0, up = 0) {
-  const f = Math.min(LINE.length - 1.001, Math.max(0, (d + BACK) / STEP)),
-    i = Math.floor(f),
-    k = f - i,
-    a = LINE[i],
-    b = LINE[i + 1],
-    mix = q => a[q] + (b[q] - a[q]) * k,
-    tx = mix('tx'),
-    tz = mix('tz');
-  return { x: mix('x') - tz * off, y: mix('y') + up, z: mix('z') + tx * off };
+  /** The place at distance d, `off` units to the runner's right, `up` above the road */
+  at(d, off = 0, up = 0) {
+    const f = Math.min(this.line.length - 1.001, Math.max(0, (d + BACK) / STEP)),
+      i = Math.floor(f),
+      k = f - i,
+      a = this.line[i],
+      b = this.line[i + 1],
+      mix = q => a[q] + (b[q] - a[q]) * k,
+      tx = mix('tx'),
+      tz = mix('tz');
+    return { x: mix('x') - tz * off, y: mix('y') + up, z: mix('z') + tx * off };
+  }
+  gap(d) {
+    return this.gaps.find(g => d > g.a && d < g.b);
+  }
+  solid(d) {
+    return d >= -BACK && d <= LENGTH && !this.gap(d);
+  }
 }
-export const heading = turn;
-
-/** Empty air right across the road. The last one is just before the finish. */
-export const GAPS = [
-  { a: 110, b: 113.6 },
-  { a: 246, b: 250 },
-  { a: 306, b: 310 },
-  { a: 446, b: 450.2 },
-  { a: 516, b: 520.2 },
-  { a: 656, b: 660.4 },
-  { a: 726, b: 730.4 },
+/** The roads in the order they open. `extra` is the kind of hurdle that only this road has. */
+export const ROADS = [
+  new Road({
+    id: 'sunset',
+    name: 'Sunset Bridge',
+    turn: d => 0.34 * Math.sin(d / 62) + 0.16 * Math.sin(d / 23 + 1),
+    rise: d => -0.035 * d + 1.6 * Math.sin(d / 41),
+    gaps: [
+      { a: 110, b: 113.6 },
+      { a: 246, b: 250 },
+      { a: 306, b: 310 },
+      { a: 446, b: 450.2 },
+      { a: 516, b: 520.2 },
+      { a: 656, b: 660.4 },
+      { a: 726, b: 730.4 },
+    ],
+    meetings: [
+      { a: 146, b: 206 },
+      { a: 344, b: 406 },
+      { a: 556, b: 620 },
+    ],
+  }),
+  new Road({
+    id: 'meadow',
+    name: 'Morning Meadow',
+    seed: 50000,
+    quick: 0.5,
+    extra: 'log',
+    turn: d => 0.3 * Math.sin(d / 74 + 2.4) + 0.2 * Math.sin(d / 31),
+    rise: d => 0.012 * d + 2.3 * Math.sin(d / 33),
+    gaps: [
+      { a: 134, b: 138 },
+      { a: 276, b: 280.2 },
+      { a: 436, b: 440.2 },
+      { a: 486, b: 490.2 },
+      { a: 640, b: 644.4 },
+      { a: 724, b: 728.4 },
+    ],
+    meetings: [
+      { a: 160, b: 222 },
+      { a: 356, b: 418 },
+      { a: 560, b: 624 },
+    ],
+  }),
 ];
-export const solid = d => d >= -BACK && d <= LENGTH && !GAPS.some(g => d > g.a && d < g.b);
-export const PIECES = [...GAPS, { a: LENGTH }].map((g, i) => [i ? GAPS[i - 1].b : -BACK, g.a]);
-/** Open stretches, each with one stray to catch */
-export const MEETINGS = [
-  { a: 146, b: 206 },
-  { a: 344, b: 406 },
-  { a: 556, b: 620 },
-];
+export const roadOf = id => ROADS.find(r => r.id === id) ?? ROADS[0];
 
+/** A log rolls across the road, slowly enough to be seen coming, and is in its own lane just as the runner gets there */
+const ROLL = 0.21,
+  VERGE = 6.2; // where it waits, and where it comes to rest
+/** How far right of the middle whatever fills lane i of a row is, with the runner `ahead` units short of it */
+export const offOf = (r, i, ahead) =>
+  r.kinds[i] === 'log' ? Math.min(VERGE, Math.max(-VERGE, (i - 1) * LANE - r.way * ahead * ROLL)) : (i - 1) * LANE;
+
+/** How much harder the `run`th time is than the second, from 0 to 1. It climbs over some fifteen runs on a road. */
+export const climb = run => Math.min(1, Math.max(0, (run - 1) / 14));
 /** Units a second at distance d. The very first run is gentler. */
-export const pace = (d, run) => (run ? 10.6 : 9.6) + (run ? 4.2 : 3) * Math.min(1, Math.max(0, d / FINISH));
+export const pace = (d, run, road = ROADS[0]) =>
+  road.quick + 1.9 * climb(run) + (run ? 10.6 : 9.6) + (run ? 4.2 : 3) * Math.min(1, Math.max(0, d / FINISH));
 
 /** What a stray does for the runner once caught */
 export const GIFTS = {
@@ -74,19 +118,21 @@ const FAMILY = [
 ];
 export const giftOf = id => FAMILY.find(([, ids]) => ids.includes(id))[0];
 
-/** low: jump it. bar: roll under it. wall: go round it. */
-const row = (d, kinds, lane, teach) => ({ d, kinds, lane, teach });
+/** low: jump it. bar: roll under it. wall: go round it. log: jump it, or be elsewhere when it arrives. */
+const row = (d, kinds, lane) => ({ d, kinds, lane });
 const all = k => [k, k, k];
 
-/** Everything that stands on the road in run number `run`. Each row's `lane` is a way past it, and the glints mark that way. */
-export function layOut(run) {
-  const R = rng(9001 + run * 77),
+/** Everything that stands on `road` the `run`th time it is run, counted from 0. Each row's `lane` is a way past it, and the glints mark that way. */
+export function layOut(run, road = ROADS[0]) {
+  const R = rng(9001 + road.seed + run * 77),
+    { gaps: GAPS, meetings: MEETINGS, extra } = road,
     rows = [],
     glints = [];
   let lane = 1;
-  if (!run)
-    rows.push(row(42, [null, 'wall', null], 2, 'side'), row(64, all('low'), 2, 'jump'), row(87, all('bar'), 2, 'roll'));
-  let d = run ? 40 : 124,
+  const first = !run && road === ROADS[0];
+  if (first) rows.push(row(42, [null, 'wall', null], 2), row(64, all('low'), 2), row(87, all('bar'), 2));
+  if (!run && extra) rows.push({ ...row(46, [null, extra, null], 2), way: 1 });
+  let d = first ? 124 : run || !extra ? 40 : 70,
     last = '';
   while (d < FINISH - 24) {
     const shut =
@@ -100,7 +146,11 @@ export function layOut(run) {
       continue;
     }
     const k = d / FINISH;
-    let what = R.pick(k < 0.3 ? ['split', 'split', 'low', 'bar'] : ['split', 'low', 'bar', 'door', 'door', 'mixed']);
+    const choice =
+      k < 0.3 - 0.2 * climb(run) ? ['split', 'split', 'low', 'bar'] : ['split', 'low', 'bar', 'door', 'door', 'mixed'];
+    if (extra) choice.push(extra, extra, extra);
+    let what = R.pick(choice),
+      way;
     if (what === last) what = 'split';
     last = what;
     const kinds = [null, null, null],
@@ -119,9 +169,17 @@ export function layOut(run) {
       kinds[1] = R.pick(['low', 'bar']);
       kinds[2] = R.pick(['low', 'bar', 'wall']);
       if (kinds[lane] === 'wall') lane = 1;
+    } else if (what === extra) {
+      // It crosses the road in plain sight and never through a wall: to an outer lane it comes from the far side,
+      // and only when it stops in the middle may there be a wall beyond it.
+      const hit = R.pick([0, 1, 2].filter(l => l !== to));
+      lane = to;
+      way = hit === 1 ? (lane === 2 ? -1 : 1) : hit - 1;
+      kinds[hit] = extra;
+      if (hit === 1 && k > 0.3) kinds[2 - lane] = 'wall';
     } else kinds.fill(what);
-    rows.push(row(d, kinds, lane));
-    d += pace(d, run) * ((run ? 1.3 : 1.55) - 0.3 * k) * R.range(0.95, 1.15);
+    rows.push({ ...row(d, kinds, lane), way });
+    d += pace(d, run, road) * ((run ? 1.3 : 1.55) - 0.3 * k - 0.16 * climb(run)) * R.range(0.95, 1.15);
   }
   rows.sort((a, b) => a.d - b.d);
   // glints: a short line along the way past each row, lifted where the way is a jump
@@ -140,5 +198,5 @@ export function layOut(run) {
     const ids = FAMILY[(i + run) % 3][1];
     return { id: ids[run % 4], d: m.a, lane: R.int(0, 2), turns: [R.pick([-1, 1]), R.pick([-1, 1])] };
   });
-  return { run, rows, glints, strays };
+  return { run, road, rows, glints, strays };
 }

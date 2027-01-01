@@ -1,4 +1,4 @@
-// One thumb: a swipe counts as soon as it is long enough, without waiting for the finger to lift, and one touch may hold several.
+// One thumb: a swipe counts as soon as it is long enough, without waiting for the finger to lift. One touch is one move, however far it goes.
 import { G } from '../core/ctx.js';
 
 // Which way a finger went, in screen points with y down
@@ -21,10 +21,10 @@ export class Swipes {
     };
     const move = e => {
       const s = start.get(e.pointerId);
-      if (!s) return;
+      if (!s || s.used) return;
       const a = wayOf(e.clientX - s.x, e.clientY - s.y);
       if (!a) return;
-      start.set(e.pointerId, { ...at(e), used: true });
+      s.used = true;
       act(a);
     };
     const up = e => {

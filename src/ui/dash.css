@@ -130,18 +130,22 @@ body.dashing .coach {
 }
 .dsay {
   position: absolute;
-  left: 8%;
-  right: 8%;
+  left: 50%;
+  width: max-content;
+  max-width: 78%;
+  padding: 10px 20px;
+  border-radius: 16px;
+  background: #0b1428c7;
   top: calc(18% + var(--st));
   text-align: center;
   font: 700 26px/1.15 var(--display);
   opacity: 0;
-  transform: translateY(8px);
+  transform: translate(-50%, 8px);
   transition: 0.2s var(--ease);
 }
 .dsay.on {
   opacity: 1;
-  transform: none;
+  transform: translate(-50%, 0);
 }
 .dedge {
   position: absolute;
@@ -225,9 +229,9 @@ body.dashing .coach {
 }
 .dopen {
   position: absolute;
-  left: 6%;
-  right: 6%;
-  bottom: calc(11% + var(--sb));
+  inset: auto 0 0;
+  padding: 90px 6% calc(8% + var(--sb));
+  background: linear-gradient(transparent, #0b1228b3 45%, #0b1228d9);
   display: grid;
   gap: 6px;
   text-align: center;
@@ -239,7 +243,7 @@ body.dashing .coach {
 }
 .dopen h2 {
   margin: 0;
-  font: 700 52px/1 var(--display);
+  font: 700 46px/1 var(--display);
   color: var(--brass-hi);
 }
 .dopen p {
@@ -413,6 +417,72 @@ body.dashing .coach {
   background: var(--brass);
 }
 
+/* the map */
+#ui .dmap {
+  display: flex;
+  align-items: center;
+  justify-self: center;
+  gap: 10px;
+  min-height: 52px;
+  margin-top: 18px;
+  padding: 0 24px;
+  border-radius: 26px;
+  background: #0b1428b3;
+  box-shadow: inset 0 0 0 1.5px var(--brass);
+  font-size: 21px;
+  pointer-events: none;
+}
+#ui .dopen.on .dmap {
+  pointer-events: auto;
+}
+.dmap span,
+.dmap svg {
+  display: block;
+  width: 24px;
+  height: 24px;
+}
+.droads {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+#ui .droad {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 92px;
+  padding: 12px 16px;
+  box-sizing: border-box;
+  text-align: left;
+  border-radius: 12px;
+  background: linear-gradient(100deg, #6b3d86, #e08a5c);
+  box-shadow: inset 0 0 0 1px #fff4dc55;
+  text-shadow: 0 1px 3px #000a;
+}
+#ui .droad.meadow {
+  background: linear-gradient(100deg, #1f66a8, #4f9a3c);
+}
+#ui .droad.on,
+#ui .droad.fresh {
+  box-shadow: inset 0 0 0 3px var(--brass-hi);
+}
+#ui .droad:disabled {
+  background: #ffffff12;
+  color: var(--mute);
+}
+.droad > span:nth-child(2) {
+  flex: 1;
+}
+.droad b {
+  display: block;
+  font: 700 25px/1.1 var(--display);
+}
+.droad small {
+  font-size: 16px;
+  line-height: 1.2;
+}
+
 /* the title, held upright: the run comes first, because it is the part made to be held this way */
 @media (orientation: portrait) and (max-width: 560px) {
   .tshade {
@@ -488,4 +558,8 @@ body.dashing .coach {
   .dteach {
     top: 42%;
   }
+}
+
+.dwarn {
+  color: #ffc9b8;
 }

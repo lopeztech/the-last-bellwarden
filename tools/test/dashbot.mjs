@@ -1,5 +1,5 @@
 // Plays the Sky Run as a steady player would: it looks at the next thing ahead and does what that needs. Used by the plain tests and in the browser.
-import { GAPS, LANE } from '../../src/world/dash/course.js';
+import { LANE } from '../../src/world/dash/course.js';
 /** Call before every step. `skill` false: runs straight on and never acts. */
 export function helm(run, { chase = true } = {}) {
   const v = Math.max(6, run.speed),
@@ -8,8 +8,12 @@ export function helm(run, { chase = true } = {}) {
   let to = run.lane;
   if (next && next.d - run.d < v * 1.2) to = next.lane;
   else if (stray && chase) to = stray.lane;
-  if (run.lesson === 'side' || to !== run.lane) run.act(to < run.lane ? 'left' : 'right');
-  const gap = GAPS.find(g => g.a > run.d - 0.1),
+  if (run.lesson)
+    return run.act(
+      run.lesson === 'side' ? (next.lane < run.lane ? 'left' : 'right') : run.lesson === 'log' ? 'jump' : run.lesson,
+    );
+  if (to !== run.lane) run.act(to < run.lane ? 'left' : 'right');
+  const gap = run.course.road.gaps.find(g => g.a > run.d - 0.1),
     there = Math.abs(run.off - (run.lane - 1) * LANE) < 0.9;
   if (gap && gap.a - run.d < 1.1 && run.grounded) run.act('jump');
   if (!next || !there || !run.grounded) return;

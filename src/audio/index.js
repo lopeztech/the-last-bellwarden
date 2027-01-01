@@ -408,7 +408,8 @@ export class Audio {
       this.glideH.stop(0.35);
       this.glideH = null;
     }
-    this.heat += ((field && (P?.speed ?? 0) > 1 ? 1 : 0.25) - this.heat) * Math.min(1, dt * 0.5);
+    const own = G.zone?.heat; // a place may say for itself how stirred up it is
+    this.heat += ((own ?? (field && (P?.speed ?? 0) > 1 ? 1 : 0.25)) - this.heat) * Math.min(1, dt * (own ? 1.5 : 0.5));
     if (this.acc < 0.4) return;
     this.acc = 0;
     if (this.dip && this.ctx.currentTime >= this.dip) {

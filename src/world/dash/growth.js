@@ -1,9 +1,33 @@
 // What a player keeps between Sky Runs. It has a key of its own, so the adventure's save is never touched.
 import { UPGRADES } from './rules.js';
-import { FINISH } from './course.js';
-const KEY = 'bellfall.dash.v1';
-const fresh = () => ({ v: 1, runs: 0, finished: 0, best: 0, glints: 0, growth: 0, strays: {}, ranks: {}, learned: {} });
+import { FINISH, ROADS, roadOf } from './course.js';
+/** Reaching the end of a road this often opens the next */
+export const TO_OPEN = 3;
+const KEY = 'bellfall.dash.v1',
+  BACKUP = 'bellfall.dash.v1.back',
+  DAMAGED = 'bellfall.dash.v1.damaged'; // one this version could not read, kept as it was
+const fresh = () => ({
+  v: 1,
+  runs: 0,
+  finished: 0,
+  best: 0,
+  glints: 0,
+  growth: 0,
+  strays: {},
+  ranks: {},
+  learned: {},
+  road: ROADS[0].id,
+  tries: {},
+  ends: {},
+});
 const plain = o => o !== null && typeof o === 'object' && !Array.isArray(o);
+
+/** How many more times the road before must be finished for this one to open */
+export const wanting = (s, id) => {
+  const i = ROADS.indexOf(roadOf(id));
+  return i ? Math.max(0, TO_OPEN - (s.ends[ROADS[i - 1].id] ?? 0)) : 0;
+};
+export const isOpen = (s, id) => !wanting(s, id);
 
 /** Text of a record to a record. Anything unreadable in it is as good as new. */
 export function parse(text) {
@@ -15,36 +39,78 @@ export function parse(text) {
     return out;
   }
   if (!plain(s) || s.v !== 1) return out;
-  for (const k in out) if (typeof out[k] === 'number' ? Number.isFinite(s[k]) && s[k] >= 0 : plain(s[k])) out[k] = s[k];
+  for (const k in out)
+    if (typeof out[k] === 'string') continue;
+    else if (typeof out[k] === 'number' ? Number.isFinite(s[k]) && s[k] >= 0 : plain(s[k])) out[k] = s[k];
+  if (ROADS.some(r => r.id === s.road)) out.road = s.road;
+  // records from before there was a second road
+  if (!plain(s.ends)) {
+    out.tries = { [ROADS[0].id]: out.runs };
+    out.ends = { [ROADS[0].id]: out.finished };
+  }
+  if (!isOpen(out, out.road)) out.road = ROADS[0].id;
   for (const k in out.ranks) if (!UPGRADES[k]) delete out.ranks[k];
   return out;
 }
-export const load = () => {
+const read = k => {
   try {
-    return parse(localStorage.getItem(KEY));
+    return localStorage.getItem(k);
   } catch {
-    return fresh();
+    return null;
   }
 };
-export const keep = s => {
+const write = (k, text) => {
   try {
-    localStorage.setItem(KEY, JSON.stringify(s));
+    localStorage.setItem(k, text);
+    return true;
   } catch {
-    /* storage may be blocked: the run still counts until the page closes */
+    return false;
   }
 };
-/** Folds a finished or lost run into the record. Returns which strays are new and whether it was the furthest yet. */
+/** 'fine', 'broken', or 'newer': kept by a later version of the game, so not this one's to write over */
+const judge = text => {
+  try {
+    const v = JSON.parse(text)?.v;
+    return v === 1 ? 'fine' : v > 1 ? 'newer' : 'broken';
+  } catch {
+    return 'broken';
+  }
+};
+/** The record, or the one before it if that cannot be read */
+export function load() {
+  const text = read(KEY);
+  if (text && judge(text) === 'fine') return parse(text);
+  if (text && !read(DAMAGED)) write(DAMAGED, text);
+  const back = read(BACKUP);
+  return parse(back && judge(back) === 'fine' ? back : null);
+}
+/** Returns whether it was really stored. The record before becomes the backup. */
+export function keep(s) {
+  const old = read(KEY),
+    text = JSON.stringify(s);
+  if (old && judge(old) === 'newer') return false;
+  if (old && old !== text && judge(old) === 'fine') write(BACKUP, old);
+  return write(KEY, text);
+}
+/** Folds a finished or lost run into the record. Returns which strays are new, whether it was the furthest yet, and the road it opened. */
 export function settle(s, run) {
   const firsts = run.caught.filter(id => !s.strays[id]),
     far = Math.min(1, run.d / FINISH),
     further = far > s.best;
+  const { road } = run.course,
+    next = ROADS[ROADS.indexOf(road) + 1],
+    shut = next && !isOpen(s, next.id);
   s.runs++;
-  if (run.state === 'done') s.finished++;
+  s.tries[road.id] = (s.tries[road.id] ?? 0) + 1;
+  if (run.state === 'done') {
+    s.finished++;
+    s.ends[road.id] = (s.ends[road.id] ?? 0) + 1;
+  }
   s.best = Math.max(s.best, far);
   s.glints += run.glints;
   for (const id of run.caught) s.strays[id] = (s.strays[id] ?? 0) + 1;
   s.growth += run.growth;
-  return { firsts, further };
+  return { firsts, further, opened: shut && isOpen(s, next.id) ? next : null };
 }
 /** The upgrades on offer now, or none if he has not grown enough */
 export function offers(s) {

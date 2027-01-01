@@ -9,45 +9,51 @@ import { Batch, M4, at as move, merge, paint, tint } from '../overworld/util.js'
 import { archPanel, stoneBlock, voussoirs, bunting, C } from '../overworld/shapes.js';
 import { isletGeometry } from '../overworld/skystair.js';
 import { glows } from '../overworld/ambient.js';
-import { at, heading, solid, HALF, LANE, LENGTH, FINISH, PIECES, GAPS } from './course.js';
+import { HALF, LANE, LENGTH, FINISH, offOf } from './course.js';
 
+const HUNG = 11.5; // the strings of flags: above the camera also when it is at its highest, or they would hide the road
+export const LOG = 0.45; // how thick a rolling log is, from the middle out
 const PI = Math.PI,
   V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z),
   FROM = -38,
   MURK = -62;
-const spot = (d, off = 0, up = 0) => {
-  const p = at(d, off, up);
-  return V(p.x, p.y, p.z);
-};
-/** Something built at the origin facing +Z, stood on the road at d */
-const stand = (d, off = 0, up = 0) => {
-  const p = at(d, off, up);
-  return M4(p.x, p.y, p.z, heading(d));
-};
+/** Ways to put things on a road. spot: a point. stand: for something built at the origin facing +Z. */
+export const placing = road => ({
+  spot(d, off = 0, up = 0) {
+    const p = road.at(d, off, up);
+    return V(p.x, p.y, p.z);
+  },
+  stand(d, off = 0, up = 0) {
+    const p = road.at(d, off, up);
+    return M4(p.x, p.y, p.z, road.heading(d));
+  },
+});
 
-export function buildRoad(zone) {
+/** The first road: an old stone bridge at sunset */
+export function buildBridge(zone, road) {
   const B = new Batch(zone, 70),
     lamps = [];
-  paving(B);
-  viaduct(B);
-  gates(B, lamps);
-  islets(zone, B);
+  paving(B, road);
+  viaduct(B, road);
+  gates(B, road, lamps);
+  islets(zone, B, road);
   B.finish(zone.root);
-  sky(zone, lamps);
+  sky(zone, road, lamps);
 }
 const loose = { collide: false };
-function paving(B) {
+function paving(B, road) {
+  const { stand } = placing(road);
   const R = rng(41);
-  for (const [a, b] of PIECES) {
+  for (const [a, b] of road.pieces) {
     const from = Math.max(a, FROM),
       rows = Math.max(1, Math.round((b - from) / 2.9)),
       len = (b - from) / rows;
     for (let i = 0; i < rows; i++) {
       const d = from + (i + 0.5) * len,
-        slope = Math.atan2(at(d - 0.5).y - at(d + 0.5).y, 1),
-        q = new THREE.Quaternion().setFromEuler(new THREE.Euler(slope, heading(d), 0, 'YXZ'));
+        slope = Math.atan2(road.at(d - 0.5).y - road.at(d + 0.5).y, 1),
+        q = new THREE.Quaternion().setFromEuler(new THREE.Euler(slope, road.heading(d), 0, 'YXZ'));
       for (const l of [-1, 0, 1]) {
-        const p = at(d, l * LANE);
+        const p = road.at(d, l * LANE);
         // the middle lane is paler, so the three can be told apart at a glance
         const g = stoneBlock(
           LANE - R.range(0.03, 0.09),
@@ -75,17 +81,18 @@ function paving(B) {
     }
   }
   // a brass lip on both sides of every gap, to be seen from far away
-  for (const g of GAPS)
+  for (const g of road.gaps)
     for (const d of [g.a - 0.2, g.b + 0.2])
       B.geo(stoneBlock(HALF * 2, 0.16, 0.34, 0, 0.02, 0, 0, C.brass, C.brassHi, d, 0.04), stand(d), paint(), loose);
 }
-function viaduct(B) {
+function viaduct(B, road) {
+  const { stand } = placing(road);
   const span = 17;
   for (let d = FROM, i = 0; d < LENGTH - span; d += span, i++) {
     const m = d + span / 2,
-      whole = !GAPS.some(g => g.b > d - 1 && g.a < d + span + 1);
+      whole = !road.gaps.some(g => g.b > d - 1 && g.a < d + span + 1);
     if (whole) {
-      const p = at(m);
+      const p = road.at(m);
       B.geo(
         merge([
           move(
@@ -98,19 +105,20 @@ function viaduct(B) {
             voussoirs(5.8, 0.5, 9, 0.95, 0x77708a, 0xe0cdb6, i).map(g => move(g, 0, -7.4, z)),
           ),
         ]),
-        M4(p.x, p.y, p.z, heading(m) + PI / 2),
+        M4(p.x, p.y, p.z, road.heading(m) + PI / 2),
         paint(),
         { ...loose, shadow: false },
       );
     }
-    if (solid(d))
+    if (road.solid(d))
       B.geo(stoneBlock(5.2, 50, 4.8, 0, -38, 0, 0, 0x2f2a4c, 0xa8949c, i, 0.3), stand(d), paint(), {
         ...loose,
         shadow: false,
       });
   }
 }
-function gates(B, lamps) {
+export function gates(B, road, lamps) {
+  const { spot, stand } = placing(road);
   // arches at the start and the finish
   for (const [d, h] of [
     [-16, 9],
@@ -128,23 +136,27 @@ function gates(B, lamps) {
     B.geo(merge(gs), stand(d), paint(), loose);
   }
   for (let d = 26, i = 0; d < FINISH - 20; d += 34, i++) {
-    if (!solid(d) || !solid(d + 3)) continue;
-    const a = spot(d, -HALF - 0.7, 8.4),
-      b = spot(d + 3, HALF + 0.7, 8.4),
+    if (!road.solid(d) || !road.solid(d + 3)) continue;
+    const a = spot(d, -HALF - 0.7, HUNG),
+      b = spot(d + 3, HALF + 0.7, HUNG),
       gs = [bunting(a, b, 1, i)].flat().map(g => g.geo ?? g);
     for (const [q, dd] of [
       [a, d],
       [b, d + 3],
     ]) {
-      const y = at(dd).y;
-      gs.push(stoneBlock(0.3, q.y - y + 0.5, 0.3, q.x, (q.y + y) / 2, q.z, heading(dd), C.wood, C.woodHi, i, 0.05));
+      const y = road.at(dd).y;
+      gs.push(
+        stoneBlock(0.3, q.y - y + 0.5, 0.3, q.x, (q.y + y) / 2, q.z, road.heading(dd), C.wood, C.woodHi, i, 0.05),
+      );
       lamps.push(q.clone().add(V(0, 0.35, 0)));
     }
     B.geo(merge(gs), M4(0, 0, 0), paint(), loose);
   }
 }
+const BRIDGE_TREES = d => (d < 260 ? ['blossom', 'birch'] : d < 520 ? ['birch', 'pine'] : ['pine', 'blossom']);
 /** Islands close on both sides, with trees: what rushes past is what makes it feel fast */
-function islets(zone, B) {
+export function islets(zone, B, road, { trees: kinds = BRIDGE_TREES, clear = 0 } = {}) {
+  const { spot } = placing(road);
   const R = rng(523),
     top = createTerrainMaterial(),
     rock = createRockMaterial(),
@@ -153,17 +165,17 @@ function islets(zone, B) {
         isl = isletGeometry(r, i * 5 + 3);
       return { r, top: isl.buildTop(top).geometry, under: isl.buildUnder(rock).geometry };
     }),
-    trees = { blossom: [], birch: [], pine: [] },
+    trees = {},
     plants = [];
   for (let d = -6; d < LENGTH; d += 15)
     for (const s of [-1, 1]) {
       const S = R.pick(shapes),
-        p = spot(d + R.range(-4, 4), s * (HALF + S.r + R.range(1.6, 7)), R.range(-3.4, 0.6)),
+        p = spot(d + R.range(-4, 4), s * (HALF + clear + S.r + R.range(1.6, 7)), R.range(-3.4, 0.6)),
         M = M4(p.x, p.y, p.z, R() * 6);
       B.geo(S.top, M, top, { ...loose, shadow: false });
       B.geo(S.under, M, rock, { ...loose, shadow: false });
-      const kind = R.pick(d < 260 ? ['blossom', 'birch'] : d < 520 ? ['birch', 'pine'] : ['pine', 'blossom']);
-      trees[kind].push({ pos: p.clone().setY(p.y - 0.15), scale: R.range(0.8, 1.2), yaw: R() * 6 });
+      const kind = R.pick(kinds(d));
+      (trees[kind] ??= []).push({ pos: p.clone().setY(p.y - 0.15), scale: R.range(0.8, 1.2), yaw: R() * 6 });
       for (let k = 0; k < 3; k++) {
         const a = R() * 6.28,
           q = S.r * R.range(0.35, 0.75);
@@ -181,7 +193,8 @@ function islets(zone, B) {
     for (const g of grown) g.update?.(dt);
   });
 }
-function sky(zone, lamps) {
+export function sky(zone, road, lamps) {
+  const { spot } = placing(road);
   const c = spot(LENGTH / 2),
     parts = [
       createMurk({ level: MURK, radius: 1100 }),
@@ -200,7 +213,7 @@ function sky(zone, lamps) {
 // ---------------------------------------------------------------- what has to be dodged. Each kind has its own shape and its own colour.
 const RED = [0x8c2f2a, 0xe8604c],
   TEAL = [0x1f6f78, 0x5fd6d0];
-const SHAPES = {
+export const SHAPES = {
   // a striped trestle, knee high: jump it
   low: () =>
     merge([
@@ -219,17 +232,19 @@ const SHAPES = {
       stoneBlock(1.84, 1.66, 0.12, 0, 1.94, 0, 0, ...TEAL, 7, 0.04),
       stoneBlock(1.84, 0.2, 0.2, 0, 1.06, 0, 0, C.brass, C.brassHi, 8, 0.05),
     ]),
-  // a stack of fallen stones, taller than Leo: go round it
+  // a stack of fallen stones with a red one among them, darker than the road and taller than Leo: go round it
   wall: () =>
     merge([
-      stoneBlock(2.1, 1.15, 1.1, 0, 0.55, 0, 0.03, 0x4a4264, 0x9c8ea6, 11, 0.14),
-      stoneBlock(1.8, 1, 1, 0.08, 1.6, 0, -0.08, 0x554c70, 0xaa9cb0, 12, 0.14),
-      stoneBlock(1.3, 0.8, 0.9, -0.1, 2.48, 0, 0.14, 0x5f567a, 0xbcaebc, 13, 0.14),
+      stoneBlock(2.1, 1.15, 1.1, 0, 0.55, 0, 0.03, 0x2c2648, 0x6a5f8e, 11, 0.14),
+      stoneBlock(1.84, 0.95, 1.02, 0.06, 1.58, 0, -0.06, ...RED, 12, 0.14),
+      stoneBlock(1.3, 0.8, 0.9, -0.1, 2.48, 0, 0.14, 0x372f58, 0x7a6ea0, 13, 0.14),
     ]),
 };
-export function hurdles(zone) {
-  const parts = {};
-  for (const [k, f] of Object.entries(SHAPES)) {
+/** shapes: {kind: a function that builds it}. The place may have its own look for each kind. */
+export function hurdles(zone, road, shapes = SHAPES) {
+  const parts = {},
+    { spot, stand } = placing(road);
+  for (const [k, f] of Object.entries(shapes)) {
     const m = (parts[k] = new THREE.InstancedMesh(f(), paint(), 160));
     m.castShadow = m.receiveShadow = true;
     m.frustumCulled = false;
@@ -245,11 +260,15 @@ export function hurdles(zone) {
     },
     /** Only what lies ahead is drawn */
     show(d) {
-      const n = { low: 0, bar: 0, wall: 0 };
+      const n = Object.fromEntries(Object.keys(parts).map(k => [k, 0]));
       for (const r of rows)
         if (d === -99 || (r.d > d - 12 && r.d < d + 130))
           r.kinds.forEach((k, i) => {
-            if (k && !r.broken[i]) parts[k].setMatrixAt(n[k]++, stand(r.d, (i - 1) * LANE));
+            if (!k || r.broken[i]) return;
+            if (k !== 'log') return parts[k].setMatrixAt(n[k]++, stand(r.d, (i - 1) * LANE));
+            const off = offOf(r, i, r.d - d);
+            _e.set(0, road.heading(r.d), off / LOG, 'YXZ');
+            return parts[k].setMatrixAt(n[k]++, _m.compose(spot(r.d, off, LOG), _q.setFromEuler(_e), _s.setScalar(1)));
           });
       for (const k in parts) {
         parts[k].count = n[k];
@@ -262,7 +281,8 @@ const _m = new THREE.Matrix4(),
   _q = new THREE.Quaternion(),
   _e = new THREE.Euler(),
   _s = V();
-export function glintSwarm(zone) {
+export function glintSwarm(zone, road) {
+  const { spot } = placing(road);
   const { geometry, material } = glintLook(),
     N = 90,
     m = new THREE.InstancedMesh(geometry, material, N);
