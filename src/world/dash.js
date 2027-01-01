@@ -299,7 +299,7 @@ export class SkyRun extends Zone {
     }
     if (n.what === 'mark') {
       this.#at(n.row.d, (n.row.kinds.indexOf('strike') - 1) * LANE, 0.3, _a);
-      snd('lumen_bolt', _a, { volume: 0.5, pitch: 0.7 });
+      snd('crystal', _a, { volume: 0.5, pitch: 1.5 });
     }
     if (n.what === 'strike') this.#strike(n.row);
     if (n.what === 'lesson') this.hud.lesson(n.act, n.to);

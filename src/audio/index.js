@@ -9,7 +9,7 @@ import { SFX, SPOTS } from './sfxdefs.js';
 import { Ambience, isPlace, isCave } from './ambience.js';
 
 /** Other names in use around the code -> [id, { pitch, volume }] */
-const SFX_ALIAS = {
+export const SFX_ALIAS = {
   secret: ['quest'],
   bell_small: ['crystal', { pitch: 0.6 }],
   bell_great: ['great_bell'],
@@ -41,7 +41,7 @@ const SFX_ALIAS = {
   thunder: ['thunder', { volume: 2 }],
 };
 /** What the running level plays most. Any other sound is made the first time it is asked for. */
-const RUN_SFX = [
+export const RUN_SFX = [
   'jump',
   'land',
   'dash',
@@ -60,7 +60,6 @@ const RUN_SFX = [
   'dragon_fire',
   'dragon_wing',
   'dragon_burst',
-  'lumen_bolt',
   'volt',
   'thunder',
 ];
@@ -120,7 +119,7 @@ export class Audio {
     const b = this.bank,
       notes = id => songKeys(id).forEach(([i, k]) => b.want('note', i, k)),
       fx = id => {
-        for (let v = 0; v < (SFX[id].vars ?? 1); v++) b.want('sfx', id, v);
+        for (let v = 0; v < ((SFX[id] ?? SPOTS[id]).vars ?? 1); v++) b.want('sfx', id, v);
       };
     b.want('ir', 'hall', 0, { o: SPACES.hall });
     notes('title');

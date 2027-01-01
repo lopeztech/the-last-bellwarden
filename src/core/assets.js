@@ -54,12 +54,11 @@ export class Assets {
         });
         this.chars[c] = g;
       });
-    add(async () => {
-      for (const a of (await this.#glb('chars/anims_hero.glb')).animations) this.clips.hero[a.name] = a;
-    });
-    add(async () => {
-      for (const a of (await this.#glb('chars/anims_skel.glb')).animations) this.clips.skel[a.name] = a;
-    });
+    for (const rig of ['hero', 'skel'])
+      if (this.manifest[`anims_${rig}`])
+        add(async () => {
+          for (const a of (await this.#glb(`chars/anims_${rig}.glb`)).animations) this.clips[rig][a.name] = a;
+        });
     await Promise.all(jobs);
   }
   /** Clone of a prop, feet/base at origin. Prefixes: d_ dungeon, m_ medieval (tiny: scale ~x6-8), h_ halloween, w_ / ws_ weapons. */
