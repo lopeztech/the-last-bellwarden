@@ -14,6 +14,7 @@ import { newState, load, save, hasSave, flag, setFlag } from './data/state.js';
 import { joinParty, healAll } from './data/party.js';
 import { beat } from './data/story.js';
 import { mindTheBackground, takeResume } from './core/device.js';
+import { playedToday } from './core/days.js';
 import { guard, note, notice, watch } from './core/trouble.js';
 import { reached, waiting } from './data/vows.js';
 import { checkOwned, locked, FREE_SPOT } from './core/edition.js';
@@ -50,6 +51,7 @@ G.flow = {
     } finally {
       this.busy = false;
     }
+    if (zoneId === 'dash') playedToday();
     G.bus.emit('zone', zoneId);
   },
   /** scene: plays in the new place before the player takes over. It sets its first picture at once. */

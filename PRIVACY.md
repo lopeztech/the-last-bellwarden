@@ -6,11 +6,11 @@ Leo and the Dragon's Egg. Last changed on 2 January 2027.
 
 ## What is kept, and where
 
-Your progress, your settings and a short list of the game's own faults are kept on your device. Nobody else can see them. On an iPhone they may also be in the backup of your phone that Apple makes for you, if you have that switched on.
+Your progress, the days you played, your settings and a short list of the game's own faults are kept on your device. Nobody else can see them. On an iPhone they may also be in the backup of your phone that Apple makes for you, if you have that switched on.
 
 They stay until you remove them. To delete everything, delete the app, or clear the site's data in your browser.
 
-If something breaks, About can show you a problem report to copy. It holds the version, the kind of device and the faults, and it goes nowhere unless you send it yourself.
+About can show you your progress to copy, for a friend who asked you to try the game. If something breaks, it can also show you a problem report to copy. It holds the version, the kind of device and the faults. Neither goes anywhere unless you send it yourself.
 
 ## Paying
 
