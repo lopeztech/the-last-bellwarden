@@ -6,7 +6,7 @@ import { h, hint, Nav } from './dom.js';
 import { logo } from './logo.js';
 import { Diorama } from './diorama.js';
 const CREDITS = [
-  ['The watch', 'Bram, who sat down', 'Odile Vantreaux, who wrote it up', 'Sable, who stayed'],
+  ['The watch', 'Bram, who broke it', 'Odile Vantreaux, who wrote it up', 'Sable, who stayed'],
   ['Hearthmere', 'Maren, Tobin, Pell, Isolde, Gruff and Wick', 'and the first warden, relieved at last'],
   ['Characters and kits', 'Kay Lousberg, KayKit (CC0)', 'Kenney (CC0)'],
   ['Built on', 'three.js', 'postprocessing and N8AO', 'three-mesh-bvh', 'meshoptimizer and glTF Transform'],
@@ -32,6 +32,7 @@ export async function runEnding(ui) {
     odile: d.add('mage', 3.4, 0.3, Math.PI + 0.1),
     bram: d.add('knight', 5.6, 0.1, Math.PI + 0.02, { at: 0.5 }),
     sable: d.add('rogue', 7.7, 0.6, Math.PI - 0.15, { at: 0.9 }),
+    pell: d.add(LOOKS.pell.actor, 2.2, 1, Math.PI - 0.3, { at: 0.7, ...LOOKS.pell.actorOpts }),
     maren: d.add(LOOKS.maren.actor, 0.6, 1.4, Math.PI - 0.5, { at: 0.3, ...LOOKS.maren.actorOpts }),
   };
   const from = { p: new THREE.Vector3(9.5, 3.2, 11), l: new THREE.Vector3(5.8, 4.2, -3) },
@@ -123,6 +124,7 @@ export async function runEnding(ui) {
     [cast.odile, 0.75],
     [cast.sable, -0.55],
     [cast.maren, 1.1],
+    [cast.pell, 0.9],
   ]) {
     const s = a.root.rotation.y;
     tween(
@@ -138,8 +140,9 @@ export async function runEnding(ui) {
     'sable: That was on *two.*',
     'odile: It was. It will be in the report.',
     'bram: Is it a bad report?',
-    'odile: \u201cStruck by three persons, out of time, in good tone.\u201d | I have never written \u201cgood tone\u201d before.',
+    'odile: \u201cStruck by five persons, out of time, in good tone.\u201d | I have never written \u201cgood tone\u201d before.',
   );
+  await say('pell: It isn\u2019t saying my name any more.', 'bram: What is it saying?', 'pell: *Everybody\u2019s.*');
   await say(
     'maren: Listen to that. | Thirty-one years, and I never once heard it from the *outside.*',
     'bram: I should stay up. In case. | Somebody has to be here at midnight.',

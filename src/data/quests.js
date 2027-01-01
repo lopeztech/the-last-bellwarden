@@ -8,8 +8,7 @@ export const QUEST_ORDER = ['wake', 'gate', 'skystair', 'undercroft', 'warden', 
 export const QUESTS = {
   wake: {
     title: 'Sinking',
-    summary:
-      'You slept, the bell was not rung, and it cracked. Now the island is sinking. Elder Maren will know how to stop it.',
+    summary: 'You broke the bell to save your sister. Now the island is sinking. Elder Maren will know how to stop it.',
     goals: [
       { text: 'Find Elder Maren at the bell tower', who: 'Elder Maren', at: { overworld: ['maren', 'bell_tower'] } },
     ],

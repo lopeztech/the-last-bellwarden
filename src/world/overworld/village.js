@@ -240,7 +240,7 @@ export function buildVillage(zone, isl, B) {
   const crack = mesh(bell.crack, crackMat, false);
   bg.add(crack);
   zone.root.add(bg);
-  zone.bell = { group: bg, crack, crackMat, pos: bp, swing: 0 };
+  zone.bell = { group: bg, crack, crackMat, pos: bp, swing: 0, call: 0 };
   zone.onUpdate(() => {
     const t = G.time.now,
       b = zone.bell;

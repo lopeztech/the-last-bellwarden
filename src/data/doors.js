@@ -6,7 +6,7 @@ export const DOORS = {
     prompt: 'Try your own door',
     say: {
       wake: [
-        'bram: My house. My bed\u2019s in there. | I didn\u2019t even make it to the bed.',
+        'bram: My house. The hammer\u2019s under the bed. | Nobody look under the bed.',
         'bram: Not now. Maren first. Up the steps, by the bell.',
       ],
       gate: ['bram: No going home until the bell\u2019s mended. | There might not be a home.'],

@@ -2,7 +2,10 @@
 import * as THREE from 'three';
 import { G, wait, tween, ease } from '../core/ctx.js';
 import { calmMotion } from '../core/device.js';
-import { halo } from '../actors/field/parts.js';
+import { chamferBox, halo, shaft } from '../actors/field/parts.js';
+import { createActor } from '../actors/character.js';
+import { LOOKS } from '../data/looks.js';
+import { afterShot } from '../data/shots.js';
 import { h, gl, Nav } from './dom.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -15,64 +18,68 @@ const mark = t =>
     )
     .join(' ');
 
-/** Each scene: the words, how long it stays, and what happens in the world. w: {zone, P, bed, bell, glide(from, to, seconds, fov)} */
+/** Each scene: the words, how long it stays, and what happens in the world.
+ *  w: {zone, P, bell, pell, hammer, glide(from, to, seconds, fov), over(), now()}; now() is false once the next scene has begun */
 export const SCENES = [
   {
-    text: 'These islands *float.* | They are held up by one sound: a bell, rung every night at *midnight.*',
-    stay: 9,
-    play({ zone, bell, glide }) {
-      glide([V(40, 17, 62), V(0, 11, 0)], [V(27, 20, 50), V(0, 14, -4)], 10, 42);
-      toll(zone, bell, 0.8);
-    },
-  },
-  {
-    text: 'Ringing it is *your* job. | You are *Bram,* the last bell-ringer, and you have never missed a night.',
-    stay: 9,
-    play({ zone, P, bell, glide }) {
-      P.teleport(V(bell.x + 1.2, zone.belfryY + 0.05, bell.z + 2.6), 0.5);
+    text: '\u201cBram? | _It knows my name._\u201d',
+    stay: 7,
+    play({ zone, P, bell, pell, hammer, glide }) {
+      const y = zone.belfryY;
+      P.teleport(V(bell.x + 1.9, y + 0.05, bell.z + 2.7), -Math.PI / 2);
+      hammer(true);
+      pell.rise(V(bell.x - 0.9, y + 0.7, bell.z + 3), 1.5, 9);
+      zone.bell.call = 1;
       glide(
-        [V(bell.x + 5.4, zone.belfryY + 2.2, bell.z + 13), V(bell.x, zone.belfryY + 3.4, bell.z)],
-        [V(bell.x + 3.4, zone.belfryY + 2, bell.z + 10.4), V(bell.x, zone.belfryY + 3, bell.z)],
-        10,
-        46,
-      );
-      toll(zone, bell, 0.7, 0.9);
-    },
-  },
-  {
-    text: 'Last night, on your way up, you sat down for a rest. | _Only for a moment._',
-    stay: 8,
-    play({ P, bed, glide }) {
-      P.teleport(bed.pos, bed.yaw);
-      P.pose = 'Lie_Idle';
-      glide(
-        [bed.pos.clone().add(V(-3.4, 2.5, -3.2)), bed.pos.clone().add(V(0, 0.5, 0))],
-        [bed.pos.clone().add(V(-2.5, 1.8, -2.4)), bed.pos.clone().add(V(0, 0.5, 0))],
-        9,
+        [V(bell.x - 2.6, y + 1.2, bell.z + 9.5), V(bell.x - 0.6, y + 1.9, bell.z + 2)],
+        [V(bell.x - 1.8, y + 1.5, bell.z + 8), V(bell.x - 0.6, y + 2.5, bell.z + 2)],
+        8,
         40,
       );
+      hum(bell, 0.5);
     },
   },
   {
-    text: 'Midnight came, and *nobody rang.* | The bell cracked. Two pieces of it flew away.',
+    text: 'The Great Bell holds these islands *up.* | When its voice wears out, it takes a *person* to be the new one.',
     stay: 9,
-    play({ zone, bed, bell, glide, over }) {
+    play({ zone, glide }) {
+      glide([V(34, 15, 50), V(0, 13, -4)], [V(22, 18, 38), V(0, 17, -6)], 10, 42);
+      zone.bell.call = 1;
+    },
+  },
+  {
+    text: 'Tonight it chose *Pell,* your little sister. | So you *broke it.*',
+    stay: 8,
+    play({ zone, P, bell, pell, hammer, glide, now }) {
+      const y = zone.belfryY;
+      P.teleport(V(bell.x + 1.9, y + 0.05, bell.z + 2.7), -Math.PI / 2 - 0.5);
+      hammer(true);
+      pell.rise(V(bell.x - 1.1, y + 2.1, bell.z + 2.8), 0.4, 4);
+      zone.bell.call = 1;
       glide(
-        [bed.pos.clone().add(V(2.6, 1.3, 5.6)), V(0, 13, -7)],
-        [bed.pos.clone().add(V(2.2, 1.2, 4.9)), V(0, 15, -7)],
-        9,
+        [V(bell.x + 3.6, y + 1.7, bell.z + 10.6), V(bell.x + 0.3, y + 2.4, bell.z)],
+        [V(bell.x + 2.9, y + 1.5, bell.z + 9), V(bell.x + 0.3, y + 2.2, bell.z)],
+        8,
         44,
       );
-      wait(1.6).then(() => {
-        if (over()) return;
+      const swing = async () => {
+        await wait(2.5);
+        if (!now()) return;
+        P.pose = '2H_Melee_Attack_Chop';
+        await wait(0.72);
+        if (!now()) return;
+        zone.bell.call = 0;
         crack(zone, bell);
-      });
+        pell.drop(y + 0.05);
+      };
+      swing();
     },
   },
   {
-    text: 'Now your island is *sinking.* | Find the two pieces and ring the bell *before the next midnight.*',
-    stay: 10,
+    text: 'Pell is safe. | But now nothing is holding your island *up.*',
+    stay: 9,
     play({ zone, glide }) {
+      zone.bell.call = 0;
       glide([V(46, 2, 64), V(4, 6, 4)], [V(50, 19, 66), V(2, 1, 4)], 10, 46); // the view climbs, so the island drops away under it
       zone.holdHour = 'morning';
       zone.dawn = 6;
@@ -82,10 +89,88 @@ export const SCENES = [
   },
 ];
 
-function toll(zone, bell, volume, pitch = 1) {
-  zone.bell.swing = 0.3;
-  G.audio.play('bell_toll', { volume, pitch });
+function hum(bell, volume) {
+  G.audio.play('bell_toll', { volume, pitch: 0.6 });
   G.vfx.burst('bellwave', bell, { scale: 2.2 });
+}
+/** Pell, who the bell is lifting off the floor. A figure of our own, because the one in the village walks about. */
+function floating(zone, bell) {
+  const a = createActor(LOOKS.pell.actor, LOOKS.pell.actorOpts),
+    light = halo(0x8ff4ef, 4.2, 0.6),
+    beam = shaft(0x8ff4ef, { r0: 1.5, r1: 0.8, height: 5, amount: 0, rays: 4 }),
+    from = V(0, 0, 0);
+  let up = 0,
+    dur = 1,
+    t = 0,
+    fall = null;
+  a.root.visible = false;
+  zone.root.add(a.root, light, beam);
+  return {
+    rise(at, by, seconds) {
+      from.copy(at);
+      up = by;
+      dur = seconds;
+      t = 0;
+      fall = null;
+      a.root.visible = true;
+      a.root.rotation.y = 0.35;
+      a.play('Jump_Idle');
+    },
+    drop(y) {
+      fall = { y, v: 0 };
+    },
+    update(dt) {
+      a.update(dt);
+      t += dt;
+      const call = zone.bell.call ?? 0;
+      const p = a.root.position;
+      light.position.set(p.x, p.y + 0.8, p.z - 0.3);
+      light.material.opacity = call * (0.5 + Math.sin(t * 2.4) * 0.14);
+      light.visible = call > 0;
+      beam.position.set(p.x, zone.belfryY, p.z);
+      beam.amount = call * 1.3;
+      if (fall) {
+        fall.v += dt * 12;
+        p.y = Math.max(fall.y, p.y - fall.v * dt);
+        if (p.y === fall.y && a.currentName === 'Jump_Idle')
+          a.play('Jump_Land', { loop: false, onEnd: () => a.play('Idle') });
+      } else p.set(from.x, from.y + ease.inOut(Math.min(1, t / dur)) * up + Math.sin(t * 1.7) * 0.06, from.z);
+    },
+    remove() {
+      a.root.removeFromParent();
+      light.removeFromParent();
+      beam.removeFromParent();
+      light.material.dispose();
+    },
+  };
+}
+/** The frost hammer, in Bram's hand in place of the sword */
+function frostHammer(P) {
+  const g = new THREE.Group(),
+    wood = new THREE.Mesh(
+      chamferBox(0.09, 1.5, 0.09, 0.02),
+      new THREE.MeshStandardMaterial({ color: 0x7a5233, roughness: 0.9 }),
+    ),
+    head = new THREE.Mesh(
+      chamferBox(0.42, 0.42, 0.78, 0.06),
+      new THREE.MeshStandardMaterial({ color: 0x77839a, roughness: 0.45, metalness: 0.5 }),
+    );
+  wood.position.y = 0.35;
+  head.position.y = 1.05;
+  g.add(wood, head);
+  const arms = /1H_Sword|Badge_Shield/,
+    had = Object.entries(P.char.parts).filter(([n, o]) => arms.test(n) && o.visible);
+  return on => {
+    if (on) P.char.handR?.add(g);
+    else {
+      g.removeFromParent();
+      for (const m of [wood, head]) {
+        m.geometry.dispose();
+        m.material.dispose();
+      }
+    }
+    for (const [, o] of had) o.visible = !on;
+  };
 }
 function crack(zone, bell) {
   zone.bell.crack.visible = true;
@@ -126,9 +211,9 @@ export function runIntro(ui) {
       w = {
         zone,
         P,
-        bed: { pos: start.pos.clone(), yaw: start.yaw },
         bell: zone.bell.pos.clone(),
-        over: () => gone,
+        pell: floating(zone, zone.bell.pos),
+        hammer: frostHammer(P),
         glide: ([p0, l0], [p1, l1], dur, fov) => {
           P.shot({ pos: p0, look: l0, fov, dur: 0 });
           P.rig.update(0);
@@ -159,7 +244,7 @@ export function runIntro(ui) {
       t = 0,
       gone = false;
     const people = zone.entities.list.filter(e => e.kind === 'npc');
-    const sleep = on => {
+    const away = on => {
       for (const e of people) {
         e.hidden = on;
         e.root.visible = !on;
@@ -168,7 +253,7 @@ export function runIntro(ui) {
     G.mode = 'cutscene';
     P.setControl(false);
     ui.setHudVisible(false);
-    sleep(true);
+    away(true);
     zone.holdHour = 'night';
     zone.dawn = 0;
     zone.bell.crack.visible = false;
@@ -182,11 +267,14 @@ export function runIntro(ui) {
       zone.bell.crack.visible = true;
       zone.bell.group.rotation.y = 0;
       zone.update(0);
-      sleep(false);
-      P.teleport(w.bed.pos, w.bed.yaw);
-      P.pose = 'Lie_Idle'; // the opening scene wakes him
-      // straight to the face that is about to wake up, so the game never shows a picture between the two
-      P.shot({ ...wakeShot(w.bed.pos), dur: 0 });
+      away(false);
+      zone.bell.call = 0;
+      w.pell.remove();
+      w.hammer(false);
+      P.pose = null;
+      P.teleport(start.pos, start.yaw);
+      // straight to where the opening scene begins, so the game never shows a picture between the two
+      P.shot({ ...afterShot(start.pos), dur: 0 });
       P.rig.update(0);
       el.classList.add('done');
       ui.pop(L, { gone: 600 });
@@ -196,11 +284,13 @@ export function runIntro(ui) {
       if (gone) return;
       if (++i >= SCENES.length) return end();
       t = 0;
-      const s = SCENES[i];
+      const s = SCENES[i],
+        mine = i;
+      P.pose = null;
       veil.classList.remove('go');
       void veil.offsetWidth;
       veil.classList.add('go');
-      s.play(w);
+      s.play({ ...w, now: () => !gone && i === mine });
       cap.innerHTML = `<p>${mark(s.text)}</p>`;
       pips.childNodes.forEach((u, k) => u.classList.toggle('a', k <= i));
     };
@@ -214,10 +304,9 @@ export function runIntro(ui) {
     const L = ui.push(el, { nav });
     L.tick = dt => {
       t += dt;
+      w.pell.update(dt);
       if (t > SCENES[Math.min(i, SCENES.length - 1)].stay) next();
     };
     next();
   });
 }
-/** Bram on the ground, seen from the tower side */
-export const wakeShot = p => ({ pos: p.clone().add(V(-2.4, 1.7, -3)), look: p.clone().add(V(0.5, 0.7, 0)), fov: 42 });

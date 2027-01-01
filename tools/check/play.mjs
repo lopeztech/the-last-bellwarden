@@ -310,6 +310,47 @@ check(
   PHONE,
 );
 
+check(
+  'story talk can be skipped with one tap, and nothing it gives is lost',
+  async page => {
+    await intoZone(page, 'overworld');
+    const r = await page.evaluate(async () => {
+      let taps = 0;
+      const pass = async until => {
+        for (let t = 0; t < 40 && !until(); t += 0.2) {
+          const b = document.querySelector('.dialogue:not([hidden]) .dskip:not([hidden])');
+          if (b && G.mode !== 'field' && !G.ui.dlg.skip) {
+            b.click();
+            taps++;
+          } else if (!G.ui.dlg.active && G.mode !== 'field') D.tap('confirm'); // the card that says Odile has joined
+          await G.sim(0.2);
+        }
+      };
+      const { talkTo } = await import('/src/data/story.js');
+      talkTo('maren');
+      await G.sim(0.5);
+      await pass(() => G.state.quest === 'gate' && G.mode === 'field');
+      const met = { taps, quest: G.state.quest, odile: !!G.state.flags.odile_joined, mode: G.mode };
+      // a choice is never passed over
+      G.state.flags.t_isolde_gate = true;
+      talkTo('isolde');
+      await G.sim(0.4);
+      document.querySelector('.dskip:not([hidden])')?.click();
+      await G.sim(2);
+      met.choices = document.querySelectorAll('.dchoices .cbtn').length;
+      met.button = !document.querySelector('.dskip').hidden;
+      return met;
+    });
+    assert(
+      r.quest === 'gate' && r.mode === 'field' && r.odile,
+      `skipping lost part of the story: ${JSON.stringify(r)}`,
+    );
+    assert(r.taps <= 3, `one scene took ${r.taps} taps to skip`);
+    assert(r.choices === 2 && !r.button, 'a choice was passed over, or can be');
+  },
+  PHONE,
+);
+
 check('explore every door in the village and get an answer', async page => {
   await intoZone(page, 'overworld');
   const silent = await page.evaluate(async () => {

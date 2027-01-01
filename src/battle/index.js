@@ -545,7 +545,7 @@ export class Battle {
     await wait(0.3);
     const lines = [
       null,
-      ['I kept the bell.', 'You kept nothing. You slept.'],
+      ['I kept the bell.', 'You broke it. I can hear it on you.'],
       ['There is no one inside this armour.', 'There has not been for a very long time.'],
     ][phase];
     await this.ui.speak('The Hollow Warden', lines[0]);
