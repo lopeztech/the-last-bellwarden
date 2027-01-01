@@ -5,8 +5,8 @@ import { icon } from './icons.js';
 import { card, button } from './dash.js';
 import { strayEl, thingEl } from './stage.js';
 import { hat } from '../actors/hats.js';
-import { STRAYS, strayName } from '../data/strays.js';
-import { GIFTS, giftOf, homesOf } from '../world/dash/course.js';
+import { strayName } from '../data/strays.js';
+import { GIFTS, giftOf, homesOf, STRAY_KINDS } from '../world/dash/course.js';
 import { FRIENDS, friendship, isOpen } from '../world/dash/growth.js';
 import { asked, errandsDone, isDone, ERRANDS, THANKS } from '../world/dash/errands.js';
 import { COMPANY, mayCome, comes, ask } from '../world/dash/company.js';
@@ -20,7 +20,7 @@ export const albumCard = ({ kept }) =>
   card(
     (box, end) => {
       const about = h('div.dabout.dfriend'),
-        ids = Object.keys(STRAYS).sort((a, b) => road(a) - road(b)),
+        ids = [...STRAY_KINDS].sort((a, b) => road(a) - road(b)),
         met = ids.filter(id => kept.strays[id]).length;
       const tell = id => {
         const n = kept.strays[id] ?? 0,

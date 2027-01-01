@@ -22,7 +22,7 @@ export function helm(run, { chase = true } = {}) {
           : 'right'
         : ['log', 'wave'].includes(run.lesson)
           ? 'jump'
-          : ['blade', 'strike', 'reach'].includes(run.lesson)
+          : ['blade', 'strike', 'reach', 'ball'].includes(run.lesson)
             ? next.lane < run.lane
               ? 'left'
               : 'right'

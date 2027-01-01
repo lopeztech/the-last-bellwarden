@@ -142,7 +142,7 @@ export class Chaser {
     const k = R.state === 'running' && !this.dive ? smooth(7, 13, R.behind) * smooth(0.4, 2, R.time) : 0,
       s = this.shade,
       here = d + 1.5 + Math.sin(this.t * 0.5) * 2.5;
-    s.visible = k > 0.01;
+    s.visible = k > 0.01 && this.road.solid(here - 2) && this.road.solid(here + 2);
     if (!s.visible) return;
     spot(this.road, here, Math.sin(this.t * 0.37) * 0.9, 0.07, s.position);
     const ahead = this.road.at(here + 2, 0, 0),
@@ -248,6 +248,9 @@ export class Toast {
       this.actor.play(goes < 1 ? 'Fly' : 'Cheer', { loop: true });
       return this.actor.update(dt);
     }
+    // in a flight he is above Leo and holds on to the helmet
+    this.up = damp(this.up ?? 0, R.flying ? 0.3 : 0, 6, dt);
+    this.root.position.y += this.up;
     this.root.visible = P.char.root.visible;
     this.busy = Math.max(0, this.busy - dt);
     if (!this.busy)

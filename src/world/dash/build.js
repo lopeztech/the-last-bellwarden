@@ -13,6 +13,7 @@ import { HALF, LANE, LENGTH, FINISH, WARN, RUSH, offOf } from './course.js';
 
 const HUNG = 11.5; // the strings of flags: above the camera also when it is at its highest, or they would hide the road
 export const HANG = 11.6; // how high above the road a blade swings from
+export const BALL = 0.98; // how big a snowball is
 export const LOG = 0.45; // how thick a rolling log is, from the middle out
 const PI = Math.PI,
   V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z),
@@ -320,7 +321,10 @@ export function hurdles(zone, road, shapes = SHAPES, paints = {}) {
     show(d) {
       const n = Object.fromEntries(Object.keys(parts).map(k => [k, 0]));
       for (const r of rows)
-        if (d === -99 || (r.d > d - 12 && r.d < d + 130 && !(r.kinds[0] === 'wave' && r.d > d + 60)))
+        if (
+          d === -99 ||
+          (r.d > d - 12 && r.d < d + 130 && !((r.kinds[0] === 'wave' || r.kinds.includes('ball')) && r.d > d + 60))
+        )
           r.kinds.forEach((k, i) => {
             if (!k || (r.broken[i] && k !== 'reach')) return;
             if (k === 'reach') {
@@ -329,6 +333,15 @@ export function hurdles(zone, road, shapes = SHAPES, paints = {}) {
               for (let a = PIECE / 2; a < r.len; a += PIECE)
                 parts[k].setMatrixAt(n[k]++, stand(r.d + a, (i - 1) * LANE).scale(_s.set(w, 1, 1)));
               return null;
+            }
+            if (k === 'ball') {
+              const to = (r.d - d) * RUSH;
+              _e.set(-(r.d + to) / BALL, road.heading(r.d + to), 0, 'YXZ');
+              _q.setFromEuler(_e);
+              return parts[k].setMatrixAt(
+                n[k]++,
+                _m.compose(spot(r.d + to, (i - 1) * LANE, BALL), _q, _s.setScalar(1)),
+              );
             }
             if (k === 'wave')
               return parts[k].setMatrixAt(n[k]++, stand(r.d + Math.max(0, r.d - d) * RUSH, (i - 1) * LANE));

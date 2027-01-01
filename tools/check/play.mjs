@@ -1118,6 +1118,7 @@ for (const [road, extra, title] of [
   ['vault', 'blade', 'the old vault'],
   ['storm', 'strike', 'the night storm'],
   ['nest', 'wave', 'the nest'],
+  ['pass', 'ball', 'the high pass'],
 ])
   check(`explore ${title} of the Sky Run from end to end`, async page => {
     await page.addInitScript(
@@ -1129,7 +1130,7 @@ for (const [road, extra, title] of [
             runs: 9,
             road,
             learned: { side: true, jump: true, roll: true },
-            ends: { sunset: 3, meadow: 3, vault: 3, storm: 3 },
+            ends: { sunset: 3, meadow: 3, vault: 3, storm: 3, nest: road === 'pass' ? 3 : 0 },
           }),
         ),
       road,
@@ -1138,6 +1139,26 @@ for (const [road, extra, title] of [
     assert((await page.evaluate(() => G.zone.way.id)) === road, `this should be ${title}`);
     await page.evaluate(() => (G.zone.run.go(), G.zone.hud.go()));
     await simUntil(page, `G.zone.run.lesson === '${extra}'`, { limit: 20, what: 'the lesson of this road' });
+    if (road === 'pass') {
+      // where the road stops, Toast carries him, and he is in the middle of the picture all the way
+      await runOn(page, `R.flying && R.h > 3.2`);
+      const air = await page.evaluate(() => {
+        const z = G.zone,
+          p = G.player.position.clone();
+        return {
+          up: z.toast.root.position.y - p.y,
+          road: z.way.solid(z.run.d),
+          shade: z.mother.shade.visible,
+          x: p.setY(p.y + 1).project(G.player.camera).x,
+          y: p.y,
+        };
+      });
+      assert(
+        air.up > 1 && !air.road && !air.shade && Math.abs(air.x) < 0.8 && Math.abs(air.y) < 0.8,
+        JSON.stringify(air),
+      );
+      await still(page, 'flight');
+    }
     await runOn(page, `R.state !== 'running'`);
     const end = await page.evaluate(k => [G.zone.run.state, G.zone.run.knocks, !!G.zone.run.learned[k]].join(), extra);
     assert(end === 'done,0,true', `the run through ${title} ended ${end}`);
@@ -1198,7 +1219,7 @@ check(
       document.querySelectorAll('.dcell').length,
       document.querySelectorAll('.dcell.unmet').length,
     ]);
-    assert(album.join() === '12,10', `the album shows ${album}`);
+    assert(album.join() === '15,13', `the album shows ${album}`);
     await still(page, 'run-album');
     await page.evaluate(() => document.querySelector('.dcell.unmet').click());
     assert(
@@ -1605,13 +1626,19 @@ check('look at the light tier', async page => {
   }
 });
 // a check for each road, so that no one of them runs out of time as roads are added
-for (const road of ['sunset', 'meadow', 'vault', 'storm', 'nest'])
+for (const road of ['sunset', 'meadow', 'vault', 'storm', 'nest', 'pass'])
   check(`look at the Sky Run, ${road}`, async page => {
     await page.addInitScript(
       road =>
         localStorage.setItem(
           'bellfall.dash.v1',
-          JSON.stringify({ v: 1, runs: 9, road, tries: {}, ends: { sunset: 9, meadow: 9, vault: 9, storm: 9 } }),
+          JSON.stringify({
+            v: 1,
+            runs: 9,
+            road,
+            tries: {},
+            ends: { sunset: 9, meadow: 9, vault: 9, storm: 9, nest: road === 'pass' ? 9 : 0 },
+          }),
         ),
       road,
     );
@@ -1641,7 +1668,7 @@ for (const road of ['sunset', 'meadow', 'vault', 'storm', 'nest'])
   });
 
 // A phone is held upright, and no single spot says what the run costs. So this drives each road from end to end, and judges the dearest moment.
-for (const road of ['sunset', 'meadow', 'vault', 'storm', 'nest'])
+for (const road of ['sunset', 'meadow', 'vault', 'storm', 'nest', 'pass'])
   check(
     `look at the Sky Run upright, ${road}`,
     async page => {
@@ -1649,7 +1676,13 @@ for (const road of ['sunset', 'meadow', 'vault', 'storm', 'nest'])
         road =>
           localStorage.setItem(
             'bellfall.dash.v1',
-            JSON.stringify({ v: 1, runs: 30, road, tries: {}, ends: { sunset: 9, meadow: 9, vault: 9, storm: 9 } }),
+            JSON.stringify({
+              v: 1,
+              runs: 30,
+              road,
+              tries: {},
+              ends: { sunset: 9, meadow: 9, vault: 9, storm: 9, nest: road === 'pass' ? 9 : 0 },
+            }),
           ),
         road,
       );

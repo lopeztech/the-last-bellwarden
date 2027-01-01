@@ -23,6 +23,7 @@ const LESSONS = {
   roll: ['down', 'Swipe down to roll', 'Press ↓ to roll'],
   log: ['left up right', 'Jump the log, or dodge it', 'Jump the log, or dodge it'],
   blade: ['left right', 'Step away from the blade', 'Step away from the blade'],
+  ball: ['left right', 'Snowball! Get out of its way', 'Snowball! Get out of its way'],
   wave: ['up', 'Fire! Jump over it', 'Fire! Jump over it'],
   reach: ['left right', 'Her claws! Change lanes', 'Her claws! Change lanes'],
   strike: ['left right', 'Lightning! Leave the ring', 'Lightning! Leave the ring'],
@@ -392,6 +393,7 @@ const LOOKS = {
   vault: 'Torchlight and long blades',
   storm: 'Lightning that takes aim',
   nest: 'Over a sea of fire, and home',
+  pass: 'Snow, and Toast finds his wings',
 };
 const way = (id, name, text, end, more) =>
   h('button.dextra', { nav: true, onclick: () => end(id) }, h('b', name), h('small', text), more);
@@ -445,7 +447,7 @@ export const mapCard = ({ kept, here, day, fresh, openAll }) =>
                 end,
               ),
             )
-          : h('p', 'The dragon\u2019s nest is at the top.'),
+          : h('p', 'The dragon\u2019s nest is up there, and then a little further.'),
         h(
           'div.cbs',
           openAll && !kept.all ? button('Open them all, for testing', () => end('all')) : '',

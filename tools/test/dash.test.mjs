@@ -14,7 +14,17 @@ import { COMPANY, ask, comes } from '../../src/world/dash/company.js';
 import { ERRANDS, asked, errandsDone, isDone } from '../../src/world/dash/errands.js';
 import { helm } from './dashbot.mjs';
 
-const KNOWS = { side: true, jump: true, roll: true, log: true, blade: true, strike: true, wave: true, reach: true };
+const KNOWS = {
+  side: true,
+  jump: true,
+  roll: true,
+  log: true,
+  blade: true,
+  strike: true,
+  wave: true,
+  reach: true,
+  ball: true,
+};
 const play = (n, { road, ranks, steer = helm, learned = { ...KNOWS } } = {}) => {
   const run = new Dash(C.layOut(n, road), ranks, learned),
     saw = [];
@@ -125,7 +135,11 @@ test('every stray has a gift and a road it is met on by the third run, and every
       }
     assert.ok(met.size > before, `nobody new on ${road.id}`);
   }
-  assert.deepEqual([...met].sort(), Object.keys(STRAYS).sort());
+  assert.deepEqual([...met].sort(), [...C.STRAY_KINDS].sort());
+  assert.ok(
+    Object.keys(STRAYS).every(id => met.has(id)),
+    'all who live in the adventure are here as well',
+  );
   for (const id of met) {
     assert.ok(C.GIFTS[C.giftOf(id)]);
     for (const r of C.homesOf(id))
@@ -618,7 +632,7 @@ test('her claws mark the lane he is in, can be stepped out from under all along 
   }
 });
 test('every friend who comes along helps in a way of its own, and every road can be run with each', () => {
-  assert.deepEqual(Object.keys(COMPANY).sort(), Object.keys(STRAYS).sort());
+  assert.deepEqual(Object.keys(COMPANY).sort(), [...C.STRAY_KINDS].sort());
   const s = S.parse(null);
   s.strays = { murkling: 4, rimeling: 5 };
   assert.equal(ask(s, 'murkling'), '', 'a stranger does not come');
@@ -721,4 +735,57 @@ test('errands are asked three at a time, can all be done, and bring glints and c
   // a road that is not theirs is never asked for
   const f = S.parse(null);
   for (const e of asked(f, road)) assert.ok(!e.road);
+});
+
+test('on the High Pass Toast carries Leo over what no jump could clear, nothing can hurt them there, and glints hang in the air', () => {
+  const pass = C.ROADS.at(-1);
+  assert.equal(pass.flights.length, 2);
+  for (let n = 0; n < 12; n++) {
+    const course = C.layOut(n, pass),
+      run = new Dash(course, {}, { ...KNOWS });
+    for (const f of pass.flights) {
+      assert.ok(
+        !course.rows.some(r => r.d + (r.len ?? 0) > f.a - 6 && r.d < f.b + 6),
+        `${n}: something stands in the air`,
+      );
+      assert.ok(course.glints.filter(g => g.d > f.a && g.d < f.b && g.h > 1.5).length > 15);
+    }
+    run.go();
+    let most = 0,
+      flown = 0;
+    while (run.state === 'running') {
+      helm(run);
+      flown += run.step(1 / 60).filter(n => n.what === 'fly').length;
+      if (run.flying) most = Math.max(most, run.h);
+    }
+    assert.deepEqual([run.state, flown, run.knocks], ['done', 2, 0]);
+    assert.ok(most > 3);
+  }
+  // also for somebody who does nothing, and lanes can be changed on the way
+  const idle = new Dash({ ...C.layOut(3, pass), rows: [], strays: [], gaps: [] }, {}, { ...KNOWS });
+  idle.go();
+  while (idle.d < pass.flights[0].a + 10) idle.step(1 / 60);
+  assert.ok(!idle.act('jump') && !idle.act('roll') && idle.act('left'));
+  while (idle.state === 'running') idle.step(1 / 60);
+  assert.deepEqual([idle.state, idle.knocks], ['done', 0]);
+});
+test('a snowball fills its lane, cannot be jumped, and leaves one lane free', () => {
+  for (const [lane, jumps, hurt] of [
+    [1, false, 1],
+    [1, true, 1],
+    [2, false, 0],
+  ]) {
+    const rows = [{ d: 40, kinds: [null, 'ball', null], lane: 2 }],
+      run = new Dash({ ...C.layOut(3, C.ROADS[0]), rows, gaps: [], strays: [] }, {}, { ...KNOWS });
+    run.go();
+    run.lane = lane;
+    while (run.d < 42) {
+      if (jumps && rows[0].d - run.d < run.speed * 0.28 && run.grounded && run.d < 40) run.act('jump');
+      run.step(1 / 60);
+    }
+    assert.equal(run.knocks, hurt);
+  }
+  for (let n = 0; n < 30; n++)
+    for (const r of C.layOut(n, C.roadOf('pass')).rows)
+      assert.ok(r.mark || r.kinds.some(k => k !== 'ball' && k !== 'wall'));
 });
