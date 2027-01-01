@@ -463,6 +463,9 @@ body.dashing .coach {
 #ui .droad.meadow {
   background: linear-gradient(100deg, #1f66a8, #4f9a3c);
 }
+#ui .droad.vault {
+  background: linear-gradient(100deg, #1f2f52, #a8683a);
+}
 #ui .droad.on,
 #ui .droad.fresh {
   box-shadow: inset 0 0 0 3px var(--brass-hi);

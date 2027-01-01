@@ -17,7 +17,7 @@ const NEAR = 9; // seconds she stays close after a knock
 const HEED = 4.6, // a lesson is given this far before what it is about, and the run stands still here until it is done
   HALT = 1.8;
 /** What each kind of hurdle teaches */
-const TEACHES = { wall: 'side', low: 'jump', bar: 'roll', log: 'log' };
+const TEACHES = { wall: 'side', low: 'jump', bar: 'roll', log: 'log', blade: 'blade' };
 
 /** What the player may choose after a run, and what each step of it does */
 export const UPGRADES = {
@@ -98,8 +98,9 @@ export class Dash {
     const r = this.about,
       to = this.lane + (a === 'left' ? -1 : a === 'right' ? 1 : 0);
     if (this.lesson !== 'side') {
-      if (a !== this.lesson && !(this.lesson === 'log' && (a === 'jump' || (to !== this.lane && to >= 0 && to < 3))))
-        return false;
+      const step = to !== this.lane && to >= 0 && to < 3,
+        also = (this.lesson === 'log' && (step || a === 'jump')) || (this.lesson === 'blade' && step);
+      if (a !== this.lesson && !also) return false;
     } else if (to === this.lane || to < 0 || to > 2) return false;
     else if (r.kinds[to] === 'wall') return Math.abs(r.lane - to) < Math.abs(r.lane - this.lane); // one lane nearer to the way through
     this.lesson = null;
@@ -179,7 +180,8 @@ export class Dash {
         r.met = true;
         // getting past unhurt is what shows that it is understood
         const what =
-          TEACHES[r.kinds[this.lane]] ?? (r.kinds.includes('log') ? 'log' : r.kinds.includes('wall') && 'side');
+          TEACHES[r.kinds[this.lane]] ??
+          (r.kinds.includes('log') ? 'log' : r.kinds.includes('blade') ? 'blade' : r.kinds.includes('wall') && 'side');
         if (what && this.safe <= 0 && !r.broken.some(Boolean)) this.learned[what] = true;
       }
       // Toast's fire reaches a little way ahead

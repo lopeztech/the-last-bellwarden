@@ -12,6 +12,7 @@ import { glows } from '../overworld/ambient.js';
 import { HALF, LANE, LENGTH, FINISH, offOf } from './course.js';
 
 const HUNG = 11.5; // the strings of flags: above the camera also when it is at its highest, or they would hide the road
+export const HANG = 11.6; // how high above the road a blade swings from
 export const LOG = 0.45; // how thick a rolling log is, from the middle out
 const PI = Math.PI,
   V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z),
@@ -41,7 +42,9 @@ export function buildBridge(zone, road) {
   sky(zone, road, lamps);
 }
 const loose = { collide: false };
-function paving(B, road) {
+const BRIDGE_STONE = { low: 0x8a8090, sides: [0xcfb5a4, 0xdcc6b0], middle: 0xecdcc4, kerb: [0x77708a, 0xd8c6b4] };
+/** Three lanes of slabs with a kerb on both sides */
+export function paving(B, road, tone = BRIDGE_STONE) {
   const { stand } = placing(road);
   const R = rng(41);
   for (const [a, b] of road.pieces) {
@@ -63,8 +66,8 @@ function paving(B, road) {
           -0.36 + R.range(-0.02, 0.01),
           0,
           0,
-          0x8a8090,
-          l ? (i % 4 ? 0xcfb5a4 : 0xdcc6b0) : 0xecdcc4,
+          tone.low,
+          l ? tone.sides[i % 4 ? 0 : 1] : tone.middle,
           i * 7 + l,
           0.07,
         );
@@ -73,7 +76,7 @@ function paving(B, road) {
       for (const s of [-1, 1])
         if (R() > 0.1)
           B.geo(
-            stoneBlock(0.55, 0.46, len * 0.9, 0, 0.1, 0, R.range(-0.04, 0.04), 0x77708a, 0xd8c6b4, i + s, 0.08),
+            stoneBlock(0.55, 0.46, len * 0.9, 0, 0.1, 0, R.range(-0.04, 0.04), ...tone.kerb, i + s, 0.08),
             stand(d, s * (HALF + 0.1)),
             paint(),
             loose,
@@ -117,7 +120,18 @@ function viaduct(B, road) {
       });
   }
 }
-export function gates(B, road, lamps) {
+/** Plain piers under the road, where there is no viaduct */
+export function piers(B, road, { low, high, deep }) {
+  const { stand } = placing(road);
+  for (let d = FROM, i = 0; d < LENGTH - 6; d += 9, i++)
+    if (road.solid(d - 2) && road.solid(d + 2))
+      B.geo(stoneBlock(5.6, deep, 5, 0, -0.7 - deep / 2, 0, 0, low, high, i, 0.25), stand(d), paint(), {
+        ...loose,
+        shadow: false,
+      });
+}
+/** strings: with flags across the road, where there is no roof */
+export function gates(B, road, lamps, { strings = true } = {}) {
   const { spot, stand } = placing(road);
   // arches at the start and the finish
   for (const [d, h] of [
@@ -135,6 +149,7 @@ export function gates(B, road, lamps) {
     gs.push(...voussoirs(HALF + 0.45, 1.7, 13, 1.2, 0x77708a, 0xe8d6bc, 5).map(g => move(g, 0, h - 0.4, 0)));
     B.geo(merge(gs), stand(d), paint(), loose);
   }
+  if (!strings) return;
   for (let d = 26, i = 0; d < FINISH - 20; d += 34, i++) {
     if (!road.solid(d) || !road.solid(d + 3)) continue;
     const a = spot(d, -HALF - 0.7, HUNG),
@@ -265,8 +280,12 @@ export function hurdles(zone, road, shapes = SHAPES) {
         if (d === -99 || (r.d > d - 12 && r.d < d + 130))
           r.kinds.forEach((k, i) => {
             if (!k || r.broken[i]) return;
-            if (k !== 'log') return parts[k].setMatrixAt(n[k]++, stand(r.d, (i - 1) * LANE));
+            if (k !== 'log' && k !== 'blade') return parts[k].setMatrixAt(n[k]++, stand(r.d, (i - 1) * LANE));
             const off = offOf(r, i, r.d - d);
+            if (k === 'blade') {
+              _e.set(0, road.heading(r.d), Math.asin(off / (HANG - 1)), 'YXZ');
+              return parts[k].setMatrixAt(n[k]++, _m.compose(spot(r.d, 0, HANG), _q.setFromEuler(_e), _s.setScalar(1)));
+            }
             _e.set(0, road.heading(r.d), off / LOG, 'YXZ');
             return parts[k].setMatrixAt(n[k]++, _m.compose(spot(r.d, off, LOG), _q.setFromEuler(_e), _s.setScalar(1)));
           });

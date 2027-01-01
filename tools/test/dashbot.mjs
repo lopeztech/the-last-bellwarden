@@ -10,7 +10,17 @@ export function helm(run, { chase = true } = {}) {
   else if (stray && chase) to = stray.lane;
   if (run.lesson)
     return run.act(
-      run.lesson === 'side' ? (next.lane < run.lane ? 'left' : 'right') : run.lesson === 'log' ? 'jump' : run.lesson,
+      run.lesson === 'side'
+        ? next.lane < run.lane
+          ? 'left'
+          : 'right'
+        : run.lesson === 'log'
+          ? 'jump'
+          : run.lesson === 'blade'
+            ? next.lane < run.lane
+              ? 'left'
+              : 'right'
+            : run.lesson,
     );
   if (to !== run.lane) run.act(to < run.lane ? 'left' : 'right');
   const gap = run.course.road.gaps.find(g => g.a > run.d - 0.1),

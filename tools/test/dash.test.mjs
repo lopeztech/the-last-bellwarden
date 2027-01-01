@@ -9,7 +9,7 @@ import { wayOf } from '../../src/ui/swipes.js';
 import { tale } from '../../src/world/dash/tales.js';
 import { helm } from './dashbot.mjs';
 
-const KNOWS = { side: true, jump: true, roll: true, log: true };
+const KNOWS = { side: true, jump: true, roll: true, log: true, blade: true };
 const play = (n, { road, ranks, steer = helm, learned = { ...KNOWS } } = {}) => {
   const run = new Dash(C.layOut(n, road), ranks, learned),
     saw = [];
@@ -44,7 +44,7 @@ test('nothing stands on or next to a gap, and every row leaves a way past', () =
       road = C.ROADS[Math.floor(m / 60)];
     for (const r of C.layOut(n, road).rows) {
       assert.ok(road.solid(r.d - 6) && road.solid(r.d + 6), `run ${n}: a row at ${r.d.toFixed(0)} crowds a gap`);
-      assert.ok(!['wall', 'log'].includes(r.kinds[r.lane]));
+      assert.ok(!['wall', 'log', 'blade'].includes(r.kinds[r.lane]));
     }
   }
 });
@@ -154,6 +154,20 @@ test('a log hits whoever stands where it arrives, and is jumped or dodged', () =
   assert.equal(at(1), 1, 'standing still should be a knock');
   assert.equal(at(1, true), 0, 'a jump should clear it');
   assert.equal(at(0) + at(2), 0, 'the other lanes should be safe');
+});
+test('a blade is over its own lane when the runner arrives, and nowhere near the others', () => {
+  for (const way of [-1, 1])
+    for (const hit of [0, 1, 2]) {
+      const kinds = [null, null, null];
+      kinds[hit] = 'blade';
+      for (const lane of [0, 1, 2]) {
+        const run = new Dash({ ...C.layOut(3, C.ROADS[2]), rows: [{ d: 20, kinds, way, lane: 0 }] }, {}, { ...KNOWS });
+        run.go();
+        if (lane !== 1) run.act(lane ? 'right' : 'left');
+        while (run.d < 22) run.step(1 / 60);
+        assert.equal(run.knocks, lane === hit ? 1 : 0, `a blade for lane ${hit}, standing in ${lane}`);
+      }
+    }
 });
 test('a swipe is told by its longer side, and winning and losing have lines of their own', () => {
   assert.deepEqual(

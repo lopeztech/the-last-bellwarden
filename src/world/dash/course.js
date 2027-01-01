@@ -89,15 +89,45 @@ export const ROADS = [
       { a: 560, b: 624 },
     ],
   }),
+  new Road({
+    id: 'vault',
+    name: 'The Old Vault',
+    seed: 100000,
+    quick: 1,
+    extra: 'blade',
+    turn: d => 0.26 * Math.sin(d / 88 + 0.8) + 0.12 * Math.sin(d / 37),
+    rise: d => 1.5 * Math.sin(d / 47 + 1) + 0.9 * Math.sin(d / 21),
+    gaps: [
+      { a: 122, b: 126 },
+      { a: 232, b: 236.2 },
+      { a: 318, b: 322.2 },
+      { a: 430, b: 434.4 },
+      { a: 538, b: 542.4 },
+      { a: 634, b: 638.4 },
+      { a: 722, b: 726.4 },
+    ],
+    meetings: [
+      { a: 154, b: 216 },
+      { a: 350, b: 412 },
+      { a: 562, b: 624 },
+    ],
+  }),
 ];
 export const roadOf = id => ROADS.find(r => r.id === id) ?? ROADS[0];
 
 /** A log rolls across the road, slowly enough to be seen coming, and is in its own lane just as the runner gets there */
 const ROLL = 0.21,
   VERGE = 6.2; // where it waits, and where it comes to rest
+/** A blade swings over all three lanes, once in so many units of the run, and is over its own lane just as the runner gets there */
+const SWING = 26;
 /** How far right of the middle whatever fills lane i of a row is, with the runner `ahead` units short of it */
-export const offOf = (r, i, ahead) =>
-  r.kinds[i] === 'log' ? Math.min(VERGE, Math.max(-VERGE, (i - 1) * LANE - r.way * ahead * ROLL)) : (i - 1) * LANE;
+export function offOf(r, i, ahead) {
+  const own = (i - 1) * LANE;
+  if (r.kinds[i] === 'log') return Math.min(VERGE, Math.max(-VERGE, own - r.way * ahead * ROLL));
+  if (r.kinds[i] !== 'blade') return own;
+  const a = (ahead / SWING) * 2 * Math.PI;
+  return i === 1 ? LANE * r.way * Math.sin(a) : own * Math.cos(a);
+}
 
 /** How much harder the `run`th time is than the second, from 0 to 1. It climbs over some fifteen runs on a road. */
 export const climb = run => Math.min(1, Math.max(0, (run - 1) / 14));
@@ -118,7 +148,7 @@ const FAMILY = [
 ];
 export const giftOf = id => FAMILY.find(([, ids]) => ids.includes(id))[0];
 
-/** low: jump it. bar: roll under it. wall: go round it. log: jump it, or be elsewhere when it arrives. */
+/** low: jump it. bar: roll under it. wall: go round it. log: jump it, or be elsewhere when it arrives. blade: be elsewhere. */
 const row = (d, kinds, lane) => ({ d, kinds, lane });
 const all = k => [k, k, k];
 
@@ -169,6 +199,13 @@ export function layOut(run, road = ROADS[0]) {
       kinds[1] = R.pick(['low', 'bar']);
       kinds[2] = R.pick(['low', 'bar', 'wall']);
       if (kinds[lane] === 'wall') lane = 1;
+    } else if (what === 'blade') {
+      const hit = R.pick([0, 1, 2].filter(l => l !== to));
+      lane = to;
+      way = R.pick([-1, 1]);
+      kinds[hit] = what;
+      // later on the lane beside it is not free either
+      if (hit !== 1 && k > 0.3) kinds[lane === 1 ? 2 - hit : 1] = 'low';
     } else if (what === extra) {
       // It crosses the road in plain sight and never through a wall: to an outer lane it comes from the far side,
       // and only when it stops in the middle may there be a wall beyond it.

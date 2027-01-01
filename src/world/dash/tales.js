@@ -20,6 +20,13 @@ const BEATS = {
     ],
     ['Odile', 'Something is following the dragon.', 'Leo', 'Another dragon?', 'Odile', 'No. Something with no shadow.'],
   ],
+  vault: [
+    ['Pell', 'Who leaves axes swinging in a cellar?', 'Odile', 'Someone who has lost a key and his temper.'],
+    ['Sable', 'All right. It was me. I took the egg. Then I dropped it on Leo.', 'Leo', 'From how high?'],
+    ['Toast', 'Dark man.', 'Leo', 'What dark man?', 'Maren', 'He has no shadow, and he wants yours, small one.'],
+    ['Maren', 'Her fire kept him off the road. We ran indoors, where she cannot reach.', 'Leo', 'Ah.'],
+    ['Pell', 'She has torn the roof open.', 'Leo', 'For us?', 'Maren', 'For him.'],
+  ],
 };
 const LOST = [
   ['Leo', 'Ow.', 'Toast', 'Mama!', 'Leo', "Don't cheer for her."],
