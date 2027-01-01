@@ -1,4 +1,4 @@
-// The first minute: one short line at a time saying how to walk, look, jump and run. Each goes as soon as the player has done it.
+// Teaching by doing. The first minute: one short line at a time saying how to walk, look, jump and run. Each goes as soon as the player has done it.
 import { G } from '../core/ctx.js';
 import { h, glyph, device } from './dom.js';
 import { flag, setFlag } from '../data/state.js';
@@ -12,6 +12,51 @@ export const LESSONS = [
   { touch: 'Jump, and again in the air', keys: 'Jump, and again in the air', action: 'jump', done: s => s.jumps > 1 },
   { touch: 'Push past the ring to run', keys: 'Dash', action: 'dash', done: s => s.ran > 0.4 },
 ];
+
+/** Later lessons wait for a moment when the move is of use. near: {calm, winding, crate}, each how far off, or Infinity. */
+export const MOMENTS = [
+  {
+    flag: 't_roll',
+    when: n => n.winding < 10,
+    text: 'Roll out of the way',
+    action: 'pound',
+    done: P => P.state === 'roll',
+  },
+  {
+    flag: 't_strike',
+    when: n => n.calm < 9,
+    text: 'Strike it first for the advantage',
+    action: 'attack',
+    done: P => P.attacking,
+  },
+  {
+    flag: 't_pound',
+    when: n => n.crate < 5,
+    text: 'In the air, pound down to smash things',
+    action: 'pound',
+    done: P => P.state === 'pound',
+  },
+];
+export const momentFor = (near, known) => MOMENTS.find(m => !known(m.flag) && m.when(near)) ?? null;
+/** How far off the nearest of each thing is */
+export function around(list, at) {
+  const near = { calm: Infinity, winding: Infinity, crate: Infinity };
+  for (const e of list) {
+    if (!e.pos || Math.abs(e.pos.y - at.y) > 3) continue;
+    const k =
+      e.kind === 'breakable'
+        ? 'crate'
+        : e.kind !== 'enemy'
+          ? null
+          : e.state === 'wind'
+            ? 'winding'
+            : /idle|roam/.test(e.state)
+              ? 'calm'
+              : null;
+    if (k) near[k] = Math.min(near[k], Math.hypot(e.pos.x - at.x, e.pos.z - at.z));
+  }
+  return near;
+}
 
 /** Adds one frame to what the player has done since the line appeared */
 export function watch(s, { speed, turn, jumped, running }, dt) {
@@ -31,6 +76,8 @@ export class Coach {
     this.rest = 4;
     this.seen = fresh();
     this.on = false;
+    this.look = 0;
+    this.moment = null;
   }
   #show(lesson) {
     const touch = device() === 'touch',
@@ -44,12 +91,34 @@ export class Coach {
     this.el.classList.remove('on');
     this.on = false;
   }
-  update(dt) {
-    if (this.over) return;
-    if (G.mode !== 'field' || !G.player?.control || G.zone?.id !== 'overworld') {
-      if (this.on) this.#hide();
+  /** One move at a time, when it is of use, and only until it has been done once */
+  #moments(dt) {
+    const P = G.player,
+      m = this.moment;
+    if (m) {
+      const done = m.done(P);
+      if (done) setFlag(m.flag);
+      if (!done && (this.stay -= dt) > 0) return;
+      this.moment = null;
+      this.look = done ? 2 : 20; // not learned: ask again, but not at once
+      this.#hide();
       return;
     }
+    if ((this.look -= dt) > 0) return;
+    this.look = 0.15;
+    if (flag('finished')) return;
+    this.moment = momentFor(around(G.zone.entities.list, P.position), flag);
+    if (!this.moment) return;
+    this.stay = 5;
+    this.#show({ ...this.moment, touch: this.moment.text, keys: this.moment.text });
+  }
+  update(dt) {
+    if (G.mode !== 'field' || !G.player?.control || (!this.over && G.zone?.id !== 'overworld')) {
+      if (this.on) this.#hide();
+      this.moment = null;
+      return;
+    }
+    if (this.over) return this.#moments(dt);
     if (flag('taught') || G.state.playtime > NEW_GAME) {
       this.over = true;
       this.#hide();

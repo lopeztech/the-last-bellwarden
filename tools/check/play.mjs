@@ -577,6 +577,68 @@ check('explore what happens when the runaway bell catches Bram', async page => {
   assert(sure.kept && sure.gone, 'a thumb held through a fall should keep its direction, and lose it when lifted');
 });
 
+check('explore how each kind of foe comes at Bram', async page => {
+  await intoZone(page, 'overworld');
+  const meet = (id, dodge) =>
+    page.evaluate(
+      async ([id, dodge]) => {
+        const P = G.player,
+          e = G.zone.entities.list.find(x => x.id === id),
+          real = G.flow.battle,
+          saw = new Set();
+        let caught = false,
+          taught = '';
+        G.flow.battle = async () => ((caught = true), { result: 'busy' });
+        P.invuln = 0;
+        // on open ground a few steps away
+        let best = null;
+        for (let a = 0; a < 6.28 && !best; a += 0.4) {
+          const x = e.pos.x + Math.cos(a) * 6.5,
+            z = e.pos.z + Math.sin(a) * 6.5,
+            g = G.zone.physics.raycast(new THREE.Vector3(x, e.pos.y + 3, z), new THREE.Vector3(0, -1, 0), 6);
+          if (g && Math.abs(g.point.y - e.pos.y) < 0.6) best = [x, g.point.y + 0.05, z];
+        }
+        await D.put(...best);
+        P.invuln = 0;
+        G.state.flags.taught = true;
+        let busy = 0;
+        for (let i = 0; i < 700 && !caught; i++) {
+          if (i % 30 === 0 && /idle|roam|home/.test(e.state)) await D.put(...best); // it has not noticed him: wait in its way
+          await G.sim(1 / 60);
+          if (!saw.has(e.state)) saw.add(e.state);
+          taught ||= document.querySelector('.coach.on')?.textContent ?? '';
+          if (dodge && e.state === 'wind' && !busy) {
+            busy = 1;
+            const dx = P.position.x - e.pos.x,
+              dz = P.position.z - e.pos.z;
+            D.aim(-dz, dx);
+            G.input.press('up', 'check');
+          }
+          if (dodge && /tired|stun/.test(e.state)) break;
+        }
+        G.input.release('up', 'check');
+        G.flow.battle = real;
+        return { caught, saw: [...saw], taught };
+      },
+      [id, dodge],
+    );
+  const need = {
+    m_murk1: 'chase',
+    m_wisp1: 'ring',
+    m_bones1: 'lunge',
+    m_mixed1: 'wind',
+  };
+  for (const [id, state] of Object.entries(need)) {
+    page.doing = `standing still near ${id}`;
+    const r = await meet(id, false);
+    assert(r.caught && r.saw.includes(state), `${id}: caught ${r.caught}, did ${r.saw}`);
+    if (id === 'm_murk1') assert(/Roll|Strike/.test(r.taught), `no move was taught: "${r.taught}"`);
+  }
+  page.doing = 'stepping aside from a charge';
+  const r = await meet('m_mixed2', true);
+  assert(!r.caught && r.saw.includes('lunge'), `a step aside did not avoid the charge: ${r.saw}`);
+});
+
 check('explore springs and the Chimes page', async page => {
   await intoZone(page, 'overworld');
   const r = await page.evaluate(async () => {
