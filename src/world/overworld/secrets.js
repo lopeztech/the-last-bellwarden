@@ -102,7 +102,7 @@ export function buildSecrets(zone, B) {
     K.feather(zone, { id: 'ow_feather_bridge', pos: up(br, 1.2) });
     K.spring(zone, { pos: br.clone().add(V(-1.1, 0, 0.4)), power: 27, dir: V(-0.02, 1, -0.16) });
     K.glintTrail(zone, { points: [V(49.3, zone.bridgeY(49.3) + 1.9, 9), up(br, 1.8)], n: 4 });
-    // ---- rooftop run: Bram's eave -> his ridge -> the blue house -> the tavern barrel
+    // ---- rooftop run: Leo's eave -> his ridge -> the blue house -> the tavern barrel
     const roof = (x, z, dy) => {
       const h = ph.raycast(V(x, 40, z), V(0, -1, 0), 60);
       return V(x, (h ? h.point.y : 8) + dy, z);

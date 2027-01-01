@@ -1,4 +1,4 @@
-// OWNER: field team. Odile and Sable trailing Bram: they walk his breadcrumb trail, hop the gaps he hopped, and slip away while he is platforming.
+// OWNER: field team. Odile and Sable trailing Leo: they walk his breadcrumb trail, hop the gaps he hopped, and slip away while he is platforming.
 import * as THREE from 'three';
 import { G, clamp, damp, dampAngle, lerp, wait, rng } from '../../core/ctx.js';
 import { createActor } from '../character.js';
@@ -100,7 +100,7 @@ export class Followers {
   spots() {
     return this.list.filter(f => f.k > 0.5).map(f => f.pos.clone().setY(f.pos.y + 0.8));
   }
-  /** put everyone beside Bram at once */
+  /** put everyone beside Leo at once */
   gather(quiet) {
     const p = this.p;
     this.crumbs = [{ s: 0, x: p.position.x, y: p.position.y, z: p.position.z, g: true }];
@@ -153,7 +153,7 @@ export class Followers {
       fx('poof', V(s.x, s.y + 0.8, s.z), { scale: 0.7, color: 0xf6efe2 });
     }
   }
-  /** follower plays a cast toward a point and a bolt flies there. Falls back to Bram's side when nobody is out. */
+  /** follower plays a cast toward a point and a bolt flies there. Falls back to Leo's side when nobody is out. */
   async cast(id, target, { color, name = 'ember' } = {}) {
     const f = this.get(id);
     let from;

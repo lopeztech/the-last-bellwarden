@@ -1,7 +1,7 @@
 // Toast, a baby dragon the colour of toast, and its mother. Same shapes and gold horns, and each has wings of the other's colour,
 // so that anyone can see whose child it is.
 // baby_dragon:   .growth 0..1 (hatchling to half grown), .shell (the piece of egg it wears). Clips: Idle, Run, Jump, Fly, Roar, Fire, Sleep, Cheer, Ride (holding on to a shoulder).
-// mother_dragon: clips Idle (standing), Fly, Glide, Roar, Fire. Her head alone is as big as Bram.
+// mother_dragon: clips Idle (standing), Fly, Glide, Roar, Fire. Her head alone is as big as Leo.
 // Both face +z, have .mouth (an anchor to throw fire from) and .gaze(x, y) in -1..1.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -542,7 +542,7 @@ export class BabyDragon extends Dragon {
     this.s = { y: 0, lean: 0, up: 0, open: 0.35, gape: 0, lid: 1, yaw: 0, nod: 0, tail: 0 };
     this.name = 'Idle';
   }
-  /** 0 just hatched, 1 as tall as Bram's shoulder: a longer body under a head that grows less, with proper wings and horns */
+  /** 0 just hatched, 1 as tall as Leo's shoulder: a longer body under a head that grows less, with proper wings and horns */
   set growth(g) {
     this._g = g = clamp(g);
     this.model.scale.setScalar(this.base * (1 + 0.75 * g));
@@ -732,11 +732,12 @@ function eggPiece(r, cut, up = true) {
   if (!up) g.rotateX(Math.PI);
   return paint(g, (p, n, c) => spots(p.clone().divideScalar(r * 2), c));
 }
-/** The egg itself, about as tall as Bram's knee. .open 0..1 lifts the top off; .rock sets it rocking */
+/** The egg itself, about as tall as Leo's knee. .open 0..1 lifts the top off; .rock sets it rocking */
 export class Egg {
   constructor({ size = 0.42 } = {}) {
     const mat = bodyMat({ rough: 0.42, side: THREE.DoubleSide, rim: 0xffffff, rimAmt: 0.3, id: 'dragon' });
     this.root = new THREE.Group();
+    this.root.name = 'egg';
     this.tilt = new THREE.Group();
     this.top = mesh(eggPiece(size, 0.5), mat);
     this.low = mesh(eggPiece(size * 0.995, 0.54, false), mat);

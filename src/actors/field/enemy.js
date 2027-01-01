@@ -358,7 +358,7 @@ export function enemy(zone, opts) {
   };
   return zone.entities.add(e);
 }
-/** fallen monsters come back once a few minutes have passed and Bram is well away */
+/** fallen monsters come back once a few minutes have passed and Leo is well away */
 function graves(zone) {
   if (zone.field.graves) return zone.field.graves;
   const list = (zone.field.graves = []);

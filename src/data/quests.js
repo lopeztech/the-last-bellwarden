@@ -9,14 +9,19 @@ export const QUESTS = {
   wake: {
     title: 'Sinking',
     summary:
-      'You slept, the bell was not rung, and it cracked. Now the island is sinking. Elder Maren will know how to stop it.',
+      'A dragon’s egg fell out of the sky and hatched in Leo’s arms. Its mother thinks Leo stole it, and without her the island is sinking.',
     goals: [
-      { text: 'Find Elder Maren at the bell tower', who: 'Elder Maren', at: { overworld: ['maren', 'bell_tower'] } },
+      {
+        text: 'Find Elder Maren, up by the nest tower',
+        who: 'Elder Maren',
+        at: { overworld: ['maren', 'bell_tower'] },
+      },
     ],
   },
   gate: {
-    title: 'Two Pieces',
-    summary: 'Two pieces broke off the bell. The first is at the top of the Skystair, outside the village.',
+    title: 'Two Embers',
+    summary:
+      'The Ashmother will only land when her nest is lit. Its two embers were stolen with the egg. The first is at the top of the Skystair.',
     goals: [
       {
         text: 'Go out through the village gate',
@@ -26,8 +31,8 @@ export const QUESTS = {
     ],
   },
   skystair: {
-    title: 'The High Shard',
-    summary: 'The first piece of the bell is at the top of the Skystair. An old soldier has decided it is his.',
+    title: 'The High Ember',
+    summary: 'The first ember is at the top of the Skystair. An old soldier has decided it is his.',
     goals: [
       {
         text: 'Cross the meadow to the Skystair',
@@ -42,8 +47,8 @@ export const QUESTS = {
         at: { overworld: ['skystair_top'] },
       },
       {
-        text: 'Take the Sky Shard',
-        who: 'Sky Shard',
+        text: 'Take the Sky Ember',
+        who: 'Sky Ember',
         done: () => f('shard_sky'),
         at: { overworld: ['shard_sky', 'skystair_top'] },
       },
@@ -51,7 +56,8 @@ export const QUESTS = {
   },
   undercroft: {
     title: 'What the Meadow Keeps',
-    summary: 'One piece found. The second fell through the meadow ruins, into the crypt beneath the island.',
+    summary:
+      'Toast ate the first ember, and grew. The second fell through the meadow ruins, into the crypt beneath the island.',
     goals: [
       {
         text: 'Enter the Undercroft in the meadow ruins',
@@ -62,7 +68,7 @@ export const QUESTS = {
   },
   warden: {
     title: 'The First Watch',
-    summary: 'The second piece is down here, and somebody is guarding it. He has been on duty for three hundred years.',
+    summary: 'The second ember is down here, and somebody is guarding it. He has been on duty for three hundred years.',
     goals: [
       {
         text: 'Find a way across the deep halls',
@@ -81,26 +87,27 @@ export const QUESTS = {
         at: { overworld: ['undercroft_door'], undercroft: ['warden_intro', 'boss_door'] },
       },
       {
-        text: 'Take the Deep Shard',
+        text: 'Take the Deep Ember',
         done: () => f('shard_deep'),
         at: { overworld: ['undercroft_door'], undercroft: ['shard_deep', 'boss_door'] },
       },
     ],
   },
   ring: {
-    title: 'Ring It',
-    summary: 'You have both pieces. Ring the bell before midnight, and the island will rise again.',
+    title: 'Home to Mama',
+    summary:
+      'Toast carries both halves of the fire. Light the nest, and his mother will come home, and the island will rise.',
     goals: [
       {
-        text: 'Go back to the bell tower and ring the Great Bell',
-        who: 'The Great Bell',
+        text: 'Go back to the tower and light the nest',
+        who: 'The nest',
         at: { overworld: ['ring_bell', 'bell_tower'], undercroft: ['exit_portal', 'portal', 'exit', 'boss_door'] },
       },
     ],
   },
   done: {
-    title: 'The Watch Is Kept',
-    summary: 'The islands are up. The rota is on the door. Bram has Tuesdays off.',
+    title: 'Everyone Is Home',
+    summary: 'The islands are up. The dragon is asleep. Toast visits whenever he likes, which is all the time.',
     goals: [
       {
         text: 'Stand the night watch with Gruff at the village gate',

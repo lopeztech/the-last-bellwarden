@@ -1,4 +1,4 @@
-// OWNER: UI/story team. Every spoken line, story beat and NPC in Bram and the Broken Bell.
+// OWNER: UI/story team. Every spoken line, story beat and NPC in Leo and the Dragon's Egg.
 // Line shorthand: 'who: text' or 'who/Clip: text' (the speaker plays that animation once).
 // Markup inside text:  *stressed*   _quiet_   ~shaken~   | a short breath
 import { G, wait } from '../core/ctx.js';
@@ -11,12 +11,18 @@ import { STRAY_IDS } from './strays.js';
 import { LOOKS } from './looks.js';
 import { answer } from './doors.js';
 import { slip } from '../core/trouble.js';
+
+/** Leo with Toast on his head and the village behind them: where the story before the game ends and the talking starts */
+export const firstShot = p => {
+  const at = (x, y, z) => p.clone().set(p.x + x, p.y + y, p.z + z);
+  return { pos: at(1.7, 1.9, 4.4), look: at(-0.1, 1.5, 0), fov: 42 };
+};
 export { QUESTS };
 
 const villager = id => ({ npc: id, actor: LOOKS[id].actor, opts: LOOKS[id].actorOpts });
 /** Who can speak. pitch = voice blip, colour = nameplate, look = which 3D head to photograph */
 export const CAST = {
-  bram: { name: 'Bram', pitch: 1, color: '#7fb2ff', look: { actor: 'knight' } },
+  bram: { name: 'Leo', pitch: 1, color: '#7fb2ff', look: { actor: 'knight' } },
   odile: { name: 'Odile', pitch: 1.32, color: '#c79bff', look: { actor: 'mage' } },
   sable: { name: 'Sable', pitch: 1.12, color: '#ffab6b', look: { actor: 'rogue' } },
   maren: {
@@ -48,6 +54,7 @@ export const CAST = {
     color: '#d58bff',
     look: { actor: 'hollow_warden', fallback: 'skel_warrior' },
   },
+  toast: { name: 'Toast', pitch: 2.1, color: '#ffb35a', look: { actor: 'baby_dragon', rise: -0.32, far: 1.35 } },
   neighbour: { name: 'Through the door', pitch: 1.2, color: '#e8d3b4' },
   narrator: { name: '', pitch: 0.8, color: '#fff4dc' },
 };
@@ -108,31 +115,30 @@ const join = async (id, text, color) => {
 const BEATS = {
   async opening() {
     if (flag('opened_eyes')) return;
-    setFlag('opened_eyes');
+    setFlag('opened_eyes'); // from here on Toast rides with Leo
     await G.flow.cutscene(async () => {
       const P = G.player,
         pell = G.zone.entities.get('pell'),
         maren = G.zone.entities.get('maren'),
         at = P.position,
         near = (x, y, z) => at.clone().set(at.x + x, at.y + y, at.z + z);
-      P.pose = 'Lie_Idle';
-      pell?.moveTo(at.clone().set(at.x + 2.3, at.y, at.z - 1.2), -1);
-      P.shot({ pos: near(-2.4, 1.7, -3), look: near(0.5, 0.7, 0), fov: 42, dur: 0 });
-      await wait(0.8);
-      await say('pell: Bram! *Bram!* Wake up! | We\u2019re *falling!*', 'bram: Mm. | Five more minutes.');
-      P.pose = 'Lie_StandUp';
-      await wait(1.5);
-      P.pose = null;
+      pell?.moveTo(near(1.9, 0, 1.3), Math.PI + 0.9);
+      P.shot({ ...firstShot(at), dur: 0 });
+      await wait(0.9);
       await say(
-        'pell: The bell broke! There was a big *bang,* and now all the clouds are going _up!_',
-        'bram: The bell. | I only sat down. I only sat *down* for a moment.',
+        'pell: Leo! *Leo!* She went right *over* you!',
+        'bram: I caught an egg. | It hatched.',
+        'toast: *Mama!*',
+        'bram: I\u2019m not your mama. | *That\u2019s* your mama.',
+        'pell: He\u2019s the colour of toast. | He\u2019s called Toast.',
+        'bram: We\u2019re not *keeping* him.',
       );
       // look where to go, and at who is waiting there
       if (maren) P.shot({ pos: near(2.2, 3.4, 6.2), look: at.clone().set(0, 10, -4), fov: 40, dur: 1.4 });
       await say(
-        'pell: Elder Maren\u2019s up by the tower. Top of the big steps. | She said to *fetch* you.',
-        'bram: Right. Up. Maren will know how to stop it.',
-        'bram: _Maren will ask what happened._',
+        'pell: Elder Maren\u2019s up by the tower. Top of the big steps. | That\u2019s the dragon\u2019s *nest,* up there. She\u2019ll know what to do.',
+        'bram: Right. Up the steps. Give him back. | Home by lunch.',
+        'toast: _Mama._',
       );
     });
     G.ui.hud.goalCard();
@@ -144,9 +150,9 @@ const BEATS = {
     await G.flow.cutscene(async () => {
       if (first('gate_talk'))
         await say(
-          'odile: Before we go any further. I am not \u201calong for the walk\u201d. I am the Court\u2019s Inspector of Bells, and this is my investigation.',
-          'bram: There\u2019s an Inspector of Bells?',
-          'odile: There is as of last night. The last one retired. | To a *hill.* | He was very specific about the hill.',
+          'odile: Before we go any further. I am not \u201calong for the walk\u201d. I am the Court\u2019s Inspector of Dragons, and this is my investigation.',
+          'bram: There\u2019s an Inspector of Dragons?',
+          'odile: There is as of last night. The last one retired. | To a *hill.* | He was very specific about there being no dragons on it.',
           'bram/Block: Odile. The mist by the gatepost. | Is it supposed to have legs?',
           'odile: \u2026It is not on the form.',
         );
@@ -157,12 +163,12 @@ const BEATS = {
       setQuest('skystair');
       await say(
         'odile: Murk. Walking about, on legs, in *daylight.*',
-        'bram: The bell keeps it down. | Kept.',
+        'bram: Her fire keeps it down. | Kept.',
         'odile: Then we should be quick. Seven hundred feet since midnight, and the Murk is not getting any further away.',
-        'odile: Who was on watch, incidentally? For the report.',
-        'bram: \u2026I\u2019d have to check the book.',
-        'odile: Do.',
-        'bram: The Skystair\u2019s straight across the meadow. The first piece is at the top.',
+        'odile: Who knew there was an egg up there, incidentally? For the report.',
+        'bram: Everyone. | You can see the nest from the *shop.*',
+        'odile: \u2026That is not a helpful answer.',
+        'bram: The Skystair\u2019s straight across the meadow. The first ember\u2019s at the top.',
       );
     });
     save(true);
@@ -187,8 +193,14 @@ const BEATS = {
         'odile: You are a grave-robber.',
         'sable: Lapsed.',
         'odile: One does not *lapse* from\u2014',
-        'sable: The dead lie still because the bell tells them it\u2019s all right. No bell, and they get up and count their belongings. | I\u2019ve been having a very long day.',
-        'bram: We\u2019re going to mend it. The bell. There\u2019s a shard at the top of the Skystair.',
+        'sable: The dead lie still while the ground\u2019s warm. No dragon, no warmth, and they get up and count their belongings. | I\u2019ve been having a very long day.',
+        'toast: Mama!',
+        'sable: \u2026That\u2019s a dragon. | On your *head.*',
+        'bram: Somebody stole his egg. We\u2019re taking him home.',
+        'sable: Who\u2019d steal an *egg?* | Terrible person, probably.',
+        'odile: You have gone red.',
+        'sable: It\u2019s the hood.',
+        'bram: We need his mother\u2019s embers. The first one\u2019s at the top of the Skystair.',
         'sable: There\u2019s also a Marshal at the top of the Skystair. Dead two centuries. Still inspecting the troops.',
         'sable: I know the way up. And I owe you. | I hate owing people. You can\u2019t put it back in the ground.',
       );
@@ -205,8 +217,8 @@ const BEATS = {
       if (first('marshal_talk'))
         await say(
           'marshal/Taunt: You there! | You are out of uniform.',
-          'bram: I\u2019m\u2014 | we\u2019ve come for the shard, sir.',
-          'marshal: The shard is *high ground.* I hold the high ground. That is the whole of the military art, boy.',
+          'bram: I\u2019m\u2014 | we\u2019ve come for the ember, sir.',
+          'marshal: The ember is on the *high ground.* I hold the high ground. That is the whole of the military art, boy.',
           'odile: The high ground is sinking.',
           'marshal: \u2026Then we shall hold it *lower.*',
           'sable: He was like this in life. It\u2019s on his headstone.',
@@ -233,24 +245,31 @@ const BEATS = {
     setFlag('marshal_defeated');
     await G.flow.cutscene(async () => {
       await G.ui.itemGet({
-        title: 'The Sky Shard',
-        text: 'A piece of the Great Bell, still humming one low note under its breath.',
+        title: 'The Sky Ember',
+        text: 'A coal from the Ashmother\u2019s nest. There is a fire asleep in it.',
         shard: true,
-        color: '#5fe3e0',
+        color: '#ff8a2e',
       });
+      await say('bram: It\u2019s warm.', 'toast: *Ooh.*', 'bram: No. | Toast, that\u2019s not for| *Toast!*');
+      setFlag('shard_sky'); // he eats it, and grows
+      await wait(1.5);
       await say(
-        'bram: It\u2019s warm.',
-        'odile: It is *vibrating.* It is still trying to ring. One missed stroke, and it is still trying to ring it.',
-        'sable: So that\u2019s all it was? | It doesn\u2019t get rung one night, and it breaks?',
-        'odile: It has been struck every midnight for three centuries. Imagine holding your breath that long, waiting for someone to say *now.*',
-        'bram: \u2026',
+        'sable: He ate it. | He ate the *whole thing.*',
+        'bram: Is he| bigger?',
+        'odile: An ember is a hatchling\u2019s first meal. I have read about this. He will carry the fire home himself. | It is, irritatingly, *efficient.*',
+        'bram: She had us, on the way up here. Right out in the open. | And she missed.',
+        'odile: I have been *counting.* She always misses. By four paces, and on the same side.',
+        'sable: So she\u2019s a bad shot.',
+        'odile: Nobody is that bad, that *precisely.* She is not aiming at us. | She is steering us. Like sheep.',
+        'bram: Where to?',
+        'odile: Home. | *Away* from something.',
+        'sable: \u2026',
         'odile: You are pale.',
-        'bram: It\u2019s high up.',
-        'sable: The other piece went down by the old ruins. *Under* the old ruins, by now. | There\u2019s a door. I\u2019ve never been able to open it.',
+        'sable: It\u2019s high up.',
+        'sable: The other ember went down by the old ruins. *Under* the old ruins, by now. | There\u2019s a door. I\u2019ve never been able to open it.',
         'sable: And I have opened a lot of doors that didn\u2019t want me to.',
-        'odile: Then let us see whether it cares for shards.',
+        'odile: Then let us see whether it cares for dragons.',
       );
-      setFlag('shard_sky');
       setQuest('undercroft');
     });
     save(true);
@@ -276,20 +295,22 @@ const BEATS = {
       if (!flag('warden_spoke')) {
         await say(
           'warden: Who goes there.',
-          'bram: The\u2014 | the warden of the bell. Of Hearthmere.',
-          'warden: No. | *I* am the warden of the bell.',
-          'odile: Orrin. | The first one. He is in the front of the *book,* Bram. He has been dead three hundred years.',
-          'warden: I heard no bell at midnight. | So I rose. I looked for the watch. And there was _no one on the watch._',
-          'warden: A piece of it fell to me. I am keeping it safe. | Somebody ought to.',
-          'bram: ~I know. I know. It was\u2014~',
-          'sable: Bram? He\u2019s picking something up. | Bram, it\u2019s a very *large* something.',
+          'bram: Leo. Of Hearthmere. | I\u2019m looking for an ember.',
+          'warden: It is not lost. | *I* am keeping it.',
+          'odile: Orrin. | The first warden of the nest. He is in the front of the *book,* Leo. He has been dead three hundred years.',
+          'warden: The nest went cold, so I rose. Somebody must keep the fire. | And here you have brought me the rest of it.',
+          'toast: \u2026Mama?',
+          'bram: He\u2019s not yours, sir. He\u2019s hers.',
+          'warden: She *leaves.* Every morning, she leaves. | A small fire, kept down here, would never leave.',
+          'sable: Leo? He\u2019s picking something up. | Leo, it\u2019s a very *large* something.',
+          'bram: *That\u2019s* what she was steering us away from.',
           'warden: No one has relieved me. | And I do not leave my post.',
         );
         setFlag('warden_spoke');
       } else
         await say(
           'warden: You have come back. | _They do not usually come back._',
-          'bram: It\u2019s my watch. I have to.',
+          'bram: You\u2019ve got something of his. I have to.',
         );
       const r = await G.flow.battle('warden', { arena: 'boss', noFlee: true, music: 'boss' });
       won = r?.result === 'win';
@@ -304,46 +325,49 @@ const BEATS = {
     await G.flow.cutscene(async () => {
       await wait(0.5);
       await say(
-        'warden: You fight like a man with something to say.',
-        'bram: \u2026It was me.',
-        'odile: Bram?',
-        'bram: The bell. Last night. It didn\u2019t fail. | I was on watch, and I sat down, and I *slept.*',
-        'bram: I checked the book, Odile. It\u2019s my name. It\u2019s been my name the whole time.',
+        'warden: You fight like a man with something to lose.',
+        'sable: \u2026It was me.',
+        'odile: Sable?',
+        'sable: The egg. Last night. There was a voice, under the ruins, and it had *gold.* It said, bring me the egg and the two coals. | So I climbed up there and I took them.',
+        'sable: And then it *kicked.* Halfway down. I thought, that\u2019s not a something. That\u2019s a *somebody.* | And I dropped the lot.',
+        'bram: You dropped him on *me.*',
+        'sable: I\u2019ve been trying to say so since breakfast. | Nobody ever lets me finish.',
         'odile: \u2026',
-        'warden: One night.',
-        'bram: ~One night.~',
-        'warden: I also slept. | One night. In the fourth year.',
-        'warden: There was another island, then. Forty houses. | You will not find it in the front of the book.',
-        'warden: So I stayed awake. I have stayed awake ever since. I thought: _that will make us even._',
-        'sable: Did it?',
-        'warden: \u2026No.',
+        'warden: I asked it of her. The fault is mine. | It is an old fault.',
+        'warden: I slept. One night, in the fourth year, and the nest went cold. There was another island, then. Forty houses. | You will not find it in the front of the book.',
+        'warden: So I stayed awake. I have stayed awake ever since. I thought: _a fire that cannot leave. Then it will never happen again._',
+        'bram: He\u2019d have been cold down here. | He\u2019d have called you Mama, and he\u2019d have been *cold.*',
+        'warden: \u2026Yes.',
       );
       await ask(
-        'warden: The bell is yours, boy. But the watch is still mine. No one ever came. | I do not know how to stop.',
-        '\u201cI have it. Go and sleep.\u201d',
+        'warden: The ember is yours, boy. But the watch is still mine. No one ever came. | I do not know how to stop.',
+        '\u201cI\u2019m here. Go to sleep.\u201d',
       );
       await say(
-        'bram: _I have it._ | _Go and sleep._',
+        'bram: _I\u2019m here._ | _Go to sleep._',
         'warden: \u2026',
-        'warden: Those are the words.',
+        'warden: Somebody used to say that to me.',
         'warden: ~Oh.~ | Is it always this quiet?',
-        'He puts the shard into Bram\u2019s hands, the way you pass a lantern across a doorstep. Then there is only armour, and it is very light.',
+        'He puts the ember into Leo\u2019s hands, the way you pass a lantern across a doorstep. Then there is only armour, and it is very light.',
       );
       await G.ui.itemGet({
-        title: 'The Deep Shard',
-        text: 'The other half of the note. It has been held very carefully for a very short time.',
+        title: 'The Deep Ember',
+        text: 'The other half of the fire. It has been held very carefully for a very long time.',
         shard: true,
-        color: '#b48bff',
+        color: '#ff5a6e',
       });
-      setFlag('shard_deep');
+      setFlag('shard_deep'); // the second one: he is as big as he will get for now
+      await wait(1.5);
       setQuest('ring');
       await say(
-        'bram: Go on, then. | Say it.',
+        'toast: *Mama!*',
+        'bram: \u2026He\u2019s as big as *me.*',
+        'sable: Go on, then, Odile. | Say it.',
         'odile: I am writing the report.',
-        'odile: \u201cCause of failure: *one* warden. For *every* night. For four hundred and eleven nights.\u201d',
-        'odile: \u201cRecommendation: a chair for the Elder, a kettle for the tower, and a second name in the book.\u201d',
-        'sable: That\u2019s the nicest thing I\u2019ve ever heard her say. | It had a *kettle* in it.',
-        'bram: \u2026Thank you.',
+        'odile: \u201cEgg stolen by one thief. Egg *returned* by the same thief, up one staircase, down one crypt, and through some forty skeletons.\u201d',
+        'odile: \u201cRecommendation: a lock for the tower, a warmer hood for the thief, and no further action.\u201d',
+        'bram: That\u2019s the nicest thing I\u2019ve ever heard you say. | It had a *hood* in it.',
+        'sable: \u2026Thank you.',
         'odile: Do not thank me. Walk. We are still sinking.',
       );
     });
@@ -352,14 +376,14 @@ const BEATS = {
 
   async ring_bell() {
     if (flag('finished')) {
-      await say('bram: Not until midnight. | And Wednesdays are Sable\u2019s.');
+      await say('bram: She\u2019s asleep. | Nobody wake the dragon. It\u2019s on the *sign* now.');
       return;
     }
     if (!flag('shard_deep')) {
       await say(
         flag('shard_sky')
-          ? 'bram: One shard in. It hums, and stops, and hums. | It\u2019s waiting for the other half.'
-          : 'bram: The crack runs right up the side. | I used to polish that bit.',
+          ? 'bram: One ember in him. | One to go.'
+          : 'bram: This is the way up to the nest. | The stone\u2019s gone cold.',
       );
       return;
     }
@@ -367,22 +391,22 @@ const BEATS = {
     await G.flow.cutscene(async () => {
       if (first('confess')) {
         await say(
-          'maren: You\u2019ve brought it all home. | Well now.',
-          'bram: Maren, before we ring it. I have to tell you something, and I\u2019d like to do it standing up.',
-          'bram: The bell didn\u2019t fail. | I did. I fell asleep.',
-          'maren: Yes, love.',
-          'bram: \u2026You knew?',
-          'maren: I rang that bell for thirty-one years. You don\u2019t stop hearing it. | You surely don\u2019t stop hearing it *not.*',
-          'maren: Midnight came, and it was quiet. And I lay there and I thought: _he\u2019s asleep. Poor lamb. Let him have one._',
-          'maren: I could have climbed those stairs. My knees are bad, but they\u2019re not *that* bad. | I turned over.',
-          'maren: So that\u2019s two of us who slept. I\u2019ve been trying to tell you since breakfast. You kept running off to be sorry.',
-          'bram: ~All day?~',
-          'maren: You were very hard to interrupt.',
+          'maren: You\u2019ve brought it all home. | Well now. Look at the *size* of him.',
+          'bram: Maren, before we light it. | If I do this, she comes down.',
+          'maren: That\u2019s the idea, love.',
+          'bram: And then he goes home.',
+          'maren: Yes.',
+          'bram: I could just *not.* | He likes me. He\u2019s no trouble. He only ate the one door.',
+          'maren: You could. | Somebody did, once. Kept hold of a thing because he couldn\u2019t bear it to leave.',
+          'bram: \u2026He\u2019s under the hill.',
+          'maren: You told that baby who his mama was. Every single time he asked. | I don\u2019t know that I\u2019d have managed it.',
+          'toast: Mama?',
+          'bram: \u2026I\u2019m not your mama. | Come on. Let\u2019s get you to her.',
         );
       } else await say('maren: Whenever you\u2019re ready, love. It\u2019s waited this long.');
       const c = await ask(
-        'maren: The shards are in. | Go on. All of you. It\u2019s a long rope, and it was never meant for one.',
-        'Ring the Great Bell',
+        'maren: He\u2019s got both halves of the fire in him. | Go on up, all of you. And stand well back from the front end.',
+        'Light the nest',
         'Not just yet',
       );
       go = c === 0;
@@ -428,7 +452,7 @@ const byStage = t => {
   for (let i = ORDER.indexOf(stage()); i >= 0; i--) if (t[ORDER[i]]) return [ORDER[i], t[ORDER[i]]];
   return ['', { a: [] }];
 };
-/** Bram knocks at a door (src/data/doors.js) */
+/** Leo knocks at a door (src/data/doors.js) */
 export const knock = id => say(answer(id, stage(), ORDER));
 /** {stage:{a:[first time lines], b:[every time after]}} */
 async function chat(npc, table) {
@@ -442,8 +466,8 @@ async function chat(npc, table) {
 async function nightWatch() {
   if (first('watch_hello')) {
     await say(
-      'gruff: About Fridays. | The mist comes up to the gate, nights. Since you rang it.',
-      'gruff: It\u2019s got *echoes* in it. Everything that bell ever shook. They\u2019re stronger than they were. | They\u2019ve had time to think.',
+      'gruff: About nights. | The mist comes up to the gate. Since you lit that nest.',
+      'gruff: It\u2019s got *echoes* in it. Everything that fire ever burned off. They\u2019re stronger than they were. | They\u2019ve had time to think.',
       'odile: And you have been holding them off alone?',
       'gruff: I\u2019ve been holding the *gate.* | There\u2019s a rota. Six hours. They\u2019re all blank.',
     );
@@ -495,25 +519,22 @@ const NPCS = {
   async maren() {
     if (!flag('met_maren')) {
       await say(
-        'maren: There you are. | You\u2019ve got your boots on the wrong feet, love.',
-        'bram: Maren, the bell\u2014',
-        'maren: Cracked, side to side, and two pieces gone clean out of it. | So there\u2019s nothing holding us up.',
-        'maren: We\u2019ve been sinking since midnight. If it isn\u2019t rung *tonight,* we go down into the Murk. Houses and all.',
-        'bram: What happened? | _I mean. Does anyone know what happened?_',
-        'maren: \u2026',
-        'maren: I expect someone will tell me, when they\u2019re ready.',
-        'odile: I can tell you *now.* It was not struck at midnight. Bells do not simply forget.',
+        'maren: There you are. | You\u2019ve got a dragon on your head, love.',
+        'bram: It fell on me. | Is it yours?',
+        'maren: He\u2019s the *Ashmother\u2019s.* She sleeps on this tower, and the heat of her goes down through the stone. That\u2019s what holds the island up.',
+        'maren: Last night somebody took her egg. So she\u2019s out looking for it, and her nest\u2019s gone cold. | We\u2019ve been sinking since midnight.',
+        'bram: But I\u2019ve *got* him! | EXCUSE ME! HE\u2019S DOWN HERE!',
+        'odile: I would not. She sees a boy in armour, wearing her child. | What would *you* conclude?',
       );
       await say(
-        'odile: Odile Vantreaux, Court Inspector of Bells. I arrived last night to inspect a bell. This morning there is less of it.',
-        'maren: One piece landed at the top of the *Skystair.* The other fell under the old *ruins.* | Bring me both, and we can ring it tonight.',
+        'odile: Odile Vantreaux, Court Inspector of Dragons. One dragon\u2019s egg, stolen. | You are wearing the evidence.',
+        'maren: She\u2019ll not land for a thief. But no dragon stays away from a lit nest. | Her two embers went missing with the egg. Bring me those, and she\u2019ll come down, and you can hand him over gently.',
+        'maren: One fell at the top of the *Skystair.* The other went down under the old *ruins.* | And it has to be tonight, or we\u2019re in the Murk. Houses and all.',
         'bram: I\u2019ll get them. Both. Today.',
-        'odile: *We* will. I need them for the report. You may carry things.',
-        'maren: Bram. | Before you go. When you took the watch from me, what did I say to you?',
-        'bram: You said, \u201cThe watch is yours.\u201d',
-        'maren: And what did you say?',
-        'bram: \u201cI have it. Go and sleep.\u201d',
-        'maren: That\u2019s right. | It came to me lately that nobody\u2019s ever said it to *you.*',
+        'odile: *We* will. I need them for the report. You may carry things. | You appear to have a gift for it.',
+        'maren: Leo. | He\u2019ll be frightened, later, when it\u2019s dark. When you were small and couldn\u2019t sleep, what did I say to you?',
+        'bram: You said, \u201cI\u2019m here. Go to sleep.\u201d',
+        'maren: That\u2019s right. | It\u2019s all any of them want.',
       );
       setFlag('met_maren');
       setFlag('odile_joined');
@@ -521,7 +542,7 @@ const NPCS = {
       setQuest('gate');
       save(true);
       await say(
-        'maren: The Skystair first. Out through the gate, past the market, and over the bridge. | Follow the bell\u2019s light. It knows where its pieces went.',
+        'maren: The Skystair first. Out through the gate, past the market, and over the bridge. | Follow the light. It\u2019s what\u2019s left of her warmth, and it knows where the rest went.',
         'odile: The gate, then. Try to keep up.',
         'bram: You don\u2019t know where it is.',
         'odile: I will know when I am *there.*',
@@ -536,16 +557,16 @@ const NPCS = {
       skystair: {
         a: [
           'maren: The Skystair\u2019s only frightening if you look down. And you can\u2019t see the bottom now anyway, so that\u2019s something.',
-          'maren: You look tired.',
-          'bram: I slept.',
-          'maren: \u2026Mm. | Not well, I think.',
+          'maren: Has he eaten?',
+          'bram: He\u2019s eaten my *glove.*',
+          'maren: That\u2019ll be his teeth coming.',
         ],
         b: ['maren: Up is the hard one. Down looks after itself.'],
       },
       undercroft: {
         a: [
-          'maren: Listen to that. Half a note. It\u2019s like hearing somebody hum in another room.',
-          'maren: Bram, there\u2019s a thing I\u2019ve been meaning to say to you\u2014',
+          'maren: He\u2019s *grown!* And warm as a loaf. | You\u2019re good at this, love.',
+          'maren: Leo, there\u2019s a thing I should say to you. About when his mother comes\u2014',
           'bram: When I\u2019m back! I promise! We\u2019re nearly there!',
           'maren: \u2026Yes, all right, love. When you\u2019re back.',
         ],
@@ -555,7 +576,7 @@ const NPCS = {
         a: [
           'maren: You\u2019ve been down there, then. Is he still keeping watch?',
           'bram: Who?',
-          'maren: There\u2019s a line in the front of the book. \u201cOrrin has the watch.\u201d | Nobody ever wrote that he *finished.*',
+          'maren: There\u2019s a line in the front of the book. \u201cOrrin has the nest.\u201d | Nobody ever wrote that he *finished.*',
         ],
         b: ['maren: Be kind to him, if you can. He\u2019s only doing what we asked.'],
       },
@@ -566,10 +587,10 @@ const NPCS = {
       },
       done: {
         a: [
-          'maren: Slept right through last night. First time in a year.',
-          'maren: I heard it ring, mind. | I just turned over.',
+          'maren: Warm feet. First time in days. | She snores, mind. It comes right down the chimney.',
+          'maren: I wouldn\u2019t change it.',
         ],
-        b: ['maren: Your name\u2019s on Mondays. Only Mondays. I checked it twice.'],
+        b: ['maren: He was down here before breakfast, looking for you. | Well. Shouting \u201c*Weo!*\u201d'],
       },
     });
   },
@@ -578,11 +599,11 @@ const NPCS = {
     await chat('tobin', {
       wake: {
         a: [
-          'tobin/Cheer: Bram! My friend! Catastrophe! | Have you considered *shopping?*',
+          'tobin/Cheer: Leo! My friend! Catastrophe! | Have you considered *shopping?*',
           'tobin: Everything\u2019s half price. | Everything was doubled this morning. But it\u2019s half price *now.*',
         ],
         b: [
-          'tobin: Prices are falling almost as fast as we are! | Maren\u2019s waiting for you, by the way. Up by the bell.',
+          'tobin: Prices are falling almost as fast as we are! | Maren\u2019s waiting for you, by the way. Up by the tower.',
         ],
       },
       gate: {
@@ -651,23 +672,24 @@ const NPCS = {
     await chat('pell', {
       wake: {
         a: [
-          'pell: Bram, why are we closer to the clouds that are *under* us?',
-          'bram: The bell\u2019s broken. I\u2019m going to fix it.',
-          'pell: Who broke it?',
-          'bram: \u2026It\u2019s complicated.',
-          'pell: Grown-ups say that when it\u2019s one person.',
+          'pell: Leo, why are we closer to the clouds that are *under* us?',
+          'bram: His mum keeps us up. And she\u2019s out looking for him.',
+          'pell: But he\u2019s *here.*',
+          'bram: I know he\u2019s here.',
+          'pell: Have you *told* her?',
+          'bram: \u2026She\u2019s not a good listener.',
         ],
         b: [
-          'pell: If the island goes all the way down, will we be a *normal* island? | Ask Maren! She\u2019s up by the bell!',
+          'pell: If the island goes all the way down, will we be a *normal* island? | Ask Maren! She\u2019s up by the tower!',
         ],
       },
       gate: {
         a: [
-          'pell: If you ring a bell and everybody\u2019s asleep, who is it for?',
-          'bram: \u2026The islands, I suppose.',
-          'pell: Do they say thank you?',
-          'bram: They stay up.',
-          'pell: That\u2019s not the *same.*',
+          'pell: If he thinks you\u2019re his mum, do you have to do what mums do?',
+          'bram: Like what?',
+          'pell: Say no to things.',
+          'bram: I don\u2019t think I\u2019d be any| Toast. *No.* Put it down.',
+          'pell: You\u2019re really good!',
         ],
         b: ['pell: Is Odile your boss or your mum?', 'odile: Neither.', 'pell: That\u2019s what a boss would say.'],
       },
@@ -688,7 +710,7 @@ const NPCS = {
           'bram: Taller?',
           'pell: No. | Like when you\u2019ve been sick, and then you\u2019ve *been* sick.',
         ],
-        b: ['pell: Can I ring it too? I\u2019ve been practising on a bucket.'],
+        b: ['pell: Can I hold him one last time? | Two last times?'],
       },
       done: {
         a: [
@@ -696,7 +718,9 @@ const NPCS = {
           'bram: I should think so.',
           'pell: Good. | I\u2019ve been waving for ages.',
         ],
-        b: ['pell: Maren put me down for Sundays. Until *bedtime.* That\u2019s not even a watch!'],
+        b: [
+          'pell: Toast comes down at breakfast and sits on the roof. Isolde says it\u2019s a very strong roof. | It *isn\u2019t.*',
+        ],
       },
     });
     if (!flag('snail_asked') && ORDER.indexOf(stage()) >= 1) {
@@ -768,12 +792,13 @@ const NPCS = {
           'gruff: Never doubted it.',
           'gruff: _I did. All day. But I did it facing the other way._',
         ],
-        b: ['gruff: Go and ring it. I\u2019ll hear it from here. I always do.'],
+        b: ['gruff: Go and light it. I\u2019ll be facing the right way, this once.'],
       },
       done: {
         a: [
-          'gruff: They\u2019ve put me on Fridays. | Told them I\u2019ve already got a gate.',
-          'gruff: They said the gate can manage one night. | We\u2019ve talked about it, the gate and me. It\u2019s going to be all right.',
+          'gruff: She came past the gate last night. The big one. I asked her for papers.',
+          'bram: You *didn\u2019t.*',
+          'gruff: She looked at me. | I\u2019ve put her down as \u201cknown to the gate\u201d.',
         ],
         b: ['gruff: Papers. | \u2026I\u2019m joking. That was a joke. I\u2019m trying it out.'],
       },
@@ -816,9 +841,9 @@ const NPCS = {
       await chat('isolde', {
         wake: {
           a: [
-            'isolde: You\u2019re up! | I knocked. At six. And at seven. I thought, well, he was on the late watch, let him sleep.',
-            'bram: \u2026Yes. | The late watch.',
-            'isolde: Sit down before you fall down.',
+            'isolde: Leo. | What is that, and why is it looking at my *pie?*',
+            'bram: He\u2019s only a baby.',
+            'isolde: So were you, once, and you ate the table.',
           ],
           b: [
             'isolde: Every cup in the house slid an inch to the left this morning. I\u2019ve moved the house instead.',
@@ -848,7 +873,7 @@ const NPCS = {
             'isolde: My father came down for supper. | He said the stairs needed sweeping. I said, \u201cThere\u2019s the broom.\u201d',
             'isolde: Best evening of my life.',
           ],
-          b: ['isolde: You\u2019re not on tonight. I\u2019ve seen the rota. Sit.'],
+          b: ['isolde: He\u2019s asleep on my chimney. I\u2019ve not lit a fire since. | Haven\u2019t needed to.'],
         },
       });
     if (!flag('soup_asked') && ORDER.indexOf(stage()) >= 2) {
@@ -895,7 +920,7 @@ const NPCS = {
         'wick: Good evening.',
         'bram: It\u2019s morning.',
         'wick: For *you,* perhaps. I\u2019m facing the other way.',
-        'wick: Echo feathers. The bell shakes them loose, and they fall where no one looks. | Twelve, on this island and under it. Bring me some. I\u2019m building a bird. | *Slowly.*',
+        'wick: Echo feathers. Big wings shake them out of the air, and they fall where no one looks. | Twelve, on this island and under it. Bring me some. I\u2019m building a bird. | *Slowly.*',
       );
     setFlag('feathers_asked');
     for (const [need, r, lines] of WICK)
@@ -919,7 +944,7 @@ const NPCS = {
       },
       undercroft: {
         a: [
-          'wick: You have half a voice in your pocket. The ruin\u2019s only waiting to be spoken to.',
+          'wick: You have half a fire at your shoulder. The ruin\u2019s only waiting to be warmed.',
           'wick: Down there, a light isn\u2019t for seeing by. It\u2019s for *telling* things. | The mage will understand. She\u2019ll pretend she doesn\u2019t.',
         ],
         b: ['wick: A heavy thing wants to be sat on a plate. Don\u2019t we all.'],
@@ -935,7 +960,7 @@ const NPCS = {
           'wick: You put somebody to bed. I can always tell.',
           'wick: It\u2019s the hardest thing in the world, going to sleep. You have to believe that everyone else will *manage.*',
         ],
-        b: ['wick: Go and make your noise. I\u2019ll be the one not clapping. | I\u2019ll be holding a bird.'],
+        b: ['wick: Go and light your lamp. I\u2019ll be the one not clapping. | I\u2019ll be holding a bird.'],
       },
       done: {
         a: ['wick: I went down the hill. It\u2019s closer than it was. | That\u2019s hills for you.'],
@@ -973,7 +998,7 @@ const NPCS = {
         'ghost: Where? | Ah. | Yes. I\u2019m so sorry. That\u2019ll be me.',
         'ghost: Ambrose. Deceased. It\u2019s really no trouble. How do you do?',
         'odile: \u2026How do you *do.*',
-        'ghost: Normally I\u2019d be asleep. But it\u2019s gone so quiet upstairs. One does lie awake, wondering if something\u2019s the matter.',
+        'ghost: Normally I\u2019d be asleep. But it\u2019s gone so *cold* upstairs. One does lie awake, wondering if something\u2019s the matter.',
         'bram: \u2026I\u2019m sorry. We\u2019re mending it.',
         'ghost: Oh, please don\u2019t be sorry. | I\u2019m only dead. It isn\u2019t as though I had plans.',
       );
@@ -1008,7 +1033,7 @@ const NPCS = {
         a: [
           'ghost: He went past just now, without his armour. | He looked ever so young.',
           'ghost: He said \u201cGood night, Ambrose.\u201d Not \u201cAll\u2019s well.\u201d \u201c*Good night.*\u201d',
-          'ghost: Do go and ring it. I believe I could sleep, now.',
+          'ghost: Do go and light it. I believe I could sleep, now.',
         ],
         b: ['ghost: Good night. | It\u2019s been so nice to have been up.'],
       },
@@ -1042,7 +1067,7 @@ const PELL = [
     [
       'pell: That\u2019s all of them. | That\u2019s *all* of them!',
       'pell: I tied a bell to a string and every single one came to look. So it\u2019s theirs, really. But they haven\u2019t got pockets.',
-      'pell: Bram? When I do my Sundays, can they come up the tower too?',
+      'pell: Leo? Can they all go up the tower and meet Toast\u2019s mum?',
       'bram: I\u2019d worry if they didn\u2019t.',
     ],
   ],
@@ -1127,7 +1152,7 @@ export const BANTER = [
     id: 'b_sable1',
     when: () => q('skystair') && has('sable'),
     lines: [
-      'sable: So how does one become an Inspector of Bells?',
+      'sable: So how does one become an Inspector of Dragons?',
       'odile: Examination.',
       'sable: And how many people sat it?',
       'odile: \u2026It was a *difficult* examination.',
@@ -1142,9 +1167,9 @@ export const BANTER = [
     id: 'b_held',
     when: () => q('undercroft'),
     lines: [
-      'odile: Bram. In the book, by last night\u2019s watch. Is the name legible?',
-      'bram: It\u2019s| smudged.',
-      'sable: _Subtle._',
+      'odile: Sable. How did you know that the second ember fell by the ruins?',
+      'sable: It\u2019s| a guess.',
+      'bram: It was a *really* good guess.',
     ],
   },
   {
@@ -1173,18 +1198,14 @@ export const BANTER = [
   {
     id: 'b_tired',
     when: () => q('warden') && flag('t_ghost_hello'),
-    lines: [
-      'odile: You do not sleep much, do you.',
-      'bram: Four hundred nights. You get used to it.',
-      'odile: One does *not.*',
-    ],
+    lines: ['odile: You are humming to it.', 'bram: He likes it.', 'odile: \u2026Do the second part again.'],
   },
   {
     id: 'b_ring',
     when: () => q('ring') && Z() === 'overworld',
     lines: [
       'sable: What will you do after?',
-      'bram: Ring it again tomorrow.',
+      'bram: Give him back.',
       'sable: And after that?',
       'odile: _We are working on it._',
     ],

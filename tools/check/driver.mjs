@@ -1,5 +1,5 @@
 // Runs inside the page, before the game starts. `D` plays the game through the same buttons a player uses.
-// The one shortcut: D.put() moves Bram between places instead of walking the whole way.
+// The one shortcut: D.put() moves Leo between places instead of walking the whole way.
 window.D = {
   opened: id => !!G.state.opened[id],
   entity(id) {
@@ -27,7 +27,7 @@ window.D = {
     }
     const p = G.player.position;
     throw new Error(
-      `waited ${limit} game seconds for ${what} (mode "${G.mode}", Bram at ${[p.x, p.y, p.z].map(v => v.toFixed(1))})`,
+      `waited ${limit} game seconds for ${what} (mode "${G.mode}", Leo at ${[p.x, p.y, p.z].map(v => v.toFixed(1))})`,
     );
   },
   settle: (what = 'things to settle') => D.until(D.calm, what, 240),
@@ -59,7 +59,7 @@ window.D = {
         const dx = x - p.x,
           dz = z - p.z;
         if (Math.hypot(dx, dz) < 0.5) return;
-        if (p.y < y - 3 || G.player.recovering) throw new Error(`Bram fell on the way: ${what}`);
+        if (p.y < y - 3 || G.player.recovering) throw new Error(`Leo fell on the way: ${what}`);
         D.aim(dx, dz);
         G.input.press('up', 'check');
         await G.sim(1 / 15);
@@ -67,7 +67,7 @@ window.D = {
     } finally {
       G.input.release('up', 'check');
     }
-    throw new Error(`Bram could not get through: ${what} (stopped at ${p.x.toFixed(1)}, ${p.z.toFixed(1)})`);
+    throw new Error(`Leo could not get through: ${what} (stopped at ${p.x.toFixed(1)}, ${p.z.toFixed(1)})`);
   },
   /** Stands next to a thing, on whichever side offers its prompt, and presses the use button */
   async use(id, done, what) {
@@ -124,7 +124,7 @@ window.D = {
     if (Math.hypot(block.pos.x - x, block.pos.z - z) > 0.1)
       throw new Error(`the stone ${block.id} would not move from ${block.pos.x}, ${block.pos.z}`);
   },
-  /** Finds the shortest list of pushes that puts a stone on every plate, with Bram able to walk to each push. null if there is none. */
+  /** Finds the shortest list of pushes that puts a stone on every plate, with Leo able to walk to each push. null if there is none. */
   solveStones(map, start) {
     const W = map[0].length,
       H = map.length,

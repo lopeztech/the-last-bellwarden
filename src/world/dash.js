@@ -1,6 +1,6 @@
-// The Sky Run: Bram runs by himself down three lanes with a baby dragon on his helmet and its mother behind them, steered with one thumb. Made for a phone held upright.
+// The Sky Run: Leo runs by himself down three lanes with a baby dragon on his helmet and its mother behind them, steered with one thumb. Made for a phone held upright.
 // The road and its layouts are in dash/course.js, the rules in dash/rules.js, what is kept in dash/growth.js, the place in dash/build.js.
-// This file draws the rules: it moves Bram, the dragons (dash/dragons.js), the strays and the camera, and shows the cards.
+// This file draws the rules: it moves Leo, the dragons (dash/dragons.js), the strays and the camera, and shows the cards.
 import * as THREE from 'three';
 import { G, clamp, damp, dampAngle, lerp, wait } from '../core/ctx.js';
 import { calmMotion } from '../core/device.js';

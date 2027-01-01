@@ -1,4 +1,4 @@
-// The trail of bell light that leads to the next step, and the column of light that stands on it.
+// The trail of warm light that leads to the next step, and the column of light that stands on it.
 // It always shows for the first goals. After that it shows when a goal is new, and when the player has stopped getting nearer.
 import * as THREE from 'three';
 import { G, clamp, damp } from '../core/ctx.js';

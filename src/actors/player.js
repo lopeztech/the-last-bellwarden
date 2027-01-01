@@ -1,4 +1,4 @@
-// OWNER: field team. Bram on foot: movement, jumping, glide, pound, sword, lock-on, hurt and recovery. Camera in field/camera.js, party in field/followers.js.
+// OWNER: field team. Leo on foot: movement, jumping, glide, pound, sword, lock-on, hurt and recovery. Camera in field/camera.js, party in field/followers.js.
 // Jump numbers are tuned to the contract and checked by /tmp-style tests: 2.6 / 4.6 apex, 6 / 10 / 14 gaps. Change them only together with the level teams.
 import * as THREE from 'three';
 import { G, clamp, damp, dampAngle, lerp, wait } from '../core/ctx.js';
@@ -8,6 +8,7 @@ import { createActor } from './character.js';
 import { CameraRig } from './field/camera.js';
 import { Followers } from './field/followers.js';
 import { Canopy } from './field/canopy.js';
+import { Toast } from './field/toast.js';
 import { calmMotion } from '../core/device.js';
 import { sys, snd, fx, shake } from './field/common.js';
 import { memberStats } from '../data/party.js';
@@ -121,6 +122,7 @@ export class Player {
     this.party = new Followers(this);
     this.canopy = new Canopy();
     this.root.add(this.canopy.root);
+    this.toast = new Toast(this);
     this.tipA = new THREE.Object3D();
     this.tipB = new THREE.Object3D();
     this.tipA.position.y = 0.3;
@@ -212,11 +214,11 @@ export class Player {
     this.lock = null;
     this.state = 'free';
     this.recovering = false;
-    this.pose = null; // a clip a story scene holds Bram in
+    this.pose = null; // a clip a story scene holds Leo in
     this.body.ground = null;
     this.teleport(spawn.pos, spawn.yaw ?? 0);
   }
-  /** Put Bram somewhere at once. The camera snaps behind him. */
+  /** Put Leo somewhere at once. The camera snaps behind him. */
   teleport(pos, yaw = this.yaw, { camera = true } = {}) {
     const b = this.body;
     b.position.copy(pos);
@@ -254,7 +256,7 @@ export class Player {
   faceTo(p) {
     this.face = Math.atan2(p.x - this.position.x, p.z - this.position.z);
   }
-  /** play a one-off clip on Bram and return to normal after */
+  /** play a one-off clip on Leo and return to normal after */
   act(clip, { speed = 1, hold = 0 } = {}) {
     const d = this.char.duration(clip) / speed;
     this.actT = d + hold;
@@ -319,7 +321,7 @@ export class Player {
     this.launchT = 0.35;
     this.launched = true;
   }
-  /** {from, amount (share of max HP), up} . Never knocks Bram out: field damage stops at 1 HP. */
+  /** {from, amount (share of max HP), up} . Never knocks Leo out: field damage stops at 1 HP. */
   hurt({ from, amount = 0.08, up = 7, power = 6.5 } = {}) {
     if (this.invuln > 0 || this.recovering || G.mode !== 'field') return false;
     this.drain(amount);
@@ -1137,7 +1139,7 @@ export class Player {
     } else this.fallT = 0;
     if (lost) this.recover();
   }
-  /** iris out, back to the last safe ground, a small bite out of Bram's HP */
+  /** iris out, back to the last safe ground, a small bite out of Leo's HP */
   async recover() {
     if (this.recovering) return;
     this.recovering = true;
@@ -1230,7 +1232,7 @@ export class Player {
       } else if (this.gliding || v.y < -2 || c.currentName !== 'Jump_Start') c.play('Jump_Idle', { fade: 0.22 });
     } else if (this.pose) {
       this.idleT = 0;
-      if (c.currentName !== this.pose) c.play(this.pose, { fade: 0.25, loop: this.pose.endsWith('Idle') });
+      if (c.currentName !== this.pose) c.play(this.pose, { fade: 0.25, loop: /Idle$|^Running/.test(this.pose) });
     } else if (sp < 0.35 && target < 0.1) {
       if (this.land <= 0 || c.currentName !== 'Jump_Land') {
         if (on) this.idleT += dt;
@@ -1310,6 +1312,7 @@ export class Player {
     c.root.visible = !(this.invuln > 0 && !this.rollInv && G.mode === 'field' && Math.sin(G.time.now * 44) > 0.25);
     if (this.invuln <= 0) this.rollInv = false;
     this.canopy.update(dt, this.gliding, sp, this.updraft && G.time.frame - this.updraft.frame <= 1);
+    this.toast.update(dt);
   }
   /** arms up to the canopy while gliding */
   #pose(dt) {

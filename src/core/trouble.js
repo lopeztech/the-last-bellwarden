@@ -1,4 +1,5 @@
 // What happens when something breaks: remember it, and tell the player plainly instead of freezing.
+import { GAME } from '../data/names.js';
 import { G } from './ctx.js';
 import { VERSION } from '../version.js';
 import { save } from '../data/state.js';
@@ -49,7 +50,7 @@ export function report() {
   const g = G.gfx,
     s = G.state;
   return [
-    `Bram and the Broken Bell ${VERSION}`,
+    `${GAME} ${VERSION}`,
     `Device: ${navigator.userAgent}`,
     `Screen: ${innerWidth} x ${innerHeight} at ${devicePixelRatio}`,
     `Graphics: ${g?.card ?? 'unknown'}, ${G.quality}`,

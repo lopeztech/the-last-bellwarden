@@ -3089,8 +3089,20 @@ body[data-device='touch'] .hparty {
     opacity: 0.45;
   }
 }
-.logo .clap {
+.logo .eyes {
   transform-box: fill-box;
+  transform-origin: center;
+  animation: blink 4.6s infinite;
+}
+@keyframes blink {
+  0%,
+  92%,
+  100% {
+    transform: none;
+  }
+  96% {
+    transform: scaleY(0.08);
+  }
 }
 .logo.in {
   animation: logoin 1.5s var(--ease);
@@ -3318,6 +3330,12 @@ body[data-device='touch'] .hparty {
   font-style: normal;
   color: var(--brass-hi);
   font-weight: 700;
+}
+#ui .icap .ispk {
+  display: inline;
+  font: 600 1.05em/1 var(--display);
+  color: var(--brass-hi);
+  margin-right: 0.35em;
 }
 .icap i {
   color: #bcd0ee;

@@ -497,7 +497,7 @@ export class Battle {
     if (n > 1) return;
     const t =
       u.f.id === 'bram'
-        ? 'The gauge is full, so Bram can act. Choose <em>Attack</em>, then a foe.'
+        ? 'The gauge is full, so Leo can act. Choose <em>Attack</em>, then a foe.'
         : `Murklings hate <em>fire</em>. Open <em>Chimes</em> and cast Ember.`;
     wait(0.1).then(() => {
       if (this.ui.finish) this.ui.tipShow(t);
@@ -545,7 +545,7 @@ export class Battle {
     await wait(0.3);
     const lines = [
       null,
-      ['I kept the bell.', 'You kept nothing. You slept.'],
+      ['I kept the fire.', 'One night I slept. One night.'],
       ['There is no one inside this armour.', 'There has not been for a very long time.'],
     ][phase];
     await this.ui.speak('The Hollow Warden', lines[0]);
@@ -611,7 +611,7 @@ export class Battle {
     G.gfx.flash(0xffffff, 0.4, 0.8);
     await wait(0.7);
     this.slow(1);
-    await this.ui.speak('The Hollow Warden', 'Ring it, then.', { sec: 2 });
+    await this.ui.speak('The Hollow Warden', 'Light it, then.', { sec: 2 });
     t.play('Death_A');
     sfx('warden_roar', { pitch: 0.7 });
     D.to({ pos: V(-4.5, 3.2, 12.5), look: V(5, 3.8, -1.2), fov: 50 }, 3.2);

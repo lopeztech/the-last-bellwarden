@@ -219,7 +219,7 @@ const SHAPES = {
       stoneBlock(1.84, 1.66, 0.12, 0, 1.94, 0, 0, ...TEAL, 7, 0.04),
       stoneBlock(1.84, 0.2, 0.2, 0, 1.06, 0, 0, C.brass, C.brassHi, 8, 0.05),
     ]),
-  // a stack of fallen stones, taller than Bram: go round it
+  // a stack of fallen stones, taller than Leo: go round it
   wall: () =>
     merge([
       stoneBlock(2.1, 1.15, 1.1, 0, 0.55, 0, 0.03, 0x4a4264, 0x9c8ea6, 11, 0.14),

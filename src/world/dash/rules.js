@@ -201,7 +201,7 @@ export class Dash {
         }
     }
   }
-  /** It scampers ahead, slower than Bram, and changes lane twice. Being in its lane when he reaches it is catching it. */
+  /** It scampers ahead, slower than Leo, and changes lane twice. Being in its lane when he reaches it is catching it. */
   #stray(s, dt) {
     if (s.state === 'waiting') {
       if (this.d < s.d - 6) return;

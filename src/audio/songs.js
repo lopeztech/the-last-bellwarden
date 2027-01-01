@@ -1,4 +1,4 @@
-// THE SCORE. Everything here is original to Bram and the Broken Bell.
+// THE SCORE. Everything here is original to Leo and the Dragon’s Egg.
 // Core idea, "the Fall", six bell notes on scale steps 5 2 3 | 7 6 3 : a drop of a fourth that catches itself, then a reach that settles back to the same place.
 // Title and ending state it whole; the village waltzes it, the field stretches it into a march, the Skystair syncopates it,
 // the Undercroft turns it upside down, battle and boss put it in the minor.
@@ -931,7 +931,7 @@ export const SONGS = {
       },
     },
   },
-  // ========================================================================================== ENDING: the Great Bell rings, and everything that fell rises
+  // ========================================================================================== ENDING: the nest is lit, and everything that fell rises
   ending: {
     trim: 0.5,
     bpm: 82,

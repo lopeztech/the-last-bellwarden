@@ -1,4 +1,4 @@
-// OWNER: UI/story team. The hold-it-up moment: treasure, shards, new party members.
+// OWNER: UI/story team. The hold-it-up moment: treasure, embers, new party members.
 import { G } from '../core/ctx.js';
 import { h, gl, Nav } from './dom.js';
 import { Turntable } from './stage.js';
@@ -49,7 +49,7 @@ function show(ui, o) {
         pic,
         h(
           'div.igtext',
-          h('small', o.kind === 'join' ? 'Party' : o.shard ? 'Bell shard' : (o.kicker ?? 'Found')),
+          h('small', o.kind === 'join' ? 'Party' : o.shard ? 'Ember' : (o.kicker ?? 'Found')),
           h('h2', o.title ?? def?.name ?? ''),
           h('p', o.text ?? def?.desc ?? ''),
           h('div.igok', { html: gl('confirm') }),

@@ -1,4 +1,4 @@
-// Every sound effect in Bram and the Broken Bell, as code. Recipes ADD layers into buffers; bank.js renders them once and index.js plays them.
+// Every sound effect in Leo and the Dragon’s Egg, as code. Recipes ADD layers into buffers; bank.js renders them once and index.js plays them.
 // Tonal effects sit on D pentatonic (D E F# A B) so they agree with the score. Same worker rules as dsp.js: one import line, `export const`.
 import {
   TAU,

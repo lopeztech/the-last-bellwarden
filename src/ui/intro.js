@@ -1,8 +1,11 @@
-// OWNER: UI/story team. The story before the game, told in the real village by the same Bram the player is about to be.
+// OWNER: UI/story team. The story before the game: the egg, the hatching and the mother, in the real village with the same Leo the player is about to be.
 import * as THREE from 'three';
-import { G, wait, tween, ease } from '../core/ctx.js';
+import { G, ease } from '../core/ctx.js';
 import { calmMotion } from '../core/device.js';
-import { halo } from '../actors/field/parts.js';
+import { createActor } from '../actors/character.js';
+import { Egg } from '../actors/dragons.js';
+import { TOP, RIDE } from '../actors/field/toast.js';
+import { firstShot } from '../data/story.js';
 import { h, gl, Nav } from './dom.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -15,106 +18,168 @@ const mark = t =>
     )
     .join(' ');
 
-/** Each scene: the words, how long it stays, and what happens in the world. w: {zone, P, bed, bell, glide(from, to, seconds, fov)} */
+const UP = V(0, 1, 0);
+/** a place beside Leo: right, up, ahead of him */
+const by = (at, yaw, x, y, z) => V(-x, y, z).applyAxisAngle(UP, yaw).add(at);
+const say = (who, t) => `<b class="ispk">${who}</b> ${t}`;
+
+/** Each scene: the words, how long it stays, and what happens in the world.
+ *  play(w) sets it up and returns what to do every frame: (seconds into the scene, seconds since the last frame) => void */
 export const SCENES = [
   {
-    text: 'These islands *float.* | They are held up by one sound: a bell, rung every night at *midnight.*',
-    stay: 9,
-    play({ zone, bell, glide }) {
-      glide([V(40, 17, 62), V(0, 11, 0)], [V(27, 20, 50), V(0, 14, -4)], 10, 42);
-      toll(zone, bell, 0.8);
+    text: 'Leo was having a quiet morning. | Then the sky dropped an *egg.*',
+    stay: 4.6,
+    play({ at, egg, P, look }) {
+      const from = at.clone().add(V(-16, 62, -34)),
+        to = at.clone().add(V(-1, 17, -6)),
+        p = V();
+      P.teleport(at, Math.PI);
+      egg.root.visible = true;
+      G.audio.play('wind', { volume: 0.6 });
+      return t => {
+        const k = Math.min(1, t / 4.6);
+        p.lerpVectors(from, to, k * k * 0.6 + k * 0.4);
+        egg.root.position.copy(p);
+        egg.root.rotation.set(t * 2.3, t * 1.1, t * 3.1);
+        look(p.clone().add(V(3.2 - k, 2.2 - k * 0.6, 6.4 - k * 1.6)), p.clone().add(V(0.6, -0.5, 0)), 44);
+      };
     },
   },
   {
-    text: 'Ringing it is *your* job. | You are *Bram,* the last bell-ringer, and you have never missed a night.',
-    stay: 9,
-    play({ zone, P, bell, glide }) {
-      P.teleport(V(bell.x + 1.2, zone.belfryY + 0.05, bell.z + 2.6), 0.5);
-      glide(
-        [V(bell.x + 5.4, zone.belfryY + 2.2, bell.z + 13), V(bell.x, zone.belfryY + 3.4, bell.z)],
-        [V(bell.x + 3.4, zone.belfryY + 2, bell.z + 10.4), V(bell.x, zone.belfryY + 3, bell.z)],
-        10,
-        46,
-      );
-      toll(zone, bell, 0.7, 0.9);
+    text: say('Leo', 'I\u2019ve got it! | I\u2019ve got it, I\u2019ve got it\u2026'),
+    stay: 3.8,
+    play({ at, yaw, egg, P, look }) {
+      const go = by(at, yaw, 0, 0, -4.6),
+        end = by(at, yaw, 0, 0.42, 0.86),
+        high = by(at, yaw, 1, 15, 4),
+        p = V();
+      let caught = false;
+      P.pose = 'Running_A';
+      return t => {
+        const run = Math.min(1, t / 1.9);
+        P.teleport(p.lerpVectors(go, at, run), yaw);
+        const k = Math.min(1, t / 2.1);
+        egg.root.position.lerpVectors(high, end, k ** 1.7);
+        egg.root.rotation.set((1 - k) * 7, 0, (1 - k) * 9);
+        if (run === 1 && P.pose === 'Running_A') P.pose = 'Interact';
+        if (k === 1 && !caught) {
+          caught = true;
+          P.pose = 'Idle';
+          G.audio.play('land_heavy', { volume: 0.7 });
+          G.vfx.burst('dust_land', at, { scale: 1.1 });
+        }
+        look(by(at, yaw, 3.6, 1.5, 4.4), by(at, yaw, 0, 1.7 + (1 - k) * 2.2, -0.6), 46);
+      };
     },
   },
   {
-    text: 'Last night, on your way up, you sat down for a rest. | _Only for a moment._',
-    stay: 8,
-    play({ P, bed, glide }) {
-      P.teleport(bed.pos, bed.yaw);
-      P.pose = 'Lie_Idle';
-      glide(
-        [bed.pos.clone().add(V(-3.4, 2.5, -3.2)), bed.pos.clone().add(V(0, 0.5, 0))],
-        [bed.pos.clone().add(V(-2.5, 1.8, -2.4)), bed.pos.clone().add(V(0, 0.5, 0))],
-        9,
-        40,
-      );
+    text: say('Dragon', '*Mama?*') + ' | <br>' + say('Leo', '\u2026No.'),
+    stay: 6.4,
+    play({ at, yaw, egg, P, baby, look }) {
+      const hold = by(at, yaw, 0, 0.42, 0.86);
+      P.teleport(at, yaw);
+      P.pose = 'Idle';
+      egg.root.visible = true;
+      egg.root.rotation.set(0, yaw, 0);
+      egg.root.position.copy(hold);
+      egg.open = 0;
+      egg.rock = 1;
+      let out = false;
+      return (t, dt) => {
+        if (t > 1.1 && egg.open === 0) {
+          G.audio.play('break_pot', { volume: 0.8, pitch: 1.5 });
+          G.vfx.burst('sparkle', hold.clone().add(V(0, 0.6, 0)), { color: 0xffd27a, scale: 1 });
+        }
+        egg.open = Math.min(1, Math.max(0, (t - 1.1) / 0.5));
+        egg.rock = t < 1.1 ? 1 : 0;
+        egg.top.visible = t < 1.7; // he keeps that piece on
+        baby.root.visible = t > 1.25;
+        if (t > 1.25) {
+          const k = ease.out(Math.min(1, (t - 1.25) / 0.5));
+          baby.root.position.copy(hold).add(V(0, -0.3 + 0.42 * k, 0));
+          baby.root.rotation.y = yaw + (t > 2.6 ? Math.PI * 0.82 * ease.inOut(Math.min(1, (t - 2.6) / 0.6)) : 0); // round to look up at him
+          baby.root.scale.setScalar(0.62);
+          if (!out) {
+            out = true;
+            G.audio.play('toast_cheep');
+            baby.play('Cheer', { loop: false, onEnd: () => baby.play('Idle') });
+          }
+          baby.update(dt);
+        }
+        look(by(at, yaw, 1.5 + t * 0.06, 1.7, 3.5 - t * 0.08), by(at, yaw, 0.1, 1.0, 0.3), 42);
+      };
     },
   },
   {
-    text: 'Midnight came, and *nobody rang.* | The bell cracked. Two pieces of it flew away.',
-    stay: 9,
-    play({ zone, bed, bell, glide, over }) {
-      glide(
-        [bed.pos.clone().add(V(2.6, 1.3, 5.6)), V(0, 13, -7)],
-        [bed.pos.clone().add(V(2.2, 1.2, 4.9)), V(0, 15, -7)],
-        9,
-        44,
-      );
-      wait(1.6).then(() => {
-        if (over()) return;
-        crack(zone, bell);
+    text: say('Leo', 'Then who\u2019s your\u2026') + ' | <br>' + say('Leo', 'Oh *no.*'),
+    stay: 5.4,
+    play({ at, yaw, egg, P, baby, zone, look }) {
+      P.teleport(at, yaw);
+      P.pose = 'Idle';
+      baby.root.visible = true;
+      baby.root.scale.setScalar(RIDE);
+      baby.play('Ride', { speed: 0.3 });
+      egg.root.visible = false;
+      const from = by(at, yaw, -7, 30, -46),
+        to = by(at, yaw, -0.6, 4.4, -12.5),
+        p = V();
+      let roared = false;
+      zone.nest.direct((dt, M, t) => {
+        const k = ease.out(Math.min(1, t / 2.9));
+        zone.nest.steer(M, p.lerpVectors(from, to, k), dt, 9);
+        M.root.rotation.set(0.12, yaw, 0);
+        if (t < 2.5) M.play('Fly');
+        else if (!roared) {
+          roared = true;
+          M.play('Roar', { loop: false });
+          G.audio.play('dragon_roar', { volume: 1 });
+          if (!calmMotion()) G.gfx.shake(0.45, 1.6);
+        }
       });
+      return (t, dt) => {
+        ride(P, baby, dt);
+        look(by(at, yaw, 1.5, 0.75, 5.6 - t * 0.12), by(at, yaw, 0, 3.1, -3), 54);
+      };
     },
   },
   {
-    text: 'Now your island is *sinking.* | Find the two pieces and ring the bell *before the next midnight.*',
-    stay: 10,
-    play({ zone, glide }) {
-      glide([V(46, 2, 64), V(4, 6, 4)], [V(50, 19, 66), V(2, 1, 4)], 10, 46); // the view climbs, so the island drops away under it
-      zone.holdHour = 'morning';
-      zone.dawn = 6;
-      if (!calmMotion()) G.gfx.shake(0.12, 2.5);
-      G.audio.play('crumble', { volume: 0.5, pitch: 0.6 });
+    text: 'The biggest dragon in the sky thinks you stole her baby. | *Run!*',
+    stay: 5,
+    play({ at, yaw, P, baby, zone, look }) {
+      const from = by(at, yaw, 0, 0, -9),
+        to = by(at, yaw, 0, 0, 5),
+        p = V(),
+        q = V();
+      let shots = 0;
+      P.pose = 'Running_A';
+      zone.nest.direct((dt, M, t) => {
+        M.root.position.copy(by(P.position, yaw, -1.6, 3.6 + t * 0.35, -15 + t * 0.9));
+        M.root.rotation.set(0.42, yaw, Math.sin(t * 1.3) * 0.12);
+        if (t < 0.9) M.play('Fly');
+        else if (M.name !== 'Fire' && !shots) M.play('Fire', { loop: false, onEnd: () => M.play('Fly') });
+      });
+      return (t, dt) => {
+        P.teleport(p.lerpVectors(from, to, Math.min(1, t / 4.4)), yaw);
+        if (t > 4.3) P.pose = 'Idle';
+        ride(P, baby, dt);
+        if (t > 1.7 + shots * 0.24 && shots < 8) {
+          q.copy(by(P.position, yaw, shots % 2 ? 2.6 : -2.8, 0.1, -2.4));
+          G.vfx.burst('ember', q, { scale: 1.3 });
+          if (!(shots % 3)) G.audio.play('dragon_burst', { volume: 0.7 });
+          shots++;
+        }
+        look(by(P.position, yaw, 2.2, 1.2, 6.4), by(P.position, yaw, -0.3, 3.1, -3), 58);
+      };
     },
   },
 ];
-
-function toll(zone, bell, volume, pitch = 1) {
-  zone.bell.swing = 0.3;
-  G.audio.play('bell_toll', { volume, pitch });
-  G.vfx.burst('bellwave', bell, { scale: 2.2 });
-}
-function crack(zone, bell) {
-  zone.bell.crack.visible = true;
-  zone.bell.group.rotation.y = 0;
-  G.audio.play('bell_crack', { volume: 0.9 });
-  if (!calmMotion()) {
-    G.gfx.shake(0.4, 0.8);
-    G.gfx.flash(0xc9fffb, 0.5, 0.35);
-  }
-  for (const [to, peak] of [
-    [V(70, 60, -46), 16],
-    [V(64, 6, 20), 26],
-  ]) {
-    const s = halo(0x8ff4ef, 3.4, 1),
-      from = bell.clone();
-    zone.root.add(s);
-    tween(
-      3,
-      k => {
-        s.position.lerpVectors(from, to, k);
-        s.position.y += Math.sin(k * Math.PI) * peak;
-        s.material.opacity = 1 - k ** 4;
-      },
-      ease.out,
-    ).then(() => {
-      s.removeFromParent();
-      s.material.dispose();
-    });
-  }
+/** Toast holds on to the top of the helmet */
+function ride(P, baby, dt) {
+  const head = P.char.head;
+  head.updateWorldMatrix(true, false);
+  head.localToWorld(baby.root.position.set(0, TOP, -0.08));
+  baby.root.rotation.y = P.yaw;
+  baby.update(dt);
 }
 
 /** Sets the first picture at once. Resolves when the last scene is over or skipped. */
@@ -123,18 +188,27 @@ export function runIntro(ui) {
     const zone = G.zone,
       P = G.player,
       start = zone.spawns.village_start,
+      at = start.pos.clone(),
+      yaw = START_YAW,
+      egg = new Egg({ size: 0.46 }),
+      baby = createActor('baby_dragon'),
       w = {
         zone,
         P,
-        bed: { pos: start.pos.clone(), yaw: start.yaw },
-        bell: zone.bell.pos.clone(),
-        over: () => gone,
-        glide: ([p0, l0], [p1, l1], dur, fov) => {
-          P.shot({ pos: p0, look: l0, fov, dur: 0 });
+        at,
+        yaw,
+        egg,
+        baby,
+        look: (pos, look, fov) => {
+          P.shot({ pos, look, fov, dur: 0 });
           P.rig.update(0);
-          P.shot({ pos: p1, look: l1, fov, dur, ease: k => k, drift: false });
         },
       };
+    for (const o of [egg, baby]) {
+      o.root.visible = false;
+      o.root.traverse(m => (m.userData.noCollide = m.userData.noDetail = true));
+      zone.root.add(o.root);
+    }
     const cap = h('div.icap'),
       pips = h('div.ipips', ...SCENES.map(() => h('u'))),
       veil = h('div.iveil'),
@@ -157,6 +231,7 @@ export function runIntro(ui) {
       );
     let i = -1,
       t = 0,
+      each = null,
       gone = false;
     const people = zone.entities.list.filter(e => e.kind === 'npc');
     const sleep = on => {
@@ -169,24 +244,19 @@ export function runIntro(ui) {
     P.setControl(false);
     ui.setHudVisible(false);
     sleep(true);
-    zone.holdHour = 'night';
-    zone.dawn = 0;
-    zone.bell.crack.visible = false;
-    zone.bell.group.rotation.y = Math.PI / 2; // its whole side, until it breaks
     const end = () => {
       if (gone) return;
       gone = true;
       G.audio.play('ui_confirm');
-      zone.holdHour = null;
-      zone.dawn = null;
-      zone.bell.crack.visible = true;
-      zone.bell.group.rotation.y = 0;
-      zone.update(0);
+      zone.nest.direct(null);
+      egg.dispose();
+      baby.root.removeFromParent();
+      baby.dispose();
       sleep(false);
-      P.teleport(w.bed.pos, w.bed.yaw);
-      P.pose = 'Lie_Idle'; // the opening scene wakes him
-      // straight to the face that is about to wake up, so the game never shows a picture between the two
-      P.shot({ ...wakeShot(w.bed.pos), dur: 0 });
+      P.pose = null;
+      P.teleport(at, yaw);
+      // straight to the face that is about to speak, so the game never shows a picture between the two
+      P.shot({ ...firstShot(at), dur: 0 });
       P.rig.update(0);
       el.classList.add('done');
       ui.pop(L, { gone: 600 });
@@ -200,7 +270,8 @@ export function runIntro(ui) {
       veil.classList.remove('go');
       void veil.offsetWidth;
       veil.classList.add('go');
-      s.play(w);
+      each = s.play(w);
+      each(0, 0);
       cap.innerHTML = `<p>${mark(s.text)}</p>`;
       pips.childNodes.forEach((u, k) => u.classList.toggle('a', k <= i));
     };
@@ -214,10 +285,14 @@ export function runIntro(ui) {
     const L = ui.push(el, { nav });
     L.tick = dt => {
       t += dt;
+      if (!gone) {
+        each?.(t, dt);
+        egg.update(dt);
+      }
       if (t > SCENES[Math.min(i, SCENES.length - 1)].stay) next();
     };
     next();
   });
 }
-/** Bram on the ground, seen from the tower side */
-export const wakeShot = p => ({ pos: p.clone().add(V(-2.4, 1.7, -3)), look: p.clone().add(V(0.5, 0.7, 0)), fov: 42 });
+/** Leo stands with his back to the village, so that she can come over the roofs behind him */
+const START_YAW = 0;

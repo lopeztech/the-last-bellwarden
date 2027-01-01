@@ -1,13 +1,14 @@
-// OWNER: UI/story team. The bell rings, the islands rise, the rope is handed over, credits.
+// OWNER: UI/story team. Toast lights the nest, his mother comes home, the islands rise, and Leo has to let go. Then the credits.
 import { LOOKS } from '../data/looks.js';
 import * as THREE from 'three';
-import { G, wait, tween, ease, lerp } from '../core/ctx.js';
+import { G, wait, tween, ease, lerp, smooth } from '../core/ctx.js';
 import { h, hint, Nav } from './dom.js';
 import { logo } from './logo.js';
 import { Diorama } from './diorama.js';
 const CREDITS = [
-  ['The watch', 'Bram, who sat down', 'Odile Vantreaux, who wrote it up', 'Sable, who stayed'],
-  ['Hearthmere', 'Maren, Tobin, Pell, Isolde, Gruff and Wick', 'and the first warden, relieved at last'],
+  ['The egg', 'Leo, who caught it', 'Odile Vantreaux, who wrote it up', 'Sable, who gave it back'],
+  ['Hearthmere', 'Maren, Tobin, Pell, Isolde, Gruff and Wick', 'and the first warden, asleep at last'],
+  ['The sky', 'Toast', 'and his mama'],
   ['Characters and kits', 'Kay Lousberg, KayKit (CC0)', 'Kenney (CC0)'],
   ['Built on', 'three.js', 'postprocessing and N8AO', 'three-mesh-bvh', 'meshoptimizer and glTF Transform'],
   ['Made with', 'Claude'],
@@ -29,15 +30,21 @@ export async function runEnding(ui) {
   d.held = true;
   d.show();
   const cast = {
-    odile: d.add('mage', 3.4, 0.3, Math.PI + 0.1),
-    bram: d.add('knight', 5.6, 0.1, Math.PI + 0.02, { at: 0.5 }),
-    sable: d.add('rogue', 7.7, 0.6, Math.PI - 0.15, { at: 0.9 }),
-    maren: d.add(LOOKS.maren.actor, 0.6, 1.4, Math.PI - 0.5, { at: 0.3, ...LOOKS.maren.actorOpts }),
+    odile: d.add('mage', 2.9, 2.6, Math.PI - 0.5),
+    bram: d.add('knight', 5, 2.9, Math.PI - 0.2, { at: 0.5 }),
+    sable: d.add('rogue', 8.9, 2.9, Math.PI + 0.35, { at: 0.9 }),
+    maren: d.add(LOOKS.maren.actor, 0.9, 1.5, Math.PI - 0.9, { at: 0.3, ...LOOKS.maren.actorOpts }),
+    toast: d.add('baby_dragon', 6.7, 2.1, Math.PI, { growth: 1 }),
   };
-  const from = { p: new THREE.Vector3(9.5, 3.2, 11), l: new THREE.Vector3(5.8, 4.2, -3) },
+  const mother = d.mother,
+    seat = new THREE.Vector3(6.5, d.ground(6.5, -3.5) + 0.3, -4.6);
+  cast.toast.root.scale.setScalar(0.8);
+  mother.root.scale.setScalar(0.82);
+  mother.root.position.set(-60, 60, -140);
+  mother.play('Fly');
+  const from = { p: new THREE.Vector3(10.4, 2.7, 10.4), l: new THREE.Vector3(5.8, 1.7, -1) },
     look = from.l.clone();
-  let swing = 0,
-    target = null,
+  let target = null,
     ct = 0,
     dur = 1,
     a0 = null;
@@ -64,111 +71,157 @@ export async function runEnding(ui) {
     }
     cam.position.y += Math.sin(d.t * 0.5) * 0.002;
     cam.lookAt(look);
-    swing = Math.max(0, swing - dt * 0.045);
-    d.hang.rotation.x = Math.sin(d.t * 1.7) * swing * 0.42;
-    d.bell.userData.clapper.rotation.x = -Math.sin(d.t * 1.7 + 0.5) * swing * 0.7;
   };
   G.ui.scene(0.001);
   await G.gfx.uncover('fade', 1);
-  const crack = d.bell.userData.crack,
-    bellPos = new THREE.Vector3();
-  d.gantry.updateWorldMatrix(true, true);
-  d.bell.getWorldPosition(bellPos);
-  bellPos.y += 1.6;
-  const toll = async (n, vol) => {
-    swing = 1;
-    d.t = Math.PI / 2 / 1.7;
-    G.audio.play('great_bell', { volume: vol });
-    G.vfx.burst('bellwave', bellPos, { scale: 2.4 + n });
-    G.gfx.shake(0.25 + n * 0.12, 0.9);
-    G.gfx.flash(0xffe7b0, 0.5, 0.3 + n * 0.1);
-    tween(1.4, k => {
-      veil.style.opacity = (1 - k) * (0.2 + n * 0.12);
-    });
+  const turn = (a, yaw, t = 0.8) => {
+    const s = a.root.rotation.y,
+      by = Math.atan2(Math.sin(yaw - s), Math.cos(yaw - s));
+    return tween(t, k => (a.root.rotation.y = s + by * k), ease.inOut);
   };
-  for (const a of [cast.bram, cast.odile, cast.sable]) a.play('Interact', { loop: false, onEnd: () => a.play('Idle') });
-  await wait(0.7);
-  await toll(0, 0.8);
-  await wait(2.6);
-  shot([2, 7, 21], [5, 4, -14], 9);
+  /** Toast goes somewhere by himself: a hop on his wings, and down */
+  const flit = async (x, y, z, t, yaw) => {
+    const T = cast.toast.root,
+      p = T.position.clone(),
+      to = new THREE.Vector3(x, y, z);
+    cast.toast.play('Fly');
+    T.rotation.y = Math.atan2(x - p.x, z - p.z);
+    await tween(
+      t,
+      k => {
+        T.position.lerpVectors(p, to, k);
+        T.position.y += Math.sin(k * Math.PI) * 1.3;
+      },
+      ease.inOut,
+    );
+    cast.toast.play('Idle');
+    await turn(cast.toast, yaw, 0.35);
+  };
+  // one breath, and the nest is alight
+  await wait(0.5);
+  cast.toast.play('Fire', { loop: false, onEnd: () => cast.toast.play('Idle') });
+  await wait(0.5);
+  const hearth = d.nest.root.position.clone().add(new THREE.Vector3(0, 1.2, 0));
+  d.warm = 1;
+  G.audio.play('dragon_fire', { volume: 1, pitch: 1.5 });
+  G.audio.play('great_bell', { volume: 0.5, pitch: 0.7 });
+  G.vfx.burst('ember', hearth, { scale: 2.6 });
+  G.gfx.shake(0.3, 0.9);
+  G.gfx.flash(0xffc070, 0.5, 0.45);
+  for (const a of [cast.bram, cast.sable]) a.play('Cheer', { loop: false, onEnd: () => a.play('Idle') });
+  await wait(2.2);
+  // she sees it from the far side of the sky
+  shot([1, 4.5, 17], [7, 8, -18], 3.5);
   G.gfx.setPreset('ending', 7);
+  G.audio.play('dragon_roar', { volume: 0.5, pitch: 1.1 });
+  const sky = mother.root.position.clone(),
+    over = new THREE.Vector3(-14, 22, -50),
+    at = new THREE.Vector3();
+  const down = tween(6.5, k => {
+    const e = 1 - (1 - k) ** 2;
+    at.lerpVectors(sky, over, Math.min(1, e * 1.6)).lerp(seat, ease.inOut(Math.max(0, (e - 0.35) / 0.65)));
+    const M = mother.root;
+    if (k > 0.02) {
+      // nose to where she is going, and round to face them all as she comes in
+      const go = lerp(Math.atan2(at.x - M.position.x, at.z - M.position.z), -0.12, smooth(0.55, 0.92, k));
+      M.rotation.y += (go - M.rotation.y) * 0.3;
+    }
+    M.position.copy(at);
+    if (k > 0.94 && mother.name !== 'Idle') {
+      mother.play('Idle');
+      G.gfx.shake(0.5, 0.7);
+      G.audio.play('land_heavy', { volume: 1, pitch: 0.6 });
+    }
+  });
+  await wait(4.4);
+  shot([-0.6, 2, 10.5], [6.2, 3.2, -2.5], 3);
+  await down;
   tween(
-    7,
+    9,
     k => {
       d.murk.position.y = lerp(0, -26, k);
     },
     ease.inOut,
   );
   tween(
-    11,
+    12,
     k => {
       d.islands.position.y = lerp(base - 16, base + 20, k);
     },
     ease.inOut,
   );
-  await toll(1, 0.9);
-  await wait(3.2);
-  await toll(2, 1);
-  tween(3, k => {
-    crack.scale.setScalar(1);
-    crack.material.opacity = 1 - k;
-    crack.material.transparent = true;
-    crack.visible = k < 1;
-  });
-  for (const a of [cast.bram, cast.sable]) a.play('Cheer', { loop: false, onEnd: () => a.play('Idle') });
-  await wait(5);
-  shot([9.2, 2.5, 8.6], [5.4, 1.6, -0.6], 3.5);
+  G.audio.play('groan', { volume: 0.5 });
+  mother.gaze(0, -1.6);
+  await wait(1.4);
+  await say(
+    'sable: That was on *two.*',
+    'odile: It was. It will be in the report.',
+    'bram: Hello. | He\u2019s all right. He\u2019s eaten two coals and a door, but he\u2019s all right.',
+    'toast: \u2026Mama?',
+    'bram: Yes. | *That\u2019s* your mama.',
+  );
+  await flit(6.1, d.ground(6.5, -3.5) + 1.5, -0.5, 1.2, Math.PI);
+  G.audio.play('toast_cheep');
+  cast.toast.play('Cheer', { loop: false, onEnd: () => cast.toast.play('Idle') });
+  await wait(1);
+  shot([8.6, 2.4, 9.6], [4.9, 1.5, 0], 3);
+  await say(
+    'bram: All that fire, and she never once hit us.',
+    'maren: Dragons don\u2019t miss, love. | Not unless they mean to.',
+    'bram: \u2026Right. | Well. That\u2019s that, then.',
+  );
+  // and back again, because he can
+  await flit(5.9, d.ground(5.9, 1.7), 1.7, 1.1, -0.6);
+  turn(cast.bram, Math.PI - 0.7);
+  await say(
+    'toast: Weo.',
+    'bram: What?',
+    'toast: *Weo!*',
+    'sable: That\u2019s *you,* you lump.',
+    'bram: \u2026I\u2019ve got something in my helmet.',
+  );
   for (const [a, y] of [
     [cast.bram, 0.35],
     [cast.odile, 0.75],
     [cast.sable, -0.55],
     [cast.maren, 1.1],
-  ]) {
-    const s = a.root.rotation.y;
-    tween(
-      0.9,
-      k => {
-        a.root.rotation.y = lerp(s, y, k);
-      },
-      ease.inOut,
-    );
-  }
-  await wait(2.6);
+  ])
+    turn(a, y);
+  shot([6.4, 2.3, 10.6], [5.4, 1.7, 0], 3);
+  await wait(1);
   await say(
-    'sable: That was on *two.*',
-    'odile: It was. It will be in the report.',
-    'bram: Is it a bad report?',
-    'odile: \u201cStruck by three persons, out of time, in good tone.\u201d | I have never written \u201cgood tone\u201d before.',
-  );
-  await say(
-    'maren: Listen to that. | Thirty-one years, and I never once heard it from the *outside.*',
-    'bram: I should stay up. In case. | Somebody has to be here at midnight.',
+    'odile: \u201cOne egg, returned. Somewhat larger.\u201d | I have never closed a case before. It is quite *nice.*',
+    'bram: I should stay up. In case he wakes. | Somebody ought to be here.',
   );
   {
     const s = cast.sable,
       x = s.root.position.x,
       z = s.root.position.z;
     s.play('Walking_A');
+    s.root.rotation.y = -Math.PI / 2;
     await tween(1.1, k => {
-      s.root.position.set(lerp(x, 6.75, k), d.ground(6.7, 0.2), lerp(z, 0.15, k));
+      const x1 = lerp(x, 7.3, k),
+        z1 = lerp(z, 3.1, k);
+      s.root.position.set(x1, d.ground(x1, z1), z1);
     });
     s.play('Idle');
   }
   await say(
-    'sable: Give me the rope.',
-    'bram: You don\u2019t know the words.',
-    'odile: I may have told her the words.',
-    'sable: \u2026 | I have it. | *Go and sleep.*',
+    'sable: Sit down.',
+    'bram: I\u2019m not| tired.',
+    'odile: It is an instruction. I have a form.',
+    'sable: We\u2019re here. | *Go to sleep.*',
   );
   cast.bram.play('Sit_Floor_Down', { loop: false, onEnd: () => cast.bram.play('Sit_Floor_Idle') });
   await wait(2.4);
+  cast.toast.play('Sleep');
   shot([-6, 9, 26], [9, 5, -20], 26);
   // credits
   const roll = h(
       'div.croll',
       h('div.tlogo', { html: logo() }),
       ...CREDITS.flatMap(([t, ...n]) => [h('h3', t), ...n.map(x => h('p', x))]),
-      h('p.last', 'Four hundred and twelve nights, and one good sleep.'),
+      h('p.last', 'Toast visits whenever he likes. He likes Tuesdays, and every other day.'),
     ),
     el = h('div.cred', roll, h('div.cskip', { html: hint('confirm', 'Hold on, or skip') }));
   await new Promise(done => {

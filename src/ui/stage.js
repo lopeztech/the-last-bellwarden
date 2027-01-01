@@ -1,6 +1,7 @@
 // OWNER: UI/story team. A pocket 3D studio: photographs heads for portraits and shows live heroes and items inside menus.
 // Draws to an off-screen target, grades it, reads it back into an ordinary 2D canvas. Only used while the world is paused or once per portrait.
 import { ENEMIES } from '../data/encounters.js';
+import { emberModel } from '../actors/nest.js';
 import * as THREE from 'three';
 import { G } from '../core/ctx.js';
 import { createActor } from '../actors/character.js';
@@ -136,8 +137,9 @@ export function portrait(id, size = 256) {
       const big = a.height ?? 2.2,
         sc = big / 2.2,
         hat = /mage/.test(a.id ?? '') ? 0.16 : 0;
-      p.y += (0.42 + hat) * sc;
-      const d = (3.9 + hat * 4) * sc;
+      const { rise = 0.42, far = 1 } = CAST[id].look; // where the face is above the neck, for bodies that are not built like people
+      p.y += (rise + hat) * sc;
+      const d = (3.9 + hat * 4) * sc * far;
       cam.position.set(p.x + d * 0.34, p.y + 0.16 * sc, p.z + d * 0.94);
       cam.lookAt(p.x, p.y - 0.06 * sc, p.z);
       c = document.createElement('canvas');
@@ -232,65 +234,11 @@ export class Turntable {
     const o = typeof id === 'string' ? G.assets.prop(id) : id;
     this.show(o, size, spin, tilt);
   }
-  shard(color = '#5fe3e0') {
+  /** an ember from the nest */
+  shard(color = '#ff8a2e') {
     this.clear();
     this.key = 'shard';
-    const g = new THREE.Group(),
-      m = new THREE.MeshStandardMaterial({
-        color: 0xe9b44c,
-        roughness: 0.32,
-        metalness: 0.55,
-        emissive: 0x3a2204,
-        emissiveIntensity: 0.6,
-        flatShading: true,
-      }),
-      e = new THREE.MeshStandardMaterial({
-        color,
-        emissive: color,
-        emissiveIntensity: 1.7,
-        roughness: 0.3,
-        flatShading: true,
-      });
-    const sh = new THREE.Shape();
-    [
-      [-0.5, 1.1],
-      [-0.12, 0.72],
-      [0.18, 1.02],
-      [0.52, 0.5],
-      [0.62, -0.4],
-      [0.3, -0.62],
-      [0.12, -1.15],
-      [-0.2, -0.7],
-      [-0.6, -0.86],
-      [-0.7, 0.1],
-    ].forEach(([x, y], i) => (i ? sh.lineTo(x, y) : sh.moveTo(x, y)));
-    const geo = new THREE.ExtrudeGeometry(sh, {
-      depth: 0.2,
-      bevelEnabled: true,
-      bevelSize: 0.06,
-      bevelThickness: 0.06,
-      bevelSegments: 2,
-    });
-    geo.translate(0, 0, -0.1);
-    const p = geo.attributes.position;
-    for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) - p.getX(i) ** 2 * 0.45);
-    geo.computeVertexNormals();
-    g.add(new THREE.Mesh(geo, m));
-    const vein = new THREE.Shape();
-    [
-      [-0.42, 0.7],
-      [-0.05, 0.3],
-      [-0.18, 0.02],
-      [0.28, -0.3],
-      [0.1, -0.86],
-      [0.18, -0.3],
-      [-0.32, 0.04],
-      [-0.17, 0.3],
-    ].forEach(([x, y], i) => (i ? vein.lineTo(x, y) : vein.moveTo(x, y)));
-    const vg = new THREE.ExtrudeGeometry(vein, { depth: 0.4, bevelEnabled: false });
-    vg.translate(0, 0, -0.22);
-    g.add(new THREE.Mesh(vg, e));
-    this.show(g, 1.9, 1, 0.12);
+    this.show(emberModel(color), 1.7, 0.8, 0.12);
   }
   crystal(color) {
     this.clear();

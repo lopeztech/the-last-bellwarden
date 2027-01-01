@@ -2,7 +2,7 @@
 // Steps run in the page with D from driver.mjs.
 export const STORY = [
   [
-    'Maren sends Bram out, and Odile joins',
+    'Maren sends Leo out, and Odile joins',
     async () => {
       await D.use('maren', () => G.state.quest === 'gate' && G.state.party.length === 2);
     },
@@ -30,9 +30,9 @@ export const STORY = [
     },
   ],
   [
-    'taking the Sky Shard',
+    'taking the Sky Ember, which Toast eats',
     async () => {
-      await D.enter('shard_sky_e', () => G.state.quest === 'undercroft', 'the shard');
+      await D.enter('shard_sky_e', () => G.state.quest === 'undercroft', 'the ember');
     },
   ],
   [
@@ -124,7 +124,7 @@ export const STORY = [
           D.tap('attack');
         }
         await G.sim(0.1);
-        if (p.y < -2) throw new Error('Bram fell off the lift');
+        if (p.y < -2) throw new Error('Leo fell off the lift');
       }
       if (G.zone.song.on) throw new Error('the last crystal cannot be struck from the lift');
       if (p.y < 4) throw new Error('the lift does not reach the top');
@@ -157,7 +157,7 @@ export const STORY = [
         top = Math.max(top, p.y);
       }
       G.input.release('jump', 'check');
-      if (top < 11) throw new Error(`the updraft only lifts Bram to ${top.toFixed(1)}; the ledge is at 10`);
+      if (top < 11) throw new Error(`the updraft only lifts Leo to ${top.toFixed(1)}; the ledge is at 10`);
     },
   ],
   [
@@ -188,7 +188,7 @@ export const STORY = [
       }
       if (p.x < -23 || p.y < 16.5)
         throw new Error(
-          `Bram could not ride the wind across (ended at ${p.x.toFixed(1)}, ${p.y.toFixed(1)}, ${p.z.toFixed(1)})`,
+          `Leo could not ride the wind across (ended at ${p.x.toFixed(1)}, ${p.y.toFixed(1)}, ${p.z.toFixed(1)})`,
         );
       await D.walk(-19.3, -48, 'the far floor', 3);
       await D.walk(-19.3, -53, 'the gate before it drops', 5);

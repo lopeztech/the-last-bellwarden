@@ -399,7 +399,7 @@ export class TollingRoad extends Zone {
     super.update(dt);
     const P = G.player;
     if (P.zone !== this) return;
-    P.party.heat = 1.6; // nobody follows Bram here
+    P.party.heat = 1.6; // nobody follows Leo here
     if (P.body.ground && P.prevVy < -5) {
       const c = this.crates.find(
         e => !e.broken && Math.abs(e.pos.x - P.position.x) < 1 && Math.abs(e.pos.z - P.position.z) < 1,
@@ -491,7 +491,7 @@ export class TollingRoad extends Zone {
     P.squash(1.6);
     P.recover();
   }
-  /** Called by the player when Bram is lost to a fall or the bell. Returns where he comes back. */
+  /** Called by the player when Leo is lost to a fall or the bell. Returns where he comes back. */
   respawn() {
     const { at: d, bell } = this.run.fall();
     this.#turn(this.run.awake, true);

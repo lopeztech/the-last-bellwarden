@@ -1,4 +1,4 @@
-// The two dragons of the Sky Run: the Ashmother, who chases, and Toast, who rides on Bram's helmet and thinks Bram is his mum.
+// The two dragons of the Sky Run: the Ashmother, who chases, and Toast, who rides on Leo's helmet and thinks Leo is his mum.
 // Her fire always just misses: it only ever lands beside the road, and nothing in the rules knows about it.
 import * as THREE from 'three';
 import { G, clamp, damp, lerp, smooth } from '../../core/ctx.js';
@@ -14,7 +14,7 @@ const V = () => new THREE.Vector3(),
 /** She is drawn larger where she has the sky to herself, and smaller over the road, so that the lanes stay in sight */
 const SIZE = { sky: 0.62, road: 0.4 },
   NOSE = 9.6, // from her middle to her nose, at full size
-  REST = -6; // where she waits before a run, measured from her nose to Bram
+  REST = -6; // where she waits before a run, measured from her nose to Leo
 
 export class Chaser {
   constructor(zone) {
@@ -67,7 +67,7 @@ export class Chaser {
     snd('dragon_roar', this.root.position, { volume });
     shake(0.35, 0.9);
   }
-  /** One frame. R: the rules. d: how far Bram has got, also after the finish. after: seconds since the run ended */
+  /** One frame. R: the rules. d: how far Leo has got, also after the finish. after: seconds since the run ended */
   update(dt, R, d, after) {
     this.t += dt;
     let to = d - R.behind,

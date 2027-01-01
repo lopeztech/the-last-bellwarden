@@ -105,7 +105,7 @@ export const START = 12,
   WAKE = 150,
   BELL_REST = 137,
   FINISH = 338;
-/** Where Bram comes back after a fall. The first is the start. */
+/** Where Leo comes back after a fall. The first is the start. */
 export const CHECKPOINTS = [6, 74, 118, 156, 222, 276];
 
 /** Empty air. `over` is how a player is meant to cross it. */

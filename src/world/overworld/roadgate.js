@@ -46,6 +46,6 @@ export function buildRoadGate(zone, P) {
   K.sign(zone, {
     pos: P(X + f[0] * 2.4 + 3.6, Z + f[1] * 2.4 - 1.2),
     yaw: YAW,
-    text: 'The Tolling Road. The founders rolled new bells down it to the tower. One of them never arrived. | It is still on its way.',
+    text: 'The Tolling Road. The founders rolled bells down it, to call the dragon home for supper. One of them never arrived. | It is still on its way.',
   });
 }

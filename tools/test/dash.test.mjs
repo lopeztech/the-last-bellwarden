@@ -91,7 +91,7 @@ test('a finished run always earns a choice, choices run out, and a broken record
   assert.equal(S.parse('{').runs, 0);
 });
 
-test("Toast's hot breath burns a hurdle before Bram reaches it, and only in his lane", () => {
+test("Toast's hot breath burns a hurdle before Leo reaches it, and only in his lane", () => {
   const run = new Dash(C.layOut(3));
   run.go();
   run.ram = 6;
