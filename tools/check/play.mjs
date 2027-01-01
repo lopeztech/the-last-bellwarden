@@ -1,6 +1,7 @@
 // Plays the real game in headless Chromium. Any page error, console error, failed request or missing prop fails the run.
 //   node tools/check/play.mjs            everything
 //   node tools/check/play.mjs battle     only the checks whose name contains "battle"
+//   node tools/check/play.mjs look "Sky Run"     those with "look", but without "Sky Run"
 // The game clock is stepped by hand (G.sim), so results do not depend on how fast the machine draws.
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -14,6 +15,7 @@ import { VERSION } from '../../src/version.js';
 import { ENCOUNTERS } from '../../src/data/encounters.js';
 
 const only = process.argv[2] ?? '',
+  but = process.argv[3],
   OUT = 'check-results';
 const LIMIT = 240_000; // real milliseconds one check may take
 mkdirSync(OUT, { recursive: true });
@@ -29,7 +31,7 @@ const browser = await chromium.launch({
 const checks = [],
   results = [];
 const check = (name, run, device = { viewport: { width: 960, height: 540 } }) => {
-  if (name.includes(only)) checks.push({ name, run, device });
+  if (name.includes(only) && !(but && name.includes(but))) checks.push({ name, run, device });
 };
 
 async function perform({ name, run, device }) {
@@ -1336,17 +1338,19 @@ check('look at the light tier', async page => {
     judge(`light-${spot}`, await photograph(page), OUT, LIGHT_BUDGET);
   }
 });
-check('look at the Sky Run', async page => {
-  await intoZone(page, 'dash', 'light');
-  for (const road of ['sunset', 'meadow', 'vault', 'storm', 'nest']) {
-    await page.evaluate(road => {
-      localStorage.setItem(
-        'bellfall.dash.v1',
-        JSON.stringify({ v: 1, runs: 9, road, tries: {}, ends: { sunset: 9, meadow: 9, vault: 9, storm: 9 } }),
-      );
-      if (G.zone.way.id !== road) G.flow.goto('dash').catch(e => console.error(e));
-    }, road);
-    await simUntil(page, `G.zone?.way?.id === '${road}' && G.mode === 'field' && !G.flow.busy`, { what: road });
+// a check for each road, so that no one of them runs out of time as roads are added
+for (const road of ['sunset', 'meadow', 'vault', 'storm', 'nest'])
+  check(`look at the Sky Run, ${road}`, async page => {
+    await page.addInitScript(
+      road =>
+        localStorage.setItem(
+          'bellfall.dash.v1',
+          JSON.stringify({ v: 1, runs: 9, road, tries: {}, ends: { sunset: 9, meadow: 9, vault: 9, storm: 9 } }),
+        ),
+      road,
+    );
+    await intoZone(page, 'dash', 'light');
+    assert((await page.evaluate(() => G.zone.way.id)) === road, `this should be ${road}`);
     for (const d of [60, 380, 700]) {
       page.doing = `${road}, ${d} units along`;
       await page.evaluate(d => {
@@ -1361,8 +1365,7 @@ check('look at the Sky Run', async page => {
       }, d);
       judge(`dash-${road === 'sunset' ? '' : `${road}-`}${d}`, await photograph(page), OUT, LIGHT_BUDGET);
     }
-  }
-});
+  });
 
 check('look at every hour of the day', async page => {
   await intoZone(page, 'overworld', 'light');
