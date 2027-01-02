@@ -18,7 +18,7 @@ import { checkOwned, locked, sells } from '../core/edition.js';
 import { layOut, roadOf, ROADS, HOME, LANE, FINISH, START, GIFTS } from './dash/course.js';
 import { Dash } from './dash/rules.js';
 import { isOpen, load, keep, friendship, settle, offers, choose } from './dash/growth.js';
-import { CAPES, SHELVES, worn, zeal, gotHome } from './dash/wardrobe.js';
+import { CAPES, SHELVES, worn, zeal, gotHome, hatOf } from './dash/wardrobe.js';
 import { today, dayOf, dayCourse, stretch, stretchRoad, PRESENT, pin } from './dash/extras.js';
 import { COMPANY, comes } from './dash/company.js';
 import { ADVENTURE } from '../adventure.js';
@@ -687,7 +687,10 @@ export class SkyRun extends Zone {
     }
     const s = this.kept,
       news = settle(s, R, PRESENT, theirs(s));
+    // he puts on what he has just won, unless he is wearing something already
+    if (news.full && !worn(s, 'hat')) s.worn.hat = hatOf(this.way.id);
     const unsaved = !keep(s);
+    this.#dress();
     await wait(won ? (this.home ? 5.6 : 3) : 1.3);
     const pick = await resultCard({
       run: R,

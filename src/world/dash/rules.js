@@ -436,6 +436,13 @@ export class Dash {
   get total() {
     return this.before + clamp(this.d, START, FINISH) - START;
   }
+  /** How many glints there are to collect. The extra ones on a braver way are not counted, so they can make up for some that were missed. */
+  get there() {
+    return this.left.filter(g => !g.bonus).length;
+  }
+  get share() {
+    return Math.min(1, this.glints / Math.max(1, this.there));
+  }
   /** What its glints count for once the run is over */
   get worth() {
     const each = (1 + 0.1 * this.ranks.eyes) * (this.course.more?.glints ?? 1) * (this.pal.glints ?? 1);

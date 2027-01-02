@@ -5,9 +5,10 @@ import { icon } from './icons.js';
 import { FACES } from './faces.js';
 import { locked } from '../core/edition.js';
 import { ROADS, roadOf } from '../world/dash/course.js';
-import { isOpen, MEDALS, medalsOf } from '../world/dash/growth.js';
+import { isOpen, bestStars } from '../world/dash/growth.js';
+import { hasAll } from '../world/dash/wardrobe.js';
 import { extrasOpen } from '../world/dash/extras.js';
-import { card, button, stampsEl, far } from './dash.js';
+import { card, button, stampsEl, far, STAR } from './dash.js';
 
 const WIDE = 360,
   TALL = 1080;
@@ -89,7 +90,8 @@ export const mapCard = ({ kept, here, day, fresh = null, openAll = false, walk =
   const spot = (r, i) => {
     const open = isOpen(kept, r.id),
       buy = locked(`dash:${r.id}`),
-      medals = medalsOf(kept, r.id),
+      best = bestStars(kept, r.id),
+      all = hasAll(kept, r.id),
       done = (kept.ends[r.id] ?? 0) > 0,
       // only the first shut island says what it takes: the others come after it
       next = !open && isOpen(kept, ROADS[i - 1].id),
@@ -99,7 +101,9 @@ export const mapCard = ({ kept, here, day, fresh = null, openAll = false, walk =
           ? r === here
             ? 'You are here'
             : done
-              ? 'Finished'
+              ? all
+                ? 'Mastered!'
+                : 'Finished'
               : 'New'
           : next
             ? `Finish ${ROADS[i - 1].name} first`
@@ -116,9 +120,9 @@ export const mapCard = ({ kept, here, day, fresh = null, openAll = false, walk =
       text ? h('small', text) : '',
       open && !buy
         ? h(
-            'span.dpips',
-            { 'aria-label': `${medals.length} of ${MEDALS.length} medals` },
-            ...MEDALS.map(m => h(medals.includes(m) ? 'i.medal.on' : 'i.medal')),
+            'span.dbest' + (all ? '.all' : ''),
+            { role: 'img', 'aria-label': `${best} of 3 stars` },
+            ...[0, 1, 2].map(n => h(n < best ? 'i.won' : 'i', { html: STAR })),
           )
         : '',
     );

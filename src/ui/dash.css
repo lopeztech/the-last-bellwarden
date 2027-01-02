@@ -478,8 +478,8 @@ body.dashing .coach {
   height: 24px;
 }
 /* after a run: first what to choose, then how it went, and one large button that leads on */
-.choosing > :not(h2, .dtale, .dfoot),
-.chosen > .dtale {
+.choosing > :not(h2, .dstars, .dtale, .dfoot),
+.chosen > :is(.dtale, .dgrow) {
   display: none !important;
 }
 .chosen .dnums {
@@ -670,7 +670,8 @@ body.dashing .coach {
   flex-wrap: nowrap;
 }
 .dunder .btn {
-  font-size: 18px !important;
+  padding-inline: 14px;
+  font-size: 17px !important;
 }
 
 .dextras {
@@ -708,9 +709,15 @@ body.dashing .coach {
   margin: 12px 0;
 }
 .dshelf {
-  grid-template-columns: repeat(6, 1fr);
+  /* one row each, which slides sideways, so that Toast can be seen above the card */
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: 16.6%;
+  overflow: auto hidden;
+  scrollbar-width: none;
   gap: 6px;
   margin: 8px 0;
+  padding: 2px;
 }
 #ui .dcell {
   display: grid;
@@ -900,25 +907,125 @@ body:has(.dlow) .dopen {
   color: #ffc9b8;
 }
 
-/* a medal is square, so that it is not taken for a step or a stamp */
-.dpips i.medal,
-.dmedals i.medal {
-  border-radius: 2px;
-  transform: rotate(45deg);
-}
-.dmedals {
+/* stars: three big ones after a run, which land one by one, and small ones on the map */
+.dstars {
   display: flex;
-  flex-wrap: wrap;
   justify-content: center;
-  gap: 4px 16px;
+  gap: 6px;
+  margin: 10px 0 2px;
+}
+.dstars > div {
+  flex: 1;
+  max-width: 106px;
+}
+.dstars i,
+.dstars svg {
+  display: block;
+  width: 62px;
+  height: 62px;
+  margin: 0 auto;
+}
+.dstars > :nth-child(2) i {
+  transform: translateY(-7px) scale(1.14);
+}
+.dstars path,
+.dbest path {
+  fill: #0a142b99;
+  stroke: #7f8fb2;
+}
+.dstars .won path,
+.dbest .won path {
+  fill: #ffd24a;
+  stroke: #fff1b8;
+}
+.dstars .won svg {
+  filter: drop-shadow(0 0 9px #ffc23caa);
+  animation: dstar 0.55s cubic-bezier(0.2, 1.6, 0.4, 1) backwards;
+}
+.dstars > :nth-child(1) svg {
+  animation-delay: 0.15s;
+}
+.dstars > :nth-child(2) svg {
+  animation-delay: 0.45s;
+}
+.dstars > :nth-child(3) svg {
+  animation-delay: 0.75s;
+}
+@keyframes dstar {
+  from {
+    opacity: 0;
+    transform: scale(2.4) rotate(-50deg);
+  }
+}
+.dstars span {
+  display: block;
+  margin-top: 2px;
+  color: var(--mute);
+  font-size: 15px;
+}
+.dstars .won span {
   color: var(--brass-hi);
 }
-.dmedals i.medal {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  margin-right: 8px;
-  background: var(--brass-hi);
+.dbest {
+  position: relative;
+  display: flex;
+  gap: 2px;
+  margin-top: 3px;
+}
+.dbest i,
+.dbest svg {
+  display: block;
+  width: 21px;
+  height: 21px;
+}
+.dbest path {
+  stroke-width: 4;
+}
+.dbest.all {
+  filter: drop-shadow(0 0 5px #ffc23c);
+}
+.dcount em,
+.dnums em {
+  color: #dce6f3;
+  font-size: 0.66em;
+  font-style: normal;
+  font-weight: 500;
+}
+.dcard .dearned {
+  margin: 8px 0 !important;
+  color: var(--mute);
+  font-size: 16px;
+}
+.dall {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0;
+  padding: 6px 12px 6px 6px;
+  border-radius: 12px;
+  background: #ffffff12;
+  text-align: left;
+}
+.dall canvas {
+  flex: none;
+  width: 54px;
+  height: 54px;
+}
+.dall b,
+.dall small {
+  display: block;
+}
+.dall b {
+  color: var(--brass-hi);
+  font-size: 18px;
+}
+.dall small {
+  font-size: 15px;
+  line-height: 1.2;
+}
+.dall.won {
+  background: linear-gradient(100deg, #7a5212, #b9812a);
+  box-shadow: inset 0 0 0 2px var(--brass-hi);
 }
 .dstamps {
   display: flex;
@@ -948,6 +1055,7 @@ body:has(.dlow) .dopen {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .dstars .won svg,
   .dresult > * {
     animation: none;
   }
