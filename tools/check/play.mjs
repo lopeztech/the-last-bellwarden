@@ -1243,6 +1243,43 @@ for (const [road, extra, title] of [
         JSON.stringify(air),
       );
       await still(page, 'flight');
+      page.doing = 'her dive, when nobody ducks';
+      await page.evaluate(() => {
+        // this layout has none, so one is put in place of what would come next
+        const R = G.zone.run,
+          row = R.rows.find(r => r.d > R.d + 60);
+        R.learned.swoop = true;
+        R.rows = R.rows.filter(r => r === row || Math.abs(r.d - row.d) > 30);
+        Object.assign(row, { kinds: ['swoop', 'swoop', 'swoop'], mark: 'swoop', broken: [false, false, false] });
+        G.zone.hurdles.lay(R.rows);
+      });
+      await runOn(page, `R.rows.some(r => r.kinds[1] === 'swoop' && r.d > R.d && r.d < R.d + 14)`);
+      const dive = await page.evaluate(async () => {
+        const R = G.zone.run,
+          { root } = G.zone.mother,
+          ray = new THREE.Raycaster(),
+          v = new THREE.Vector3(),
+          got = { hit: 0, hidden: 0 };
+        R.hearts = 1;
+        for (let i = 0; i < 45; i++) {
+          await G.sim(1 / 30);
+          got.hit = R.saves + R.knocks;
+          root.updateMatrixWorld(true);
+          let over = 0;
+          for (const up of [0.5, 1.2, 1.9])
+            for (const side of [-0.35, 0, 0.35]) {
+              v.copy(G.player.position).add({ x: side, y: up, z: 0 });
+              const far = v.sub(G.camera.position).length();
+              ray.set(G.camera.position, v.normalize());
+              ray.far = far - 0.3;
+              over += ray.intersectObject(root).length > 0;
+            }
+          if (over > 4) got.hidden++;
+        }
+        Object.assign(R, { saves: 0, knocks: 0, near: 0, hearts: 0 });
+        return got;
+      });
+      assert(dive.hit && !dive.hidden, `she should hit him without hiding him: ${JSON.stringify(dive)}`);
     }
     if (road === 'nest') {
       page.doing = "the Warden's fist";
@@ -1271,18 +1308,20 @@ for (const [road, extra, title] of [
           R = G.zone.run,
           ray = new THREE.Raycaster(),
           v = new THREE.Vector3(),
-          seen = { left: 0, right: 0, hidden: 0 };
+          seen = { left: 0, right: 0, hit: 0, hidden: 0, gone: 0 };
         let row = null,
           turn = 0;
-        while (R.state === 'running' && (!seen.left || !seen.right || G.zone.mother.grasp)) {
+        while (R.state === 'running' && (!seen.left || !seen.right || !seen.hit || G.zone.mother.grasp)) {
           const now = G.zone.mother.grasp?.row;
           if (now && now !== row) {
             row = now;
-            const side = turn++ % 2 ? 0 : 2;
-            if (row.kinds[1] === 'reach' && !row.kinds[side]) row.lane = side;
+            const side = [2, 0, 1][turn++ % 3]; // the last of the three stays where he is
+            if (row.kinds[1] === 'reach' && (side === 1 || !row.kinds[side])) row.lane = side;
           }
           helm(R);
           await G.sim(1 / 30);
+          seen.hit = R.knocks + R.saves;
+          if (!G.player.char.root.visible) seen.gone++;
           if (!arm.visible) continue;
           if (row.kinds[1] === 'reach' && R.d > row.d && R.lane !== 1) seen[R.lane ? 'right' : 'left']++;
           arm.updateMatrixWorld(true);
@@ -1294,11 +1333,51 @@ for (const [road, extra, title] of [
             if (ray.intersectObject(arm).length) seen.hidden++;
           }
         }
+        Object.assign(R, { knocks: 0, near: 0 }); // the rest is run as if nothing had happened
         return seen;
       });
       assert(
-        dodges.left && dodges.right && !dodges.hidden,
+        dodges.left && dodges.right && dodges.hit && !dodges.hidden && !dodges.gone,
         `his arm should never hide Leo, whichever way he goes: ${JSON.stringify(dodges)}`,
+      );
+      // and after a knock the Warden is there to be seen, but never in front of Leo, wherever he goes
+      const chased = await page.evaluate(async () => {
+        const { root } = G.zone.mother,
+          R = G.zone.run,
+          ray = new THREE.Raycaster(),
+          v = new THREE.Vector3(),
+          got = { frames: 0, hidden: 0, seen: 0 };
+        ray.camera = G.camera;
+        for (let i = 0; i < 300 && R.state === 'running'; i++) {
+          R.near = 2;
+          R.hearts = 3; // for the gaps
+          R.safe = 1; // he is to go through all three lanes, whatever stands there
+          if (i % 40 === 0) R.act((i / 40) % 4 < 2 ? 'left' : 'right');
+          await G.sim(1 / 30);
+          root.updateMatrixWorld(true);
+          got.frames++;
+          let shown = false;
+          root.traverse(o => {
+            if (shown || !o.isMesh) return;
+            o.getWorldPosition(v).project(G.camera);
+            shown = v.z < 1 && Math.abs(v.x) < 0.9 && Math.abs(v.y) < 0.9;
+          });
+          got.seen += shown;
+          for (const up of [0.5, 1.2, 1.9])
+            for (const side of [-0.35, 0, 0.35]) {
+              v.copy(G.player.position).add({ x: side, y: up, z: 0 });
+              const far = v.sub(G.camera.position).length();
+              ray.set(G.camera.position, v.normalize());
+              ray.far = far - 0.3;
+              if (ray.intersectObject(root).length) got.hidden++;
+            }
+        }
+        Object.assign(R, { knocks: 0, saves: 0, near: 0, safe: 0, hearts: 0 });
+        return got;
+      });
+      assert(
+        chased.frames === 300 && !chased.hidden && chased.seen > 120,
+        `the Warden at his heels: ${JSON.stringify(chased)}`,
       );
       page.doing = 'the camera at the last finish';
       await runOn(page, `R.d > 715`);

@@ -256,6 +256,11 @@ export class Chaser {
       nose = d + q.m + NOSE * this.size;
       over = q.up;
       side = q.side;
+      // over whoever stays on his feet she passes higher and to one side, or she would fly right through him and hide him
+      D.low = damp(D.low ?? 0, R.roll > 0 ? 1 : 0, 14, dt);
+      const clear = (1 - D.low) * smooth(-22, -8, q.m) * smooth(16, 6, q.m);
+      over += 2.4 * clear;
+      side += D.way * 2.6 * clear;
       tilt = D.past ? clamp((q.up - soon.up) / Math.max(0.1, soon.m - q.m), -0.9, 0.6) : 0.55 * smooth(0, 6, q.up);
       bank = D.way * 0.7 * smooth(14, 30, q.m);
     } else if (this.dive) {
