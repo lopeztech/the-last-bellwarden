@@ -3,13 +3,14 @@ import { G } from '../core/ctx.js';
 import { h, device } from './dom.js';
 import { icon } from './icons.js';
 import { strayEl, thingEl } from './stage.js';
+import { locked } from '../core/edition.js';
 import { FACES } from './faces.js';
 import { createActor } from '../actors/character.js';
 import { hat } from '../actors/hats.js';
 import { strayName } from '../data/strays.js';
 import { FINISH, START, GIFTS, ROADS, HOME } from '../world/dash/course.js';
 import { UPGRADES } from '../world/dash/rules.js';
-import { isOpen, wanting, cost, MEDALS, medalsOf, PAGE, TO_OPEN } from '../world/dash/growth.js';
+import { isOpen, wanting, cost, MEDALS, medalsOf, PAGE } from '../world/dash/growth.js';
 import { canBuy, gotHome, stageOf, sizeOf, worn } from '../world/dash/wardrobe.js';
 import { extrasOpen, TWISTS, PRESENT } from '../world/dash/extras.js';
 import { errandsDone, THANKS } from '../world/dash/errands.js';
@@ -38,7 +39,7 @@ const next = (kept, way, { kind, twist, date }) => {
     n = to && !isOpen(kept, to.id) ? wanting(kept, to.id) : 0,
     medal = (kept.ends[way.id] ?? 0) > 0 && MEDALS.find(m => !medalsOf(kept, way.id).includes(m));
   if (!n && medal) return `Next medal: ${medal.name.toLowerCase()}`;
-  return n ? `Reach the end ${times(n)} to open ${to.name}` : `Run ${(kept.tries[way.id] ?? 0) + 1}`;
+  return n ? `Reach the end to open ${to.name}` : `Run ${(kept.tries[way.id] ?? 0) + 1}`;
 };
 const hand = () => device() === 'touch';
 
@@ -227,35 +228,9 @@ export const pauseCard = () =>
     { back: 'on' },
   );
 
-/** The stones on the way to the next road: one for each finish. Nothing once they are all there. */
-const stonesTo = (kept, road) => {
-  const to = ROADS[ROADS.indexOf(road) + 1];
-  if (!to || (kept.ends[road.id] ?? 0) > TO_OPEN) return '';
-  return h(
-    'div.dstep',
-    `The way to ${to.name}`,
-    h(
-      'span',
-      { role: 'img', 'aria-label': `${Math.min(TO_OPEN, kept.ends[road.id] ?? 0)} of ${TO_OPEN}` },
-      ...Array.from({ length: TO_OPEN }, (_, i) => h(i < (kept.ends[road.id] ?? 0) ? 'i.got' : 'i')),
-    ),
-  );
-};
-/** After a run: how it went, who was caught, and one upgrade to choose if Toast has grown enough */
-export const resultCard = ({
-  run,
-  kept,
-  closer,
-  further,
-  opened,
-  given,
-  medals,
-  page,
-  errands,
-  unsaved,
-  offers,
-  choose,
-}) =>
+/** After a run. First the upgrade to choose, if Toast has grown enough, and then how it went. One large button leads on, to the next road after a finish, and the other ways are small.
+ * Resolves to 'next', 'again' or 'map'. */
+export const resultCard = ({ run, kept, closer, further, given, medals, page, errands, unsaved, offers, choose }) =>
   card((box, end, focus) => {
     box.classList.add('dresult');
     const won = run.state === 'done',
@@ -265,6 +240,7 @@ export const resultCard = ({
       race = gotHome(kept) && road !== HOME, // she only chases them for the fun of it now
       grown = h('i'),
       called = h('span'),
+      to = won && !kind ? ROADS[ROADS.indexOf(road) + 1] : null,
       foot = h('div.dfoot');
     const seen = [...new Set(run.caught)].map(id =>
       h(
@@ -288,19 +264,19 @@ export const resultCard = ({
     for (let i = 0; i < lines.length; i += 2)
       said.push(h('p', h('img.pt', { src: FACES[lines[i]], alt: '' }), h('span', h('b', lines[i]), lines[i + 1])));
     const again = () => {
+      box.classList.replace('choosing', 'chosen');
+      const run = ['Run again', () => end('again')],
+        map = ['Map', () => end('map')],
+        ways = to ? [[`Next: ${to.name}`, () => end('next')], run, map] : kind === 'day' ? [map, run] : [run, map];
       foot.replaceChildren(
         h(
-          'div.cbs',
-          opened
-            ? button(`Go to ${opened.name}`, () => end('map'), '.main')
-            : button('Run again', () => end('again'), '.main'),
-          button(opened ? 'Run again' : 'Map', () => end(opened ? 'again' : 'map')),
-          button('Leave', () => end('leave')),
+          'div.dlead',
+          to && locked(`dash:${to.id}`) ? h('small', 'In the full game') : '',
+          button(...ways[0], '.main'),
+          h('div', ...ways.slice(1).map(w => button(...w, '.quiet'))),
         ),
       );
       focus();
-      // on a small phone the buttons may lie further down; what is above them settles first
-      requestAnimationFrame(() => (box.scrollTop = box.scrollHeight));
     };
     box.append(
       h('h2', won ? (home ? 'Home' : race ? 'You won the race!' : 'You got away!') : race ? 'She won!' : 'Singed!'),
@@ -319,7 +295,6 @@ export const resultCard = ({
         ),
         h('div', h('b', long ? run.caught.length : `${run.caught.length} of 3`), h('span', 'Caught')),
       ),
-      won && !kind ? stonesTo(kept, road) : '',
       medals.length
         ? h('p.dmedals', ...medals.map(m => h('span', h('i.medal.on'), m.name)))
         : kind === 'day'
@@ -348,6 +323,7 @@ export const resultCard = ({
     };
     show();
     if (!offers.length) return again();
+    box.classList.add('choosing');
     foot.append(
       h('h3', 'Toast has grown. Choose one'),
       ...offers.map(k =>
@@ -361,7 +337,8 @@ export const resultCard = ({
               G.audio.play('levelup');
               show();
               again();
-              if (stageOf(kept.ranks) !== was) foot.prepend(...hail(kept));
+              if (stageOf(kept.ranks) !== was) foot.before(...hail(kept));
+              box.scrollTop = 0;
             },
           },
           h('span.dmark', { html: icon(MARKS[k]) }),

@@ -1065,6 +1065,8 @@ check(
     if (await page.evaluate(() => !!document.querySelector('.dpick'))) await F.tap('.dpick');
     const home = page.waitForEvent('load', { timeout: 60_000 });
     home.catch(() => {});
+    await F.tap('.dcard .btn', 'Map');
+    await sim(page, 0.5);
     await F.tap('.dcard .btn', 'Leave').catch(e => {
       if (!/navigat|destroyed|closed/i.test(e.message)) throw e;
     });
@@ -1079,7 +1081,7 @@ check(
       if (!localStorage.getItem('bellfall.dash.v1'))
         localStorage.setItem(
           'bellfall.dash.v1',
-          JSON.stringify({ v: 1, runs: 4, finished: 2, learned: { side: true, jump: true, roll: true } }), // as 0.23.0 kept it
+          JSON.stringify({ v: 1, runs: 4, finished: 0, learned: { side: true, jump: true, roll: true } }), // as 0.23.0 kept it
         );
     });
     await intoZone(page, 'dash', 'light');
@@ -1100,14 +1102,14 @@ check(
         isle = mid(document.querySelector('.droad.sunset .disle'));
       return {
         isles: document.querySelectorAll('.droad').length,
-        got: document.querySelectorAll('.dstone.got').length,
+        gold: document.querySelectorAll('.dgold').length,
         near: Math.hypot(leo.x - isle.x, leo.y - isle.y),
         seen: leo.y > view.top && leo.y < view.bottom,
       };
     });
     assert(
-      world.isles === 6 && world.got === 2 && world.near < 90 && world.seen,
-      `the world map should show Leo on the bridge, and two stones of three: ${JSON.stringify(world)}`,
+      world.isles === 6 && world.gold === 0 && world.near < 90 && world.seen,
+      `the world map should show Leo on the bridge, and no way on yet: ${JSON.stringify(world)}`,
     );
     await still(page, 'roads-world');
     await F.tap('.dcard .btn', 'Back');
@@ -1123,14 +1125,24 @@ check(
     await sim(page, 0.2);
     await still(page, 'roads-opened');
     await framed(page);
-    assert(
-      (await page.evaluate(() => document.querySelectorAll('.dstep .got').length)) === 3,
-      'three stones to the meadow',
+    // one large button leads on, and it can be seen without scrolling
+    const ways = await page.evaluate(() =>
+      [...document.querySelectorAll('.dresult .btn')].map(b => {
+        const r = b.getBoundingClientRect();
+        return { text: b.textContent, size: r.width * r.height, seen: r.top > 0 && r.bottom < innerHeight };
+      }),
     );
-    await F.tap('.dcard .btn', 'Go to Morning Meadow');
+    assert(
+      ways[0].text === 'Next: Morning Meadow' &&
+        ways.every(w => w.seen) &&
+        ways.slice(1).every(w => w.size < ways[0].size / 2),
+      `the way on should be plain: ${JSON.stringify(ways)}`,
+    );
+    await F.tap('.dcard .btn', 'Next: Morning Meadow');
     await sim(page, 0.5);
+    await page.waitForTimeout(1500);
     await still(page, 'roads-map');
-    await F.tap('.droad.meadow');
+    // and he walks there by himself
     await simUntil(page, `G.zone?.way?.id === 'meadow' && G.mode === 'field' && !G.flow.busy`, { what: 'the meadow' });
     await sim(page, 1);
     await still(page, 'roads-meadow');
@@ -1148,7 +1160,7 @@ check(
     await sim(page, 0.5);
     if (await page.evaluate(() => !!document.querySelector('.dpick'))) await F.tap('.dpick');
     const now = await kept();
-    assert(now.ends.sunset === 3 && now.ends.meadow === 1, `the finishes were kept as ${JSON.stringify(now.ends)}`);
+    assert(now.ends.sunset === 1 && now.ends.meadow === 1, `the finishes were kept as ${JSON.stringify(now.ends)}`);
     assert(now.learned.log, 'the log lesson should be over');
 
     page.doing = 'going back and forth between the roads';
@@ -1327,7 +1339,7 @@ check(
     );
     await F.tap('.dpick');
     assert(
-      /is a Fledgling now/.test(await page.evaluate(() => document.querySelector('.dfoot').textContent)),
+      /is a Fledgling now/.test(await page.evaluate(() => document.querySelector('.dresult').textContent)),
       'a seventh step should make him a fledgling',
     );
     await reach('the card on which he grew up');
@@ -2336,6 +2348,29 @@ check('explore the Sky Run up to its free end, then pay', async page => {
     await page.evaluate(() => G.zone.way.id === 'meadow' && G.mode === 'field' && G.zone.run.state === 'ready'),
     'somebody who would rather not should be back at the start of their road',
   );
+  page.doing = 'the button that leads on, at the free end';
+  await page.evaluate(() => {
+    G.zone.run.go();
+    G.zone.hud.go();
+    G.zone.run.d = 735;
+  });
+  await simUntil(page, `document.querySelector('.dresult')`, { limit: 12, what: 'the result' });
+  await page.evaluate(async () => {
+    document.querySelector('.dpick')?.click();
+    await G.sim(0.3);
+    const on = document.querySelector('.dresult .btn.main');
+    if (on.textContent !== 'Next: The Old Vault' || !/full game/.test(document.querySelector('.dlead').textContent))
+      throw new Error(
+        `what lies beyond should be said before it is pressed: ${document.querySelector('.dlead').textContent}`,
+      );
+    on.click();
+  });
+  await simUntil(page, `document.querySelector('.confirm:not(.leaving) .offer')`, { limit: 5, what: 'the offer' });
+  await sim(page, 0.3);
+  await press('Not now');
+  await simUntil(page, `G.zone.run.state === 'ready' && G.mode === 'field' && !G.flow.busy`, {
+    what: 'the meadow again',
+  });
   page.doing = 'paying';
   await ask();
   await page.evaluate(() => (window.till.next = 'bought'));
@@ -2477,6 +2512,7 @@ check(
     await framed(page);
     page.doing = 'paying before the road was earned';
     await page.evaluate(() => (window.till.next = 'bought'));
+    await page.evaluate(() => document.querySelector('.droad.storm').scrollIntoView({ block: 'center' }));
     await F.tap('.droad.storm');
     await simUntil(page, `document.querySelector('.offer .btn.main')?.textContent.includes('US$')`, {
       limit: 5,

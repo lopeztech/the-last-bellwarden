@@ -1,8 +1,15 @@
 // One beat of story after each run, of three lines at most. It is on the card that is shown anyway, so it never holds the next run up.
-// The first three on each road carry the story, because the third finish opens the next road.
+// The first on each road carries the story, because one finish opens the next road. The others are for whoever runs it again.
 const BEATS = {
   sunset: [
-    ['Toast', 'Mama!', 'Leo', "I'm not your mama. That's your mama."],
+    [
+      'Toast',
+      'Mama!',
+      'Leo',
+      "I'm not your mama. That's your mama.",
+      'Maren',
+      "And she missed. Dragons don't miss, love.",
+    ],
     ['Pell', "He's the colour of toast. He's called Toast.", 'Leo', "We're not keeping him."],
     ['Leo', 'She had us. Right there. And she missed.', 'Maren', "Dragons don't miss, love."],
     ['Odile', "One dragon's egg, stolen. You are holding the evidence.", 'Leo', "It's asleep."],
@@ -10,7 +17,14 @@ const BEATS = {
   ],
   // why her fire misses comes out here, before anything is asked of the player's purse
   meadow: [
-    ['Maren', 'Odd. Every side path is burnt shut. Only the road up is left.'],
+    [
+      'Maren',
+      'She is not hunting you, love. She is walking you home.',
+      'Leo',
+      'Past what?',
+      'Odile',
+      'Something with no shadow.',
+    ],
     ['Odile', 'Something is following the dragon.', 'Leo', 'Another dragon?', 'Odile', 'No. Something with no shadow.'],
     ['Leo', "She could have caught us ten times. She isn't hunting us.", 'Maren', 'No, love. She is walking you home.'],
     ['Pell', 'Toast ate a scarecrow.', 'Leo', 'Was it on fire?', 'Pell', 'It is now.'],
@@ -22,15 +36,29 @@ const BEATS = {
     ],
   ],
   vault: [
-    ['Sable', 'All right. It was me. I took the egg. Then I dropped it on Leo.', 'Leo', 'From how high?'],
+    [
+      'Sable',
+      'It was me. The Hollow Warden paid me to take the egg.',
+      'Leo',
+      'And her fire?',
+      'Maren',
+      'It keeps him away from you.',
+    ],
     ['Toast', 'Dark man.', 'Leo', 'What dark man?', 'Maren', 'He has no shadow, and he wants yours, small one.'],
     ['Maren', 'Her fire kept him off the road. We ran indoors, where she cannot reach.', 'Leo', 'Ah.'],
     ['Pell', 'Who leaves axes swinging in a cellar?', 'Odile', 'Someone who has lost a key and his temper.'],
     ['Pell', 'She has torn the roof open.', 'Leo', 'For us?', 'Maren', 'For him.'],
   ],
   storm: [
-    ['Odile', 'That is no weather. Somebody is throwing it.', 'Leo', 'Who throws weather?'],
-    ['Maren', 'The Hollow Warden. He ran out of fire an age ago. He wants Toast to light him again.', 'Toast', 'No.'],
+    [
+      'Maren',
+      'The Warden ran out of fire. He wants Toast to light him again.',
+      'Toast',
+      'No.',
+      'Leo',
+      'She put her wing over us.',
+    ],
+    ['Odile', 'That was no weather. Somebody was throwing it.', 'Leo', 'Who throws weather?'],
     ['Leo', 'She put her wing over us. In the worst of it.', 'Toast', 'Mama.', 'Leo', 'Yes. That one is.'],
     ['Sable', 'He paid me for the egg. I am giving the money back.', 'Odile', 'To whom?', 'Sable', 'You are no help.'],
     ['Pell', 'The lightning was aiming at you.', 'Leo', 'I had noticed.'],

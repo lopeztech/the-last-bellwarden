@@ -386,15 +386,14 @@ test('a record is backed up, a newer one is left alone, and a failed write is to
   assert.ok(!S.keep(s));
   put(was);
 });
-test('the next road opens after three finishes, and old records keep what they earned', () => {
+test('the next road opens after one finish, and old records keep what they earned', () => {
   const s = S.parse(null),
     [one, two] = C.ROADS;
   assert.ok(S.isOpen(s, one.id) && !S.isOpen(s, two.id));
   assert.deepEqual(
     [0, 1, 2].map(n => S.settle(s, play(n).run).opened?.id ?? null),
-    [null, null, two.id],
+    [two.id, null, null],
   );
-  assert.equal(S.settle(s, play(3).run).opened, null, 'it opens only once');
   s.road = two.id;
   assert.equal(S.parse(JSON.stringify(s)).road, two.id);
   const old = S.parse('{"v":1,"runs":9,"finished":4,"ranks":{"ear":2}}');
