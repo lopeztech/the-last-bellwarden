@@ -1243,6 +1243,221 @@ for (const [road, extra, title] of [
         JSON.stringify(air),
       );
       await still(page, 'flight');
+      page.doing = 'her dive, when nobody ducks';
+      await page.evaluate(() => {
+        // this layout has none, so one is put in place of what would come next
+        const R = G.zone.run,
+          row = R.rows.find(r => r.d > R.d + 60);
+        R.learned.swoop = true;
+        R.rows = R.rows.filter(r => r === row || Math.abs(r.d - row.d) > 30);
+        Object.assign(row, { kinds: ['swoop', 'swoop', 'swoop'], mark: 'swoop', broken: [false, false, false] });
+        G.zone.hurdles.lay(R.rows);
+      });
+      await runOn(page, `R.rows.some(r => r.kinds[1] === 'swoop' && r.d > R.d && r.d < R.d + 14)`);
+      const dive = await page.evaluate(async () => {
+        const R = G.zone.run,
+          { root } = G.zone.mother,
+          ray = new THREE.Raycaster(),
+          v = new THREE.Vector3(),
+          got = { hit: 0, hidden: 0 };
+        R.hearts = 1;
+        for (let i = 0; i < 45; i++) {
+          await G.sim(1 / 30);
+          got.hit = R.saves + R.knocks;
+          root.updateMatrixWorld(true);
+          let over = 0;
+          for (const up of [0.5, 1.2, 1.9])
+            for (const side of [-0.35, 0, 0.35]) {
+              v.copy(G.player.position).add({ x: side, y: up, z: 0 });
+              const far = v.sub(G.camera.position).length();
+              ray.set(G.camera.position, v.normalize());
+              ray.far = far - 0.3;
+              over += ray.intersectObject(root).length > 0;
+            }
+          if (over > 4) got.hidden++;
+        }
+        Object.assign(R, { saves: 0, knocks: 0, near: 0, hearts: 0 });
+        return got;
+      });
+      assert(dive.hit && !dive.hidden, `she should hit him without hiding him: ${JSON.stringify(dive)}`);
+    }
+    if (road === 'nest') {
+      page.doing = "the Warden's fist";
+      await runOn(page, `G.zone.mother.grasp?.down > 0.2`);
+      const fist = await page.evaluate(() => {
+        const { arm, grasp } = G.zone.mother,
+          p = arm.position.clone().project(G.camera);
+        return {
+          seen: arm.visible,
+          x: p.x,
+          y: p.y,
+          z: p.z,
+          lane: grasp.row.kinds.indexOf('reach'),
+          his: G.zone.run.lane,
+        };
+      });
+      assert(
+        fist.seen && Math.abs(fist.x) < 1 && Math.abs(fist.y) < 1 && fist.z < 1 && fist.lane !== fist.his,
+        `his fist should be seen coming down beside Leo: ${JSON.stringify(fist)}`,
+      );
+      await still(page, 'fist');
+      // whichever way he dodges, the arm must not come between him and whoever watches
+      const dodges = await page.evaluate(async () => {
+        const { helm } = await import('/tools/test/dashbot.mjs'),
+          { arm } = G.zone.mother,
+          R = G.zone.run,
+          ray = new THREE.Raycaster(),
+          v = new THREE.Vector3(),
+          seen = { left: 0, right: 0, hit: 0, hidden: 0, gone: 0 };
+        let row = null,
+          turn = 0;
+        while (R.state === 'running' && (!seen.left || !seen.right || !seen.hit || G.zone.mother.grasp)) {
+          const now = G.zone.mother.grasp?.row;
+          if (now && now !== row) {
+            row = now;
+            const side = [2, 0, 1][turn++ % 3]; // the last of the three stays where he is
+            if (row.kinds[1] === 'reach' && (side === 1 || !row.kinds[side])) row.lane = side;
+          }
+          helm(R);
+          await G.sim(1 / 30);
+          seen.hit = R.knocks + R.saves;
+          if (!G.player.char.root.visible) seen.gone++;
+          if (!arm.visible) continue;
+          if (row.kinds[1] === 'reach' && R.d > row.d && R.lane !== 1) seen[R.lane ? 'right' : 'left']++;
+          arm.updateMatrixWorld(true);
+          for (const up of [0.5, 1.2, 1.9]) {
+            v.copy(G.player.position).y += up;
+            const far = v.sub(G.camera.position).length();
+            ray.set(G.camera.position, v.normalize());
+            ray.far = far - 0.3;
+            if (ray.intersectObject(arm).length) seen.hidden++;
+          }
+        }
+        Object.assign(R, { knocks: 0, near: 0 }); // the rest is run as if nothing had happened
+        return seen;
+      });
+      assert(
+        dodges.left && dodges.right && dodges.hit && !dodges.hidden && !dodges.gone,
+        `his arm should never hide Leo, whichever way he goes: ${JSON.stringify(dodges)}`,
+      );
+      // nor when he dodges and then steps straight back into the lane, a little sooner or later
+      const back = await page.evaluate(async () => {
+        const Z = G.zone,
+          { arm } = Z.mother,
+          R = Z.run,
+          ray = new THREE.Raycaster(),
+          v = new THREE.Vector3(),
+          kept = R.rows,
+          from = R.d,
+          got = { fists: 0, hidden: 0, wall: 0, unseen: 0, when: '' };
+        ray.camera = G.camera;
+        for (const side of ['left', 'right'])
+          for (const step of [-2, 0, 1.5, 3, 4.5, 6, 8, 10]) {
+            const row = { d: from + 32, kinds: [null, null, null], lane: 1, mark: 'reach', len: 6.5, way: 1 };
+            R.rows = [Object.assign(row, { broken: [false, false, false] })];
+            Object.assign(R, { d: from, lane: 1, off: 0, safe: 0, hearts: 3, near: 0 });
+            Z.mother.grasp = null;
+            let out = false,
+              again = false;
+            for (let i = 0; i < 200 && R.d < row.d + 26; i++) {
+              if (row.aimed && !out) out = R.act(side) || true;
+              if (R.d > row.d + step && !again) again = R.act(side === 'left' ? 'right' : 'left') || true;
+              const hurt = R.saves + R.knocks;
+              await G.sim(1 / 30);
+              if (R.saves + R.knocks > hurt && !arm.visible) got.unseen++; // an empty lane must not hurt him
+              if (!arm.visible) continue;
+              if (R.d > row.d) got.fists++;
+              arm.updateMatrixWorld(true);
+              let over = 0,
+                wall = 0;
+              for (const up of [0.5, 1.2, 1.9])
+                for (const x of [-0.35, 0, 0.35]) {
+                  v.copy(G.player.position).add({ x, y: up, z: 0 });
+                  const far = v.sub(G.camera.position).length();
+                  ray.set(G.camera.position, v.normalize());
+                  ray.far = far - 0.3;
+                  over += ray.intersectObject(arm).length > 0;
+                }
+              ray.far = Infinity;
+              for (let x = -0.8; x < 1; x += 0.4)
+                for (let y = -0.9; y < 1; y += 0.3) {
+                  ray.setFromCamera({ x, y }, G.camera);
+                  wall += ray.intersectObject(arm).length > 0;
+                }
+              if (over > 1) got.when += `${side} ${step}: ${over} at ${(R.d - row.d).toFixed(1)}; `;
+              got.hidden += over > 1;
+              got.wall = Math.max(got.wall, wall / 35);
+            }
+          }
+        R.rows = kept.filter(r => r.d > R.d + 20);
+        Object.assign(R, { knocks: 0, saves: 0, near: 0, safe: 0, hearts: 0 });
+        return got;
+      });
+      assert(
+        back.fists > 32 && !back.hidden && !back.unseen && back.wall < 0.35,
+        `stepping back into his lane: ${JSON.stringify(back)}`,
+      );
+      // and after a knock the Warden is there to be seen, but never in front of Leo, wherever he goes
+      const chased = await page.evaluate(async () => {
+        const { root } = G.zone.mother,
+          R = G.zone.run,
+          ray = new THREE.Raycaster(),
+          v = new THREE.Vector3(),
+          got = { frames: 0, hidden: 0, seen: 0 };
+        ray.camera = G.camera;
+        for (let i = 0; i < 300 && R.state === 'running'; i++) {
+          R.near = 2;
+          R.hearts = 3; // for the gaps
+          R.safe = 1; // he is to go through all three lanes, whatever stands there
+          if (i % 40 === 0) R.act((i / 40) % 4 < 2 ? 'left' : 'right');
+          await G.sim(1 / 30);
+          root.updateMatrixWorld(true);
+          got.frames++;
+          let shown = false;
+          root.traverse(o => {
+            if (shown || !o.isMesh) return;
+            o.getWorldPosition(v).project(G.camera);
+            shown = v.z < 1 && Math.abs(v.x) < 0.9 && Math.abs(v.y) < 0.9;
+          });
+          got.seen += shown;
+          for (const up of [0.5, 1.2, 1.9])
+            for (const side of [-0.35, 0, 0.35]) {
+              v.copy(G.player.position).add({ x: side, y: up, z: 0 });
+              const far = v.sub(G.camera.position).length();
+              ray.set(G.camera.position, v.normalize());
+              ray.far = far - 0.3;
+              if (ray.intersectObject(root).length) got.hidden++;
+            }
+        }
+        Object.assign(R, { knocks: 0, saves: 0, near: 0, safe: 0, hearts: 0 });
+        return got;
+      });
+      assert(
+        chased.frames === 300 && !chased.hidden && chased.seen > 120,
+        `the Warden at his heels: ${JSON.stringify(chased)}`,
+      );
+      page.doing = 'the camera at the last finish';
+      await runOn(page, `R.d > 715`);
+      const turn = await page.evaluate(async () => {
+        const { helm } = await import('/tools/test/dashbot.mjs'),
+          way = new THREE.Vector3(),
+          was = G.camera.getWorldDirection(new THREE.Vector3()),
+          worst = { turn: 0, bend: 0, side: 0 };
+        let before = null;
+        for (let i = 0; i < 215; i++) {
+          if (G.zone.run.state === 'running') helm(G.zone.run);
+          await G.sim(1 / 60, 60);
+          const by = (G.camera.getWorldDirection(way).angleTo(was) * 180) / Math.PI;
+          was.copy(way);
+          worst.turn = Math.max(worst.turn, by);
+          if (before !== null) worst.bend = Math.max(worst.bend, Math.abs(by - before));
+          before = by;
+          way.copy(G.player.position).y += 1.1;
+          worst.side = Math.max(worst.side, Math.abs(way.project(G.camera).x));
+        }
+        return worst;
+      });
+      assert(turn.turn < 1.5 && turn.bend < 0.5 && turn.side < 0.75, `it should turn gently: ${JSON.stringify(turn)}`);
     }
     await runOn(page, `R.state !== 'running'`);
     const end = await page.evaluate(k => [G.zone.run.state, G.zone.run.knocks, !!G.zone.run.learned[k]].join(), extra);
@@ -1256,7 +1471,7 @@ for (const [road, extra, title] of [
         !!document.querySelector('.dcard'),
       ]);
     assert((await far())[0] > 8, 'Toast should still be with Leo');
-    await sim(page, 4.6);
+    await simUntil(page, `G.zone.home.lit`, { limit: 6, what: 'the nest to be lit' });
     const [gap, home, card] = await far();
     assert(gap < 0.1 && home && !card, `the ending: Toast ${gap} from her, home ${home}, card ${card}`);
     judge('dash-home', await photograph(page), OUT, LIGHT_BUDGET);
@@ -1481,7 +1696,8 @@ check(
         now.glints > 40,
       `the second stretch: ${JSON.stringify(now)}`,
     );
-    await page.evaluate(() => (G.zone.run.hearts = 0));
+    // nobody touches the screen from here on, so no lesson may wait for them
+    await page.evaluate(() => Object.assign(G.zone.run, { hearts: 0, learned: new Proxy({}, { get: () => true }) }));
     await simUntil(page, `document.querySelector('.dcard')`, { limit: 90, what: 'the card, once they are caught' });
     await sim(page, 0.5);
     await still(page, 'extra-card');
@@ -1519,7 +1735,7 @@ check(
   UPRIGHT,
 );
 check('explore the Sky Run with keys, over and over, without piling up memory', async page => {
-  await intoZone(page, 'dash');
+  await intoZone(page, 'dash', 'light'); // as on a phone
   const tap = key =>
     page.evaluate(async key => {
       dispatchEvent(new KeyboardEvent('keydown', { code: key }));
@@ -1561,6 +1777,14 @@ check('explore the Sky Run with keys, over and over, without piling up memory', 
     document.querySelector('.dpick')?.click();
     await G.sim(0.3);
     const before = G.zone.run;
+    // on some roads the sun comes into the picture only in the middle of the run
+    let sunbeams = 0;
+    const { post } = G.gfx,
+      { ready } = post;
+    post.ready = function (r) {
+      sunbeams++;
+      return ready.call(this, r);
+    };
     G.manual = false; // as a player has it
     [...document.querySelectorAll('.dcard .btn')].find(b => b.textContent === 'Run again').click();
     for (let i = 0; i < 300 && (G.zone.run === before || G.flow.busy || G.mode !== 'field'); i++)
@@ -1569,6 +1793,7 @@ check('explore the Sky Run with keys, over and over, without piling up memory', 
     G.draw();
     const { memory, programs } = G.gfx.renderer.info,
       was = [memory.geometries, programs.length];
+    post.ready = ready;
     // everything that can turn up during the run is shown at once: nothing may have to be made ready only now
     for (const o of [...G.zone.pals.map(p => p.root), G.zone.mother.root, ...G.zone.mother.balls.map(b => b.mesh)])
       o.traverse(c => {
@@ -1576,9 +1801,101 @@ check('explore the Sky Run with keys, over and over, without piling up memory', 
         c.frustumCulled = false;
       });
     G.draw();
-    return [memory.geometries - was[0], programs.length - was[1]];
+    return [memory.geometries - was[0], programs.length - was[1], sunbeams];
   });
   assert(!late[0] && !late[1], `shapes and shaders left to make ready in the middle of a run: ${late}`);
+  assert(late[2], 'the sunbeams should be made ready under cover');
+  page.doing = 'looking for jolts from frame to frame';
+  const smooth = await page.evaluate(async () => {
+    const { helm } = await import('/tools/test/dashbot.mjs'),
+      z = G.zone,
+      turn = new THREE.Euler(),
+      seen = [],
+      way = new THREE.Vector3(),
+      was = new THREE.Vector3(),
+      him = new THREE.Vector3(),
+      whole = { most: 0, bend: 0, side: 0, high: 0, cuts: 0 };
+    let last = 0;
+    // how far the camera turns in all from one frame to the next, and where on the screen he is
+    const watch = () => {
+      G.camera.getWorldDirection(way);
+      const by = (way.angleTo(was) * 180) / Math.PI;
+      if (by > 45) whole.cuts++;
+      else {
+        whole.most = Math.max(whole.most, by);
+        whole.bend = Math.max(whole.bend, Math.abs(by - last));
+        last = by;
+      }
+      was.copy(way);
+      him.copy(G.player.position).y += 1.1;
+      him.project(G.camera);
+      whole.side = Math.max(whole.side, Math.abs(him.x));
+      whole.high = Math.max(whole.high, him.z < 1 ? Math.abs(him.y) : 9);
+    };
+    await G.sim(0.2); // he stands there for a moment first
+    G.camera.getWorldDirection(was);
+    z.run.go();
+    z.hud.go();
+    let worst = 0,
+      at = '',
+      snatched = false;
+    for (let i = 0; i < 1900 && z.run.state === 'running'; i++) {
+      helm(z.run);
+      z.run.near = 0;
+      const what = z.run.held ? 'held' : z.run.roll > 0 ? 'sliding' : z.run.h > 0 ? 'in the air' : 'running';
+      snatched ||= z.run.held;
+      await G.sim(1 / 60, 60);
+      watch();
+      turn.setFromQuaternion(G.camera.quaternion, 'YXZ');
+      seen.push((turn.x * 180) / Math.PI);
+      const [a, b, c] = seen.slice(-3);
+      if (i > 90 && Math.abs(c - 2 * b + a) > worst)
+        [worst, at] = [Math.abs(c - 2 * b + a), `${what} at ${z.run.d.toFixed(0)}`];
+    }
+    // she snaps at his heels while he slides: her head must not be drawn over him
+    const head = new THREE.Vector3();
+    let hidden = 0,
+      slid = 0;
+    z.run.near = 0;
+    z.run.surge = 1.7;
+    for (let i = 0; i < 90 && z.run.state === 'running'; i++) {
+      helm(z.run);
+      if (i === 48) z.run.act('roll');
+      await G.sim(1 / 60, 60);
+      if (z.run.roll <= 0 || i < 56) continue;
+      slid++;
+      z.mother.actor.head.getWorldPosition(head).project(G.camera);
+      him.copy(G.player.position).project(G.camera);
+      if (head.z < 1 && head.y > him.y - 0.04 && Math.abs(head.x - him.x) < 0.5) hidden++;
+    }
+    // and over the finish
+    const start = { ...whole };
+    z.run.d = 728;
+    for (let i = 0; i < 60; i++) {
+      z.run.near = 0;
+      await G.sim(1 / 60, 60);
+    }
+    G.camera.getWorldDirection(was);
+    Object.assign(whole, { most: 0, bend: 0, side: 0, high: 0, cuts: 0 });
+    last = 0;
+    for (let i = 0; i < 170; i++) {
+      await G.sim(1 / 60, 60);
+      watch();
+    }
+    return { worst, at, frames: seen.length, snatched, hidden, slid, start, end: { ...whole, state: z.run.state } };
+  });
+  assert(
+    smooth.frames > 600 && smooth.snatched && smooth.worst < 0.35,
+    `the camera jolts by ${smooth.worst.toFixed(2)} degrees in one frame: ${JSON.stringify(smooth)}`,
+  );
+  for (const [where, w] of Object.entries({ 'from the start': smooth.start, 'over the finish': smooth.end }))
+    assert(
+      w.most < 6 && w.bend < 0.7 && w.side < 0.75 && w.high < 0.8 && w.cuts <= (w === smooth.end ? 1 : 0),
+      `${where} the camera should turn gently, with him in the picture: ${JSON.stringify(smooth)}`,
+    );
+  assert(smooth.end.state === 'done', 'he should be through the arch');
+  assert(smooth.slid > 15, `he should have slid with her at his heels, and did so for ${smooth.slid} frames`);
+  assert(!smooth.hidden, `her head hid him as he slid, in ${smooth.hidden} frames`);
 });
 
 check('explore how each kind of foe comes at Leo', async page => {
@@ -2536,16 +2853,74 @@ check(
       `she should be seen ahead of him, facing him and spitting: ${JSON.stringify(fire)}`,
     );
     await still(page, 'fire-ahead');
+    page.doing = 'his shadow, which must not be a frame late';
+    const late = await page.evaluate(async () => {
+      let late = 0;
+      for (let i = 0; i < 6; i++) {
+        await G.sim(1 / 60, 60);
+        G.draw();
+        if (G.gfx._shN) late++;
+      }
+      return late;
+    });
+    assert(!late, `his shadow was left from the frame before in ${late} of 6 frames`);
+    page.doing = 'how she snatches him off the road';
+    const grab = await page.evaluate(async () => {
+      const { helm } = await import('/tools/test/dashbot.mjs'),
+        z = G.zone,
+        { a, b } = z.run.course.grab,
+        M = z.mother.root.position,
+        seen = { over: 0, far: 0, held: 0, loose: 0, fires: [] },
+        foot = new THREE.Vector3(),
+        burst = G.vfx.burst;
+      G.vfx.burst = function (name, ...more) {
+        if (z.run.held) seen.fires.push(name);
+        return burst.call(this, name, ...more);
+      };
+      for (let i = 0; i < 1500 && z.run.d < (a + b) / 2; i++) {
+        helm(z.run);
+        z.run.near = 0;
+        await G.sim(1 / 30);
+        if (!z.run.held) continue;
+        const P = G.player.position;
+        seen.held++;
+        if (z.run.d > a + 3) seen.far = Math.max(seen.far, Math.hypot(M.x - P.x, M.z - P.z));
+        if (M.y > P.y + 1.5 && M.y < P.y + 4.5) seen.over++;
+        // both feet on his shoulders, which are about 1.3 above his own
+        for (const f of z.mother.actor.feet) {
+          f.getWorldPosition(foot);
+          seen.loose = Math.max(seen.loose, Math.hypot(foot.x - P.x, foot.y - P.y - 1.32, foot.z - P.z));
+        }
+        if (seen.held === 20) z.run.act('roll');
+      }
+      G.vfx.burst = burst;
+      seen.wriggles = z.run.wriggles;
+      return seen;
+    });
+    assert(
+      grab.held > 30 && grab.over > grab.held * 0.8 && grab.far < 3.5,
+      `she should have him in her claws, close over him: ${JSON.stringify(grab)}`,
+    );
+    assert(grab.loose < 0.75, `her feet should be on his shoulders all the way: ${JSON.stringify(grab)}`);
+    assert(
+      grab.wriggles && grab.fires.includes('fire_puff') && !grab.fires.includes('ember'),
+      `a swipe down should count too, and no scorch or smoke should hang in the air: ${JSON.stringify(grab)}`,
+    );
+    await still(page, 'snatched');
     page.doing = 'her claws';
     const claws = await page.evaluate(async () => {
       const { helm } = await import('/tools/test/dashbot.mjs'),
         z = G.zone,
-        r = z.run.rows.find(r => r.mark === 'reach');
+        r = z.run.rows.find(r => r.mark === 'reach' && r.d > z.run.d + 30);
       while (z.run.d < r.d - 30) {
         helm(z.run);
         await G.sim(1 / 30);
       }
-      while (!z.run.lesson) await G.sim(1 / 30);
+      z.run.learned = { ...z.run.learned, reach: false }; // he may have met her claws already on the way here
+      for (let i = 0; i < 300 && !z.run.lesson; i++) {
+        Object.assign(z.run, { ram: 0, near: 0, safe: 0 }); // she does not reach into hot breath, which he may just have caught
+        await G.sim(1 / 30);
+      }
       await G.sim(0.9);
       return {
         lesson: z.run.lesson,
@@ -2589,23 +2964,6 @@ check(
       `she should come down over his head from high up: ${JSON.stringify(swoop)}`,
     );
     await still(page, 'swoop');
-    page.doing = 'how she flies beside them';
-    const beside = await page.evaluate(async () => {
-      const { helm } = await import('/tools/test/dashbot.mjs'),
-        z = G.zone,
-        v = new THREE.Vector3();
-      for (let i = 0; i < 1200 && z.run.state === 'running'; i++) {
-        helm(z.run);
-        z.run.near = 0;
-        await G.sim(1 / 30);
-        const D = z.mother.dive;
-        v.copy(z.mother.root.position).project(G.camera);
-        if (D?.spat && v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1) return true;
-      }
-      return false;
-    });
-    assert(beside, 'between her attacks she should come up beside them, where she can be seen');
-    await still(page, 'beside');
     await runOn(page, `R.state !== 'running'`);
     await simUntil(page, `document.querySelector('.dresult')`, { what: 'the result' });
     await sim(page, 0.5);

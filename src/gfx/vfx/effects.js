@@ -553,7 +553,49 @@ export const BURSTS = {
     debris(F, SOLID.rock, F.x, F.gy + 0.1, F.z, 6, 4, 0.22 * k, PAL.rock);
   },
   // ---- chimes
-  ember(F) {
+  /** Fire in the air: no scorch, no smoke, and small enough to see past */
+  fire_puff(F) {
+    const p = F.pal ?? PAL.fire,
+      k = F.k;
+    F.sp
+      .s(S('glow'))
+      .p(F.x, F.cy, F.z)
+      .life(0.16)
+      .size(1.2 * k, 0.4 * k)
+      .pal(p, 1)
+      .add(1)
+      .halo(1);
+    for (let i = F.n(5); i--;) {
+      F.dirn(0.55);
+      const s = F.r(0.5, 0.9) * k;
+      F.sp
+        .s(S(F.pick(FL)))
+        .p(F.x + F.rx * 0.3 * k, F.cy + F.ry * 0.3 * k, F.z + F.rz * 0.3 * k)
+        .v(F.rx * 3 * k, F.ry * 2.4 * k + 1, F.rz * 3 * k)
+        .g(4, 3.4)
+        .life(F.r(0.22, 0.4), F.r(0, 0.04))
+        .size(s * 0.45, s, 4)
+        .asp(F.r(0, 1) < 0.5 ? 1.25 : -1.25)
+        .pal(p, 1.5)
+        .add(0.25)
+        .fade(0, 0.2);
+    }
+    for (let i = F.n(6); i--;) {
+      F.dirn(0.7);
+      F.sp
+        .s(S('dot'))
+        .p(F.x + F.rx * 0.3 * k, F.cy, F.z + F.rz * 0.3 * k)
+        .v(F.rx * 3, F.ry * 4, F.rz * 3)
+        .g(2.5, 1.6)
+        .life(F.r(0.35, 0.7))
+        .size(0.085 * k, 0.02)
+        .pal(p, 2)
+        .add(0.6)
+        .fade(0, 0.8);
+    }
+  },
+  /** opts.clean: without the smoke, where the camera comes through a moment later */
+  ember(F, { clean = false } = /** @type {any} */ ({})) {
     const p = F.pal ?? PAL.fire,
       k = F.k,
       y = F.cy,
@@ -597,7 +639,8 @@ export const BURSTS = {
         .add(0.18)
         .fade(0, 0.18);
     }
-    smokeUp(F, F.x, y + 0.3 * k, F.z, 6, 0.85 * k, PAL.soot, { d: d + 0.2, life: 1, rise: 2.4, rad: 0.8 * k });
+    if (!clean)
+      smokeUp(F, F.x, y + 0.3 * k, F.z, 6, 0.85 * k, PAL.soot, { d: d + 0.2, life: 1, rise: 2.4, rad: 0.8 * k });
     for (let i = F.n(14); i--;) {
       F.dirn(0.7);
       F.sp

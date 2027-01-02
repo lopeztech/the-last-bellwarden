@@ -264,6 +264,7 @@ export class Gfx {
         old = r.getRenderTarget();
       r.setRenderTarget(this.post.scene);
       const pr = G.manual ? null : r.compileAsync(scene, camera);
+      if (pr) this.post.ready(r);
       r.setRenderTarget(old);
       await pr;
       if (pr && this.env.has(scene)) this.#prime(scene, camera);
@@ -551,7 +552,7 @@ export class Gfx {
         this._shE !== e ||
         !sh.map ||
         sh.map.width !== sh.mapSize.x * 2 ||
-        (this._shN = (this._shN ?? 0) + 1) >= (this.pacer.held ? 1 : this.q.shadowEvery);
+        (this._shN = (this._shN ?? 0) + 1) >= (this.pacer.held || G.zone?.quick ? 1 : this.q.shadowEvery); // at a run, a shadow that is a frame old jerks about under its owner
     if (due) {
       this._shN = 0;
       this._shE = e;
@@ -692,7 +693,7 @@ export class Gfx {
       this.pacer.pause();
       return;
     }
-    if (!this.pacer.frame(sec)) return;
+    if (!this.pacer.frame(sec, !!G.zone?.still)) return;
     if (this.pacer.tier !== G.quality) this.#useTier();
     else this.resize();
   }

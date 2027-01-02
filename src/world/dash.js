@@ -2,7 +2,7 @@
 // The road and its layouts are in dash/course.js, the rules in dash/rules.js, what is kept in dash/growth.js, the place in dash/build.js.
 // This file draws the rules: it moves Leo, the dragons (dash/dragons.js), the strays and the camera, and shows the cards.
 import * as THREE from 'three';
-import { G, clamp, damp, dampAngle, lerp, wait } from '../core/ctx.js';
+import { G, clamp, damp, dampAngle, lerp, smooth, wait } from '../core/ctx.js';
 import { calmMotion } from '../core/device.js';
 import { slip } from '../core/trouble.js';
 import { ENEMIES } from '../data/encounters.js';
@@ -15,7 +15,7 @@ import { mapCard } from '../ui/worldmap.js';
 import { albumCard, wardrobeCard, errandsCard } from '../ui/dashbook.js';
 import { Swipes } from '../ui/swipes.js';
 import { checkOwned, locked, sells } from '../core/edition.js';
-import { layOut, roadOf, ROADS, HOME, LANE, FINISH, START, GIFTS } from './dash/course.js';
+import { layOut, roadOf, ROADS, HOME, LANE, FINISH, START, GIFTS, GRAB } from './dash/course.js';
 import { Dash } from './dash/rules.js';
 import { isOpen, load, keep, friendship, settle, offers, choose } from './dash/growth.js';
 import { CAPES, SHELVES, worn, zeal, gotHome, hatOf } from './dash/wardrobe.js';
@@ -37,7 +37,13 @@ let extra = null;
 /** Which roads they may run now */
 const theirs = kept => id => isOpen(kept, id) && !shut(id);
 const _a = V(),
-  _b = V();
+  _b = V(),
+  _c = V(),
+  _d = V(),
+  _e = V(),
+  _f = V(),
+  UP = V(0, 1, 0),
+  TAU = Math.PI * 2;
 
 export class SkyRun extends Zone {
   id = 'dash';
@@ -47,6 +53,12 @@ export class SkyRun extends Zone {
   apart = true;
   /** and it has a Toast of its own */
   noToast = true;
+  /** Everything here goes by fast, so its shadows are drawn every frame */
+  quick = true;
+  /** While he runs, nothing about the picture is tried out */
+  get still() {
+    return this.run?.state === 'running';
+  }
   /** @type {*} Toast's mother at her nest, on the road that ends there */
   home = null;
   async build() {
@@ -335,12 +347,12 @@ export class SkyRun extends Zone {
       c.t = now;
       this.#at(n.glint.d, n.glint.off, n.glint.h, _a);
       snd('glint', _a, { pitch: 2 ** (SCALE[c.n] / 12), volume: 0.7 });
-      fx('glint', _a, { color: 0xffd25e });
+      fx('glint', _a, { color: 0xffd25e, scale: 0.55 }); // small, because it goes off over his back
     }
     if (n.what === 'hit' || n.what === 'fall' || n.what === 'caught') this.#hurt(n, P);
     if (n.what === 'saved') {
       snd('block', p);
-      fx('guard', _a.copy(p).setY(p.y + 1.1), { color: 0x8ff2ff });
+      fx('guard', _a.copy(p).setY(p.y + 1.1), { color: 0x8ff2ff, scale: 0.55 });
       shake(0.2, 0.2);
       this.#smash(n);
       this.hud.say('Saved!');
@@ -360,7 +372,7 @@ export class SkyRun extends Zone {
     if (n.what === 'smash') {
       this.toast.do('Fire', 0.9);
       snd('dragon_fire', p, { pitch: 1.7, volume: 0.7 });
-      this.#smash(n, 'ember');
+      this.#smash(n, 'fire_puff');
       shake(0.16, 0.15);
     }
     if (n.what === 'mark') {
@@ -373,6 +385,49 @@ export class SkyRun extends Zone {
         buzz(40);
       } else snd('crystal', _a, { volume: 0.5, pitch: 1.5 });
     }
+    if (n.what === 'snatch') {
+      this.mother.snatch(n);
+      this.hud.say('She is coming for you!');
+      buzz(30);
+    }
+    if (n.what === 'lunge') {
+      this.mother.lunge();
+      snd('toast_cheep', p);
+      shake(0.08, 0.3);
+    }
+    if (n.what === 'singed') {
+      this.mother.ouch();
+      this.toast.do('Fire', 0.6);
+      this.hud.say(`${this.home ? 'He' : 'She'} fears Toast's fire!`);
+    }
+    if (n.what === 'grab') {
+      snd('dragon_wing', p, { volume: 1, pitch: 0.7 });
+      buzz(80);
+      fx('dust', p, { scale: 1.2 });
+      this.hud.say('Swipe to break free!', 9); // until he is, or she lets go
+    }
+    if (n.what === 'wriggle') {
+      if (n.n > GRAB.wriggles) return;
+      // Toast does his part
+      this.toast.do('Fire', 0.5);
+      snd('toast_cheep', p);
+      this.toast.root.getWorldPosition(_a).y += 0.5;
+      fx('fire_puff', _a, { scale: 0.45 });
+      buzz(25);
+      if (n.n < GRAB.wriggles) return;
+      this.mother.ouch();
+      this.hud.say('She is letting go!');
+    }
+    if (n.what === 'dropped') {
+      this.mother.drop();
+      fx('land', p, { scale: 1.1 });
+      buzz(40);
+      if (n.free) this.toast.do('Cheer', 1.1);
+      const spare = this.run.hearts + this.run.ward + this.run.rescue;
+      this.hud.say(
+        n.free ? 'You got away from her!' : spare ? 'Stay on your feet!' : 'One more knock and she has you!',
+      );
+    }
     if (n.what === 'volley') {
       this.mother.volley(n.rows);
       this.hud.say('Dodge her fire!');
@@ -380,7 +435,7 @@ export class SkyRun extends Zone {
     }
     if (n.what === 'flame') {
       this.#at(n.row.d, (n.row.kinds.indexOf('flame') - 1) * LANE, 0.1, _a);
-      fx('ember', _a, { scale: 0.7 });
+      fx('ember', _a, { scale: 0.6, clean: true });
       snd('dragon_burst', _a);
       shake(0.07, 0.12);
     }
@@ -413,7 +468,7 @@ export class SkyRun extends Zone {
       const q = this.#pal(n.stray);
       snd('resonance_ready', p);
       buzz(20);
-      fx('levelup', q?.pos ?? p, { scale: 0.7 });
+      fx('levelup', q?.pos ?? p, { scale: 0.4 });
       q?.actor.play('Taunt', { loop: false });
       this.toast.do('Cheer', 1.2);
       snd('toast_cheep', p);
@@ -429,7 +484,7 @@ export class SkyRun extends Zone {
     const p = P.position;
     snd('hurt', p);
     buzz(n.what === 'caught' ? 120 : 50);
-    fx('hurt', _a.copy(p).setY(p.y + 1.1), { color: 0xff6b57 });
+    fx('hurt', _a.copy(p).setY(p.y + 1.1), { color: 0xff6b57, scale: 0.55 });
     shake(0.4, 0.3);
     G.gfx.hitStop(0.07);
     P.char.flash(0xff6b57, 1);
@@ -440,7 +495,10 @@ export class SkyRun extends Zone {
     snd('dragon_roar', this.mother.root.position, { volume: 0.7, pitch: 1.15 });
     const who = this.home ? 'He' : 'She';
     this.hud.say(
-      `${who} is ${gotHome(this.kept) && !this.home ? 'gaining on' : 'right behind'} you! Stay on your feet`,
+      // in a dive, or ahead of him spitting fire, she is not behind him yet
+      this.mother.dive
+        ? 'She got you! Stay on your feet'
+        : `${who} is ${gotHome(this.kept) && !this.home ? 'gaining on' : 'right behind'} you! Stay on your feet`,
     );
   }
   /** Lightning comes down in every lane it has marked */
@@ -456,7 +514,7 @@ export class SkyRun extends Zone {
         glow: 2,
         points: 15,
       });
-      fx('ember', p, { scale: 1.1 });
+      fx('ember', p, { scale: 0.9, clean: true });
       snd('volt', p, { volume: 0.9 });
     });
     snd('thunder', null, { volume: 0.7 });
@@ -475,8 +533,10 @@ export class SkyRun extends Zone {
     if (!n.row || n.row.mark === 'swoop') return;
     this.#at(n.row.d, (n.lane - 1) * 2.3, 0.7, _a);
     snd(n.row.kinds[n.lane] === 'bar' ? 'break_wood' : 'crumble_fall', _a);
-    fx(how, _a, { scale: 1.3 });
-    fx('dust', _a, { scale: 1.4 });
+    // small, for he runs on through it and is to be seen; and only what is made of something breaks
+    const solid = ['low', 'bar', 'wall', 'log', 'ball'].includes(n.row.kinds[n.lane]);
+    if (solid || how !== 'break_wood') fx(how, _a, { scale: 0.8 });
+    fx('dust', _a, { scale: 0.7 });
     this.hurdles.lay(this.run.rows);
   }
 
@@ -584,12 +644,13 @@ export class SkyRun extends Zone {
     P.root.position.copy(p);
     P.root.rotation.y = P.yaw;
     P.char.update(dt);
-    P.char.root.visible = !(R.safe > 0 && R.state === 'running' && Math.sin(G.time.now * 44) > 0.3);
+    // he glows for as long as nothing can hurt him again, and never goes out of sight
+    if (R.safe > 0 && R.state === 'running' && Math.sin(G.time.now * 22) > 0.3) P.char.flash(0xfff0d8, 0.35);
     P.blob.pos.copy(p).y = this.way.at(d).y + 0.02;
     P.blob.visible = !R.flying && !R.course.gaps.some(g => d > g.a && d < g.b);
     P.blob.r = 0.8;
     P.ringM.visible = false;
-    if (R.ram > 0 && R.h < 0.5 && G.time.frame % 4 === 0) fx('dust', p, { scale: 1.2 });
+    if (R.ram > 0 && R.h < 0.5 && G.time.frame % 4 === 0) fx('dust', p, { scale: 0.6 });
     this.mother.update(dt, R, d, this.after);
     this.home?.update(dt, R.state === 'done' ? this.after : 0, d);
     // at the nest he goes to his mother by himself
@@ -625,12 +686,37 @@ export class SkyRun extends Zone {
     } else if (R.roll <= 0 && R.slow <= 0.1) c.play('Running_A', { fade: 0.12, speed: Math.max(1.2, R.speed / 6.2) });
     return null;
   }
+  /** From behind him to in front of him or back, round him and never through him, so that he stays in the picture. k: 0..1. Changes the place and the look of the camera that are passed in. */
+  #round(k, d, from, pos, look) {
+    const o = this.#at(d, this.run.off, 0),
+      yaw = this.way.heading(d),
+      turn = q => {
+        const x = q.x - o.x,
+          z = q.z - o.z;
+        return { a: Math.atan2(x, z) - yaw, r: Math.hypot(x, z), y: q.y };
+      },
+      A = turn(from.pos),
+      B = turn(pos),
+      e = k * k * (6 - 8 * k + 3 * k * k); // behind him soon, so that left and right are what they seem, and settling slowly
+    // always past the same side of him, which is the one the camera stands on before a run
+    const side = q => ((q % TAU) + TAU) % TAU,
+      a = yaw + lerp(side(A.a), side(B.a), e),
+      r = lerp(A.r, B.r, e);
+    pos.set(o.x + Math.sin(a) * r, lerp(A.y, B.y, e) + Math.sin(Math.PI * e) * 0.6, o.z + Math.cos(a) * r);
+    // on the way round the eye is on him, and not on what lies ahead or behind
+    o.y += 1.3 + this.run.h;
+    const old = smooth(0.4, 0, e),
+      now = smooth(0.6, 1, e);
+    _c.copy(o).addScaledVector(_d.copy(from.look).sub(o), old);
+    look.copy(_c.addScaledVector(_d.copy(look).sub(o), now));
+  }
   #camera(P, dt, d) {
     const R = this.run,
       C = P.camera,
       W = this.view,
       tall = C.aspect < 0.9,
-      near = clamp((17 - R.behind) / 14);
+      near = clamp((17 - R.behind) / 14),
+      seen = R.state === 'done' && !this.home && this.after > 0.3; // from in front, a moment after he is through
     let pos, look, fov, k;
     if (this.trying) {
       // above the wardrobe's card: him from behind for a cape, and Toast's face for a hat
@@ -645,17 +731,11 @@ export class SkyRun extends Zone {
       look = this.#at(d - 3, tall ? 0.3 : 1.4, tall ? 1.9 : 1.6, _b);
       fov = tall ? 58 : 46;
       k = 30;
-    } else if (R.state === 'done' && this.home) {
-      // over his shoulder, at the nest and who comes down to it
-      pos = this.#at(d - 7.6, 0.7, lerp(4.6, 3, clamp(this.after / 2)), _a);
-      look = this.#at(FINISH + 31, 0.2, 3.4, _b);
-      fov = tall ? 56 : 42;
-      k = 5;
-    } else if (R.state === 'done') {
+    } else if (seen) {
       pos = this.#at(FINISH + 21, R.off * 0.7 + (tall ? -1.2 : -3.4), 2.6, _a);
       look = this.#at(FINISH + 5, R.off * 0.8, 1.9, _b);
       fov = tall ? 56 : 46;
-      k = 3.2;
+      k = 14;
     } else {
       const back = tall ? lerp(7.4, 11.6, near) : lerp(7.6, 11, near),
         up = tall ? lerp(5, 7.8, near) : lerp(4, 6.4, near);
@@ -664,14 +744,58 @@ export class SkyRun extends Zone {
       pos = this.#at(d - back, R.off * 0.62, up + (R.flying ? 0 : Math.max(0, R.h) * 0.18) + this.air * 0.8, _a);
       look = this.#at(d + (tall ? 6.5 : 7), R.off * 0.7, (tall ? 0.6 : 0.9) + this.air * 0.72, _b);
       fov = (tall ? 70 : 58) + (calmMotion() ? 0 : (R.speed / 15) * 4);
-      k = R.time < 1.1 ? 5 : 14;
+      k = 14;
+      if (R.state === 'done' && this.home) {
+        // and then over his shoulder, at the nest and who comes down to it
+        const go = smooth(0, 2, this.after);
+        pos.lerp(this.#at(d - 7.6, 0.3, lerp(4.6, 3, clamp(this.after / 2)), _c), go);
+        look.lerp(this.#at(FINISH + 31, 0.2, 3.4, _c), go);
+        fov = lerp(fov, tall ? 56 : 42, go);
+      }
     }
-    if (R.state === 'running' && this.pose.slide > 0) {
-      // down with him, for a better look at the slide
-      pos.y -= 1.7 * this.pose.slide;
-      look.y -= 0.5 * this.pose.slide;
+    // in her claws he is looked at from further back and from below, with her over him
+    const o = this.pose,
+      held = (o.held = dt ? damp(o.held ?? 0, (o.hold = damp(o.hold ?? 0, R.held ? 1 : 0, 8, dt)), 8, dt) : 0);
+    if (held > 0.001 && R.state === 'running') {
+      this.#at(d - 12.5, R.off * 0.4, 4.6, _c);
+      pos.lerp(_c, held);
+      look.y += 1.6 * held;
     }
-    if (W.cut || !dt) {
+    // Down with him, for a better look at the slide. Eased twice: the camera keeps its place on the road exactly, so a sudden start would be a jolt.
+    o.dip = dt ? damp(o.dip ?? 0, R.state === 'running' ? o.slide : 0, 11, dt) : 0;
+    o.dipped = dt ? damp(o.dipped ?? 0, o.dip, 11, dt) : 0;
+    pos.y -= 1.5 * o.dipped;
+    look.y -= 0.5 * o.dipped;
+    // as he sets off it goes round him. Past the finish there are an arch and trees in the way, so there it cuts.
+    const stage = R.state === 'ready' || this.trying ? 'ready' : seen ? 'done' : 'run';
+    if (stage !== W.stage && W.stage && (stage === 'done' || calmMotion())) W.cut = true;
+    else if (stage === 'run' && W.stage === 'ready' && !W.cut && dt)
+      W.turn = { t: 0, d, pos: W.pos.clone().sub(P.position), look: W.look.clone().sub(P.position), fov: W.fov };
+    W.stage = stage;
+    if (W.cut || stage === 'ready') W.turn = null;
+    const T = W.turn;
+    if (T) {
+      // what it turns away from goes along with him
+      T.t += dt;
+      const by = this.way.heading(d) - this.way.heading(T.d),
+        q = clamp(T.t / 1.2);
+      this.#round(
+        q,
+        d,
+        {
+          pos: _e.copy(T.pos).applyAxisAngle(UP, by).add(P.position),
+          look: _f.copy(T.look).applyAxisAngle(UP, by).add(P.position),
+        },
+        pos,
+        look,
+      );
+      fov = lerp(T.fov, fov, q);
+      W.pos.copy(pos);
+      W.look.copy(look);
+      W.fov = fov;
+      W.blend = 1;
+      if (q >= 1) W.turn = null;
+    } else if (W.cut || !dt) {
       W.pos.copy(pos);
       W.look.copy(look);
       W.fov = fov;
@@ -708,7 +832,7 @@ export class SkyRun extends Zone {
     if (won) {
       if (this.home) G.audio.music('ending', { fade: 1.5 });
       snd('puzzle_solved');
-      fx('levelup', P.position);
+      fx('levelup', P.position, { scale: 0.55 }); // he is to be seen in it
       this.toast.do('Cheer', 2.4);
     }
     const s = this.kept,
