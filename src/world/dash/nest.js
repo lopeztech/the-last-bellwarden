@@ -446,7 +446,7 @@ export class WardenChaser {
     if (this.busy > 0 && (this.busy -= dt) <= 0) this.actor.play('Idle');
     this.actor.update(dt);
   }
-  /** The fist hangs over the lane, falls on it just before Leo is there, stays while he goes past, and is drawn up again */
+  /** The fist hangs over the lane, falls on it just before Leo is there, and is drawn up again as he goes past */
   #strike(dt, R, d) {
     const g = this.grasp,
       m = this.arm;
@@ -454,12 +454,13 @@ export class WardenChaser {
     if (!g) return;
     g.t += dt;
     if (d > g.row.d - 2.6) g.down += dt;
-    // whoever did not get out of its way has been hit, and it is snatched up before he runs into it
-    if (d > g.row.d && Math.abs(R.off - g.off) < LANE * 0.7) g.hit = true;
-    if (g.hit) g.away = (g.away ?? 0) + dt;
-    if (['ready', 'done'].includes(R.state) || g.down > 1.7 || g.away > 0.5) this.grasp = null;
+    // It is snatched up at once when it has hit him, and otherwise as soon as he is past it: he may step straight back into
+    // that lane, and whoever watches comes through there after him.
+    if (d > g.row.d + 2 || (d > g.row.d && Math.abs(R.off - g.off) < LANE * 0.7)) g.gone = true;
+    if (g.gone) g.away = (g.away ?? 0) + dt;
+    if (['ready', 'done'].includes(R.state) || g.away > 0.5) this.grasp = null;
     const fall = clamp(g.down / 0.13),
-      up = Math.max(clamp((g.down - 0.95) / 0.7), Math.sqrt(clamp((g.away ?? 0) / 0.5))),
+      up = Math.sqrt(clamp((g.away ?? 0) / 0.5)),
       hang = lerp(15, 4.6, 1 - (1 - clamp(g.t / 0.5)) ** 3) + Math.sin(g.t * 9) * 0.12,
       at = g.row.d + 4.5,
       p = this.road.at(at, g.off, lerp(hang, 0, fall * fall) + 16 * up * up);

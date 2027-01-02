@@ -351,7 +351,7 @@ export class SkyRun extends Zone {
     if (n.what === 'hit' || n.what === 'fall' || n.what === 'caught') this.#hurt(n, P);
     if (n.what === 'saved') {
       snd('block', p);
-      fx('guard', _a.copy(p).setY(p.y + 1.1), { color: 0x8ff2ff });
+      fx('guard', _a.copy(p).setY(p.y + 1.1), { color: 0x8ff2ff, scale: 0.55 });
       shake(0.2, 0.2);
       this.#smash(n);
       this.hud.say('Saved!');
