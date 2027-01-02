@@ -8,10 +8,10 @@ const BEATS = {
       'Leo',
       "I'm not your mama. That's your mama.",
       'Maren',
-      "And she missed. Dragons don't miss, love.",
+      "And she let you go. Dragons don't let go, love.",
     ],
     ['Pell', "He's the colour of toast. He's called Toast.", 'Leo', "We're not keeping him."],
-    ['Leo', 'She had us. Right there. And she missed.', 'Maren', "Dragons don't miss, love."],
+    ['Leo', 'She had us. Right there. And she let go.', 'Maren', "Dragons don't let go, love."],
     ['Odile', "One dragon's egg, stolen. You are holding the evidence.", 'Leo', "It's asleep."],
     ['Sable', "Who'd steal an egg? Terrible person, probably.", 'Odile', 'You have gone red.'],
   ],
@@ -84,7 +84,7 @@ const COLD = [
   ['Leo', 'He had me. Then there was fire, and he let go.', 'Toast', 'Mama.'],
   ['Maren', 'His hands are cold, and that is all he has. Up you get.'],
   ['Toast', 'Dark man bad.', 'Leo', 'Dark man very bad.'],
-  ['Odile', 'You were nearly at the top.', 'Leo', 'You say that every time.'],
+  ['Odile', 'Next time you will reach the top.', 'Leo', 'You say that every time.'],
 ];
 const LOST = [
   ['Leo', 'Ow.', 'Toast', 'Mama!', 'Leo', "Don't cheer for her."],

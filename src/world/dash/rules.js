@@ -1,6 +1,22 @@
 // The rules of the Sky Run: lanes, jumping, rolling, knocks, the dragon behind and the strays ahead. Pure state, no drawing.
 import { clamp, damp } from '../../core/ctx.js';
-import { LANE, FINISH, START, LENGTH, GIFTS, giftOf, offOf, pace, WARN, REACH, SWOOP, VOLLEY, lift } from './course.js';
+import {
+  LANE,
+  FINISH,
+  START,
+  LENGTH,
+  GIFTS,
+  giftOf,
+  offOf,
+  pace,
+  WARN,
+  REACH,
+  SWOOP,
+  VOLLEY,
+  GRAB,
+  LUNGE,
+  lift,
+} from './course.js';
 import { COMPANY } from './company.js';
 
 const JUMP = 9.8,
@@ -12,7 +28,7 @@ const JUMP = 9.8,
   LOW = 0.72, // feet must be this high over a hurdle
   WIDE = 0.95; // how far from the middle of a lane its hurdle still touches
 /** How far behind him her nose is: out of sight, and at his heels */
-export const BEHIND = { far: 17, near: 3.2 };
+export const BEHIND = { far: 17, near: 3.2, lunge: 3.6 };
 const BREATH = 5;
 const NEAR = 9, // seconds she stays close after a knock
   MEND = [0, 40, 26, 16]; // seconds without a knock in which a broken shell grows back, for each step of Spare shell
@@ -70,12 +86,24 @@ export class Dash {
   behind = BEHIND.far;
   before = 0; // how far he had come on the stretches before this one
   passed = false;
+  coming = false; // whether she has set out to snatch him, which she does once
+  grabbed = false;
+  wriggles = 0; // how often he has swung about in her claws
+  surge = 0; // seconds she still snaps at his heels
+  singed = false; // whether Toast's fire is about to meet her there
+  /** Is she carrying him? */
+  get held() {
+    return this.flying && !!this.flight && this.flight === this.grab;
+  }
   did = { jump: 0, roll: 0, smash: 0, reach: 0, gap: 0, fly: 0 }; // for the errands
   news = [];
   /** course from layOut, ranks {upgrade: steps}, learned {side, jump, roll, log}. gift: knocks forgiven on top of those earned. bonds {stray: 0..3}: how good a friend each is. friend: the stray that runs along */
   constructor(course, ranks = {}, learned = {}, gift = 0, bonds = {}, friend = '') {
     const pal = COMPANY[friend] ?? {};
     this.course = course;
+    this.grab = course.grab && { ...course.grab }; // it ends sooner for who gets free
+    this.flights = this.grab ? [...course.road.flights, this.grab] : course.road.flights;
+    this.lunges = [...(course.lunges ?? [])];
     this.learned = learned;
     this.bonds = bonds;
     this.friend = friend;
@@ -104,7 +132,7 @@ export class Dash {
   }
   /** The flight he is on, or about to be lifted into */
   get flight() {
-    return this.course.road.flights.find(f => this.d > f.a - 0.6 && this.d < f.b);
+    return this.flights.find(f => this.d > f.a - 0.6 && this.d < f.b);
   }
   #gap(d = this.d) {
     return this.course.gaps.find(g => d > g.a && d < g.b);
@@ -115,13 +143,16 @@ export class Dash {
   /** 'left' | 'right' | 'jump' | 'roll'. Returns whether it was taken at once. */
   act(a) {
     if (this.state !== 'running' || (this.lesson && !this.#heeds(a))) return false;
+    const held = this.held;
+    if (held) this.#wriggle();
     if (a === 'left' || a === 'right') {
       const to = clamp(this.lane + (a === 'left' ? -1 : 1), 0, 2);
-      if (to === this.lane) return false;
+      if (to === this.lane) return held;
       this.lane = to;
       this.#tell('side');
       return true;
     }
+    if (held) return true;
     if (a === 'jump' && (this.grounded || (this.h > -0.5 && this.h <= 0 && this.#gap()))) {
       this.vy = JUMP;
       this.h = Math.max(this.h, 0.01);
@@ -140,6 +171,32 @@ export class Dash {
     this.wish = a;
     this.wishT = a === 'roll' ? 0.5 : BUFFER;
     return false;
+  }
+  /** Any swipe shakes her. The third gets him free, and then he comes down as soon as there is road under him. */
+  #wriggle() {
+    this.#tell('wriggle', { n: ++this.wriggles });
+    const g = this.grab;
+    if (this.wriggles !== GRAB.wriggles) return;
+    let b = Math.max(g.a + 16, this.d + 0.75 * this.speed);
+    const gap = this.course.gaps.find(q => b > q.a - GRAB.rest * this.speed && b < q.b + 2);
+    if (gap) b = gap.b + 2;
+    if (b > g.b - 3) return;
+    this.loose = { a: this.d, b, h: this.h };
+    g.b = b;
+    // the glints that hang in the air sink with him
+    for (const q of this.left) if (q.h > 1.5 && q.d > this.d && q.d < this.course.grab.b) q.h = this.#sink(q.d) + 0.9;
+  }
+  #sink(d) {
+    const { a, b, h } = this.loose,
+      k = clamp((d - a) / (b - a));
+    return h * (1 - k * k * (3 - 2 * k));
+  }
+  /** She catches up with him for a moment, and snaps */
+  #lunge() {
+    if (this.near > 0 || this.held) return;
+    this.surge = LUNGE.time;
+    this.singed = this.ram > 0;
+    this.#tell('lunge');
   }
   /** During a lesson only what it asks for counts. Returns whether that was it. */
   #heeds(a) {
@@ -171,6 +228,7 @@ export class Dash {
       // she does not reach into fire
       if (claws && (this.ram > 0 || this.lesson)) {
         r.aimed = r.struck = r.mark = null;
+        if (this.ram > 0) this.#lunge();
         return;
       }
       r.aimed = true;
@@ -193,6 +251,7 @@ export class Dash {
       // not into fire, and not while she is at his heels
       if (this.ram > 0 || this.near > 0 || this.lesson) {
         r.mark = null;
+        if (this.ram > 0) this.#lunge();
         return;
       }
       r.aimed = true;
@@ -222,7 +281,9 @@ export class Dash {
   }
   #tick(dt) {
     this.time += dt;
-    for (const k of ['near', 'safe', 'slow', 'magnet', 'ram', 'roll', 'wishT']) this[k] = Math.max(0, this[k] - dt);
+    for (const k of ['near', 'safe', 'slow', 'surge', 'roll', 'wishT']) this[k] = Math.max(0, this[k] - dt);
+    // what a creature does for him is not used up while she has him
+    if (!this.held) for (const k of ['magnet', 'ram']) this[k] = Math.max(0, this[k] - dt);
     this.d += this.speed * dt;
     const to = (this.lane - 1) * LANE,
       most = SLIDE * dt;
@@ -233,7 +294,13 @@ export class Dash {
       this.wish = null;
       this.act(w);
     }
-    this.behind = damp(this.behind, this.near > 0 ? BEHIND.near : BEHIND.far, this.near > 0 ? 3.4 : 0.9, dt);
+    const close = this.near > 0 || this.surge > 0;
+    this.behind = damp(
+      this.behind,
+      this.near > 0 ? BEHIND.near : close ? BEHIND.lunge + (this.course.road.home ? 1.9 : 0) : BEHIND.far,
+      close ? 3.4 : 0.9,
+      dt,
+    );
     // one shell at a time: two knocks close together are always dangerous
     if (this.ranks.heart && !this.hearts && this.near <= 0 && (this.mend += dt) >= MEND[this.ranks.heart]) {
       this.hearts = 1;
@@ -245,9 +312,29 @@ export class Dash {
       this.#tell('mended');
     }
     const { big } = this.course;
-    if (big && !this.big && this.d > big.d - 34 && !this.rows.some(r => r.mark === 'swoop' && r.aimed && !r.met)) {
+    if (
+      big &&
+      !this.big &&
+      !this.held &&
+      this.d > big.d - 34 &&
+      !this.rows.some(r => r.mark === 'swoop' && r.aimed && !r.met)
+    ) {
       this.big = true;
       this.#tell('big', { say: big.say });
+    }
+    if (this.d > this.lunges[0]) {
+      this.lunges.shift();
+      this.#lunge();
+    }
+    // by now she is near enough to be seen
+    if (this.singed && this.surge < LUNGE.time - 0.7) {
+      this.singed = false;
+      this.#tell('singed');
+    }
+    const { grab } = this;
+    if (grab && !this.coming && this.d > grab.a - this.speed * GRAB.warn) {
+      this.coming = this.grabbed = true;
+      this.#tell('snatch', { a: grab.a, b: grab.b });
     }
     // she needs a moment to get ahead of him and turn round
     const duel = this.rows.find(r => r.first && !r.called);
@@ -270,9 +357,9 @@ export class Dash {
   #air(dt) {
     const f = this.flight;
     if (f) {
-      if (!this.flying) this.#tell('fly');
+      if (!this.flying) this.#tell(f === this.grab ? 'grab' : 'fly');
       this.flying = true;
-      this.h = lift(f, this.d);
+      this.h = this.loose && f === this.grab ? this.#sink(this.d) : lift(f, this.d);
       this.vy = this.roll = 0;
       return;
     }
@@ -280,6 +367,13 @@ export class Dash {
       this.flying = false;
       this.h = 0;
       this.#tell('land');
+      if (this.grabbed) {
+        // who did not wriggle enough is set down with her right behind him
+        const free = this.wriggles >= GRAB.wriggles;
+        this.grabbed = false;
+        if (!free) this.near = Math.max(this.near, 2.5);
+        this.#tell('dropped', { free });
+      }
     }
     const gap = this.#gap();
     if (this.over && !gap) this.did.gap++;

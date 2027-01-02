@@ -256,6 +256,11 @@ function ash(n = 150) {
     }),
     o = new THREE.Points(g, m);
   m.onBeforeCompile = s => {
+    // round and soft, and gone before one is right in front of the camera
+    s.fragmentShader = s.fragmentShader.replace(
+      '#include <color_fragment>',
+      '#include <color_fragment>\n diffuseColor.a *= smoothstep(.5, .1, length(gl_PointCoord - .5)) * smoothstep(2., 7., 1. / gl_FragCoord.w);',
+    );
     s.uniforms.uTime = TIME;
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nuniform float uTime;')
@@ -329,7 +334,32 @@ class Home {
 }
 
 const NEAR = 2.6, // from the middle of him to his front, at the size he is drawn here
-  BIG = { far: 0.62, near: 0.44 };
+  BIG = { far: 0.62, near: 0.44 },
+  ASIDE = 2.7, // from the middle of the road to him, while he is at Leo's heels
+  WATCH = 9; // he is not seen further behind than this
+/** His fist and the arm it hangs on, from knuckles to far up in the dark. The knuckles are at the origin, and the arm leans to -z: away from whoever runs towards it, so that it never hangs between them and the camera. */
+function fist() {
+  const iron = [0x15101c, 0x4a4058],
+    block = (w, h, l, x, y, z, seed, c = iron) => stoneBlock(w, h, l, x, y, z, 0, ...c, seed, 0.16),
+    gs = [block(1.7, 1, 1.6, 0, 0.95, 0, 1), block(0.5, 0.6, 1, 0.95, 0.7, 0.2, 2)];
+  for (let i = 0; i < 4; i++) gs.push(block(0.42, 0.75, 0.62, -0.66 + i * 0.44, 0.38, 0.62, 3 + i));
+  for (let i = 0; i < 4; i++)
+    gs.push(tint(move(new THREE.ConeGeometry(0.15, 0.4, 5), -0.66 + i * 0.44, 1.5, 0.55), C.brass, C.brassHi));
+  const arm = [
+    tint(new THREE.CylinderGeometry(1.05, 0.9, 0.5, 10).translate(0, 0.25, 0), C.brass, C.brassHi, { seed: 7 }),
+    tint(new THREE.CylinderGeometry(0.85, 0.6, 13, 9, 4).translate(0, 7, 0), ...iron, { seed: 8, vary: 0.16 }),
+  ];
+  for (let i = 0; i < 4; i++)
+    arm.push(
+      tint(
+        new THREE.CylinderGeometry(0.86 + i * 0.05, 0.86 + i * 0.05, 0.3, 10).translate(0, 2.6 + i * 2.6, 0),
+        0x3a2a78,
+        0x8a6aff,
+        { seed: i },
+      ),
+    );
+  return merge([...gs, ...arm.map(g => g.rotateX(-0.5).translate(0, 1.4, 0))]);
+}
 /** The Hollow Warden, who takes the dragon's place behind them. It does what Chaser does, so that the run need not know which it is. */
 export class WardenChaser {
   constructor(zone) {
@@ -337,13 +367,20 @@ export class WardenChaser {
     this.actor = createActor('hollow_warden');
     this.root = new THREE.Group();
     this.root.add(this.actor.root);
-    zone.root.add(this.root);
+    this.arm = new THREE.Mesh(fist(), paint());
+    this.arm.castShadow = true;
+    this.arm.frustumCulled = false;
+    zone.root.add(this.root, this.arm);
     this.fresh();
   }
   fresh() {
+    this.arm.visible = false;
+    this.grasp = null;
     this.d = START - 9;
     this.size = BIG.far;
     this.off = 0;
+    this.side = 1;
+    this.under = 0;
     this.next = 3;
     this.busy = 0;
     this.actor.dissolve = 0;
@@ -353,10 +390,21 @@ export class WardenChaser {
     this.actor.play(clip, { loop: false });
     this.busy = seconds;
   }
-  /** His arm is long, and its shadow is longer */
-  reach() {
+  /** His arm is long: it comes down out of the dark on the lane that is marked */
+  reach(row) {
+    const lane = row.kinds.indexOf('reach');
+    this.grasp = { row, off: (lane - 1) * LANE, t: 0, down: 0 };
     this.act('Smash', 1.6);
     snd('dragon_roar', this.root.position, { volume: 0.5, pitch: 0.7 });
+  }
+  ouch() {
+    this.roar(0.5);
+  }
+  /** He catches up for a moment and strikes at their heels */
+  lunge() {
+    this.act('Smash', 1.6);
+    snd('crumble_fall', this.root.position, { volume: 0.8 });
+    snd('dragon_roar', this.root.position, { volume: 0.5, pitch: 0.6 });
   }
   roar(volume = 1) {
     this.act('Roar', 2);
@@ -375,8 +423,16 @@ export class WardenChaser {
     }
     this.d = R.state === 'ready' ? to : Math.max(this.d + clamp(to - this.d, -30 * dt, 30 * dt), d - 30);
     this.size = dt ? damp(this.size, size, 2.2, dt) : size;
-    this.off = damp(this.off, R.state === 'running' ? R.off * 0.6 : 0, 3, dt);
-    const p = this.road.at(this.d, this.off, lerp(0.1, 0.5, clamp((R.behind - 5) / 12)));
+    // He keeps to the side where Leo is not, because his fire would hide him. To change sides he goes down through the road
+    // and comes up again on the other one, and he comes up only once he is past whoever watches.
+    const run = R.state === 'running';
+    if (run) {
+      const side = Math.abs(R.off) > 0.5 ? -Math.sign(R.off) : this.side;
+      this.under = clamp(this.under + (side !== this.side || d - this.d > WATCH ? dt : -dt) / 0.22);
+      if (this.under === 1) this.side = side;
+    } else this.under = clamp(this.under - dt / 0.22);
+    this.off = run ? this.side * ASIDE : damp(this.off, R.state === 'caught' ? this.side * 2 : 0, 3, dt);
+    const p = this.road.at(this.d, this.off, lerp(0.1, 0.5, clamp((R.behind - 5) / 12)) - 4.5 * this.under ** 2);
     this.root.position.set(p.x, p.y, p.z);
     this.root.rotation.y = this.road.heading(this.d);
     this.root.scale.setScalar(this.size);
@@ -386,11 +442,34 @@ export class WardenChaser {
       this.act('Smash', 1.6);
       snd('crumble_fall', this.root.position, { volume: 0.6 });
     }
+    this.#strike(dt, R, d);
     if (this.busy > 0 && (this.busy -= dt) <= 0) this.actor.play('Idle');
     this.actor.update(dt);
   }
+  /** The fist hangs over the lane, falls on it just before Leo is there, and is drawn up again as he goes past */
+  #strike(dt, R, d) {
+    const g = this.grasp,
+      m = this.arm;
+    m.visible = !!g;
+    if (!g) return;
+    g.t += dt;
+    if (d > g.row.d - 2.6) g.down += dt;
+    // It is snatched up at once when it has hit him, and otherwise as soon as he is past it: he may step straight back into
+    // that lane, and whoever watches comes through there after him.
+    if (d > g.row.d + 2 || (d > g.row.d && Math.abs(R.off - g.off) < LANE * 0.7)) g.gone = true;
+    if (g.gone) g.away = (g.away ?? 0) + dt;
+    if (['ready', 'done'].includes(R.state) || g.away > 0.5) this.grasp = null;
+    const fall = clamp(g.down / 0.13),
+      up = Math.sqrt(clamp((g.away ?? 0) / 0.5)),
+      hang = lerp(15, 4.6, 1 - (1 - clamp(g.t / 0.5)) ** 3) + Math.sin(g.t * 9) * 0.12,
+      at = g.row.d + 4.5,
+      p = this.road.at(at, g.off, lerp(hang, 0, fall * fall) + 16 * up * up);
+    m.position.set(p.x, p.y, p.z);
+    m.rotation.set(0, this.road.heading(at) + Math.PI, 0);
+  }
   dispose() {
     this.actor.dispose?.();
+    this.arm.geometry.dispose();
   }
 }
 

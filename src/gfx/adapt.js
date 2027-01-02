@@ -68,8 +68,9 @@ export class Pacer {
   get scale() {
     return SCALES[this.step];
   }
-  /** sec: length of the last frame. Returns true when tier or scale changed. */
-  frame(sec) {
+  /** sec: length of the last frame. still: this is no moment to try for more, because every change costs a hitch. Returns true when tier or scale changed. */
+  frame(sec, still = false) {
+    this.still = still;
     if (this.stopped) return false;
     if (sec > 0.5) {
       this.pause();
@@ -138,7 +139,7 @@ export class Pacer {
     }
     this.useless = 0;
     if (this.saver) return false;
-    if ((this.heldFor += WINDOW) >= this.retry) {
+    if ((this.heldFor += WINDOW) >= this.retry && !this.still) {
       this.held = false;
       this.probe = true;
       this.pause();
@@ -169,7 +170,7 @@ export class Pacer {
         this.good = 0;
         return false;
       }
-      if ((this.good += WINDOW) < this.wait) return false;
+      if ((this.good += WINDOW) < this.wait || this.still) return false;
       this.good = 0;
       this.step--;
       this.raised = 4;
