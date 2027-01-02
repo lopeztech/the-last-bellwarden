@@ -651,8 +651,8 @@ export const SFX = {
     rev: 0.25,
     make: R =>
       mk(0.75, b => {
-        chime(b, R, { n: 86, amp: 0.6, t: 0.7 });
-        chime(b, R, { at: 0.045, n: 93, amp: 0.42, t: 0.7 });
+        chime(b, R, { n: 74, amp: 0.6, t: 0.7 });
+        chime(b, R, { at: 0.045, n: 81, amp: 0.42, t: 0.7 });
         noise(b, SR, R, { dur: 0.02, f: 5000, q: 1, env: perc(0.0006, 0.003), amp: 0.15 });
       }),
   },

@@ -9,6 +9,7 @@ import { createActor } from '../actors/character.js';
 import { hat } from '../actors/hats.js';
 import { strayName } from '../data/strays.js';
 import { FINISH, START, GIFTS, ROADS, HOME } from '../world/dash/course.js';
+import { GIFT_PICTURES } from './gifts.js';
 import { UPGRADES } from '../world/dash/rules.js';
 import { isOpen, wanting, cost, MEDALS, medalsOf, PAGE, starsOf } from '../world/dash/growth.js';
 import { canBuy, gotHome, stageOf, sizeOf, worn, HATS, hatOf, hasAll } from '../world/dash/wardrobe.js';
@@ -26,10 +27,10 @@ const LESSONS = {
   ball: ['left right', 'Snowball! Get out of its way', 'Snowball! Get out of its way'],
   wave: ['up', 'Fire! Jump over it', 'Fire! Jump over it'],
   swoop: ['down', 'She dives! Swipe down and stay down', 'She dives! Press down and stay down'],
+  flame: ['left right', 'Her fire! Change lanes', 'Her fire! Change lanes'],
   reach: ['left right', 'Her claws! Change lanes', 'Her claws! Change lanes'],
   strike: ['left right', 'Lightning! Leave the ring', 'Lightning! Leave the ring'],
 };
-const MARKS = { hands: 'fist', ear: 'run', heart: 'heart', friends: 'feather', eyes: 'glint', nose: 'needle' };
 export const times = n => (n === 1 ? 'once more' : `${n} more times`);
 export const far = n => Math.floor(n).toLocaleString('en');
 /** One line on what to run for: the next road, if there is one still shut */
@@ -362,7 +363,8 @@ export const resultCard = ({ run, kept, closer, further, given, full, page, erra
     if (!offers.length) return again();
     box.classList.add('choosing');
     foot.append(
-      h('h3', 'Toast has grown. Choose one'),
+      h('h3', 'Toast has grown!'),
+      h('p.dask', 'Pick what he learns. You keep it for every run.'),
       ...offers.map(k =>
         h(
           'button.dpick',
@@ -378,11 +380,19 @@ export const resultCard = ({ run, kept, closer, further, given, full, page, erra
               box.scrollTop = 0;
             },
           },
-          h('span.dmark', { html: icon(MARKS[k]) }),
-          h('span', h('b', UPGRADES[k].name), h('small', UPGRADES[k].text)),
+          h('img', { src: GIFT_PICTURES[k], alt: '' }),
           h(
-            'span.dpips',
-            ...Array.from({ length: UPGRADES[k].most }, (_, i) => h(i < (kept.ranks[k] ?? 0) ? 'i.on' : 'i')),
+            'span',
+            h('b', UPGRADES[k].name),
+            h('small', UPGRADES[k].text),
+            h(
+              'span.dpips',
+              { role: 'img', 'aria-label': `Step ${(kept.ranks[k] ?? 0) + 1} of ${UPGRADES[k].most}` },
+              // what he has, the one this would add, and what is still to come
+              ...Array.from({ length: UPGRADES[k].most }, (_, i) =>
+                h(i < (kept.ranks[k] ?? 0) ? 'i.on' : i === (kept.ranks[k] ?? 0) ? 'i.next' : 'i'),
+              ),
+            ),
           ),
         ),
       ),

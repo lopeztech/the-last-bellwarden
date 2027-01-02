@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { notesFor, RUN_SFX, SFX_ALIAS } from '../../src/audio/index.js';
 import { songKeys } from '../../src/audio/player.js';
+import { compile } from '../../src/audio/theory.js';
 import { SFX, SPOTS } from '../../src/audio/sfxdefs.js';
 import { SONGS } from '../../src/audio/songs.js';
 
@@ -46,4 +47,16 @@ test('every sound the game asks for by name exists', () => {
       if (!(id in SFX || id in SPOTS || id in SFX_ALIAS || own.has(id))) lost.push(`${f}: ${id}`);
   }
   assert.deepEqual(lost, []);
+});
+test('no part of the music in the running level is shrill', () => {
+  for (const id of ['title', 'skystair', 'field', 'dungeon', 'battle', 'boss', 'village', 'ending']) {
+    const { events, chans } = compile(SONGS[id]),
+      parts = {};
+    for (const { ch, m, d } of events) if (m > 0) (parts[ch] ??= []).push([m, d]);
+    for (const [ch, notes] of Object.entries(parts)) {
+      const mean = notes.reduce((a, [m, d]) => a + m * d, 0) / notes.reduce((a, [, d]) => a + d, 0);
+      assert.ok(mean <= 78.5, `${id}: the ${chans[ch].i} lies around note ${mean.toFixed(0)}`);
+      assert.ok(Math.max(...notes.map(([m]) => m)) <= 88, `${id}: the ${chans[ch].i} goes too high`);
+    }
+  }
 });

@@ -269,6 +269,16 @@ SHAPES.reach = () => {
     tint(move(new THREE.BoxGeometry(2, 0.03, PIECE), 0, 0.06, 0), 0x3a1020, 0x3a1020, { vary: 0 }),
   ]);
 };
+/** Where her fire is about to land: a ring, and in it what it will be like */
+SHAPES.flame = () =>
+  merge([
+    tint(new THREE.RingGeometry(0.82, 1.02, 28).rotateX(-Math.PI / 2).translate(0, 0.09, 0), 0xffffff),
+    tint(new THREE.CircleGeometry(0.8, 24).rotateX(-Math.PI / 2).translate(0, 0.07, 0), 0x5a1608, 0x5a1608, {
+      vary: 0,
+    }),
+    tint(new THREE.RingGeometry(0.28, 0.4, 20).rotateX(-Math.PI / 2).translate(0, 0.1, 0), 0xffffff),
+  ]);
+const GLOWS = ['reach', 'flame'];
 const reachPaint = () =>
   new THREE.MeshBasicMaterial({
     color: new THREE.Color(3.2, 0.75, 0.4),
@@ -304,8 +314,12 @@ export function hurdles(zone, road, shapes = SHAPES, paints = {}) {
   const parts = {},
     { spot, stand } = placing(road);
   for (const [k, f] of Object.entries(shapes)) {
-    const m = (parts[k] = new THREE.InstancedMesh(f(), (k === 'reach' ? reachPaint : paints[k])?.() ?? paint(), 160));
-    m.castShadow = m.receiveShadow = !paints[k] && k !== 'reach';
+    const m = (parts[k] = new THREE.InstancedMesh(
+      f(),
+      (GLOWS.includes(k) ? reachPaint : paints[k])?.() ?? paint(),
+      160,
+    ));
+    m.castShadow = m.receiveShadow = !paints[k] && !GLOWS.includes(k);
     m.frustumCulled = false;
     m.count = 0;
     zone.root.add(m);
@@ -345,9 +359,9 @@ export function hurdles(zone, road, shapes = SHAPES, paints = {}) {
             }
             if (k === 'wave')
               return parts[k].setMatrixAt(n[k]++, stand(r.d + Math.max(0, r.d - d) * RUSH, (i - 1) * LANE));
-            if (!['log', 'blade', 'strike'].includes(k))
+            if (!['log', 'blade', 'strike', 'flame'].includes(k))
               return parts[k].setMatrixAt(n[k]++, stand(r.d, (i - 1) * LANE));
-            if (k === 'strike') {
+            if (k === 'strike' || k === 'flame') {
               const s = 1 - 0.3 * clamp((r.d - d) / WARN);
               return parts[k].setMatrixAt(n[k]++, stand(r.d, (i - 1) * LANE).scale(_s.setScalar(s)));
             }

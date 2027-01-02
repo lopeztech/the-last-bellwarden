@@ -110,6 +110,11 @@ const mixP = (o, a, b, t) => {
   }
   return o;
 };
+const holdsLight = o => {
+  let any = false;
+  o.traverse(c => (any ||= !!c.isLight));
+  return any;
+};
 const seen = new WeakSet(),
   _bs = new THREE.Sphere(),
   _c3 = new THREE.Vector3(),
@@ -269,8 +274,14 @@ export class Gfx {
   /** draw everything once, unculled and unseen, so shadow variants, buffers and textures are all on the GPU before the wipe opens */
   #prime(scene, camera) {
     if (!this.post.wipe.full) return;
-    const off = [];
+    const off = [],
+      hidden = [];
     scene.traverse(o => {
+      // what is hidden now, such as a flame, would hold a frame up when it first shows. Lights stay as they are: every shader depends on how many there are.
+      if (!o.visible && !holdsLight(o)) {
+        o.visible = true;
+        hidden.push(o);
+      }
       if (o.frustumCulled && (o.isMesh || o.isPoints)) {
         o.frustumCulled = false;
         off.push(o);
@@ -290,6 +301,7 @@ export class Gfx {
     } finally {
       r.setRenderTarget(t);
       for (const o of off) o.frustumCulled = true;
+      for (const o of hidden) o.visible = false;
     }
   }
   /** Blend the live scene to another preset */

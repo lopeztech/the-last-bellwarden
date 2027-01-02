@@ -1027,6 +1027,23 @@ check(
     await simUntil(page, `document.querySelector('.dpick')`, { limit: 6, what: 'the choice of an upgrade' });
     await sim(page, 0.5);
     await reach('the result card');
+    const picks = await page.evaluate(async () => {
+      const all = [...document.querySelectorAll('.dpick')];
+      await Promise.all(all.map(p => p.querySelector('img').decode()));
+      return all.map(p => {
+        const i = p.querySelector('img'),
+          r = i.getBoundingClientRect();
+        return { src: i.src, wide: r.width, high: r.height, pips: p.querySelectorAll('.dpips .next').length };
+      });
+    });
+    assert(
+      picks.length === 3 && new Set(picks.map(p => p.src)).size === 3,
+      'each choice needs a picture of its own, so that nobody has to read to tell them apart',
+    );
+    assert(
+      picks.every(p => p.wide >= 90 && p.high >= 70 && p.pips === 1),
+      `the pictures are too small: ${JSON.stringify(picks.map(p => [p.wide, p.high, p.pips]))}`,
+    );
     await still(page, 'run-card');
     await F.tap('.dpick');
     await reach('the result card after choosing');
@@ -1536,6 +1553,32 @@ check('explore the Sky Run with keys, over and over, without piling up memory', 
     );
   }
   assert(memory[2] <= memory[0] * 1.1 + 5, `geometries over three runs: ${memory}`);
+  page.doing = 'getting the next run ready under cover';
+  await runOn(page, `R.state !== 'running'`);
+  await simUntil(page, `document.querySelector('.dcard .btn, .dpick')`, { limit: 8, what: 'the card' });
+  await sim(page, 0.4);
+  const late = await page.evaluate(async () => {
+    document.querySelector('.dpick')?.click();
+    await G.sim(0.3);
+    const before = G.zone.run;
+    G.manual = false; // as a player has it
+    [...document.querySelectorAll('.dcard .btn')].find(b => b.textContent === 'Run again').click();
+    for (let i = 0; i < 300 && (G.zone.run === before || G.flow.busy || G.mode !== 'field'); i++)
+      await new Promise(r => setTimeout(r, 100));
+    G.manual = true;
+    G.draw();
+    const { memory, programs } = G.gfx.renderer.info,
+      was = [memory.geometries, programs.length];
+    // everything that can turn up during the run is shown at once: nothing may have to be made ready only now
+    for (const o of [...G.zone.pals.map(p => p.root), G.zone.mother.root, ...G.zone.mother.balls.map(b => b.mesh)])
+      o.traverse(c => {
+        c.visible = true;
+        c.frustumCulled = false;
+      });
+    G.draw();
+    return [memory.geometries - was[0], programs.length - was[1]];
+  });
+  assert(!late[0] && !late[1], `shapes and shaders left to make ready in the middle of a run: ${late}`);
 });
 
 check('explore how each kind of foe comes at Leo', async page => {
@@ -2463,6 +2506,37 @@ check(
     await sim(page, 0.2);
     const built = await page.evaluate(() => G.zone.pals.length);
     assert(built === 4, `the friend and the three ahead should be ready before the run, not ${built}`);
+    page.doing = 'her fire from ahead';
+    const fire = await page.evaluate(async () => {
+      const { helm } = await import('/tools/test/dashbot.mjs'),
+        z = G.zone,
+        first = z.run.rows.find(r => r.first),
+        last = z.run.rows.find(r => r.last),
+        seen = { shown: 0, faces: 0, ball: 0, hurt: 0 },
+        v = new THREE.Vector3(),
+        frame = async () => {
+          helm(z.run);
+          await G.sim(1 / 30);
+        };
+      for (let i = 0; i < 900 && !first.aimed; i++) await frame();
+      const knocks = z.run.knocks + z.run.saves;
+      for (let i = 0; i < 300 && !last.struck; i++) {
+        await frame();
+        v.copy(z.mother.root.position).project(G.camera);
+        if (v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1) seen.shown++;
+        z.mother.root.getWorldDirection(v);
+        if (v.dot(G.camera.getWorldDirection(new THREE.Vector3())) < -0.7) seen.faces++;
+        if (z.mother.balls.some(b => b.mesh.visible && b.row)) seen.ball++;
+      }
+      seen.hurt = z.run.knocks + z.run.saves - knocks;
+      return { ...seen, all: last.struck === true };
+    });
+    assert(
+      fire.all && fire.shown > 20 && fire.faces > 20 && fire.ball > 20 && !fire.hurt,
+      `she should be seen ahead of him, facing him and spitting: ${JSON.stringify(fire)}`,
+    );
+    await still(page, 'fire-ahead');
+    page.doing = 'her claws';
     const claws = await page.evaluate(async () => {
       const { helm } = await import('/tools/test/dashbot.mjs'),
         z = G.zone,
@@ -2515,6 +2589,23 @@ check(
       `she should come down over his head from high up: ${JSON.stringify(swoop)}`,
     );
     await still(page, 'swoop');
+    page.doing = 'how she flies beside them';
+    const beside = await page.evaluate(async () => {
+      const { helm } = await import('/tools/test/dashbot.mjs'),
+        z = G.zone,
+        v = new THREE.Vector3();
+      for (let i = 0; i < 1200 && z.run.state === 'running'; i++) {
+        helm(z.run);
+        z.run.near = 0;
+        await G.sim(1 / 30);
+        const D = z.mother.dive;
+        v.copy(z.mother.root.position).project(G.camera);
+        if (D?.spat && v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1) return true;
+      }
+      return false;
+    });
+    assert(beside, 'between her attacks she should come up beside them, where she can be seen');
+    await still(page, 'beside');
     await runOn(page, `R.state !== 'running'`);
     await simUntil(page, `document.querySelector('.dresult')`, { what: 'the result' });
     await sim(page, 0.5);

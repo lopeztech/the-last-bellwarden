@@ -26,7 +26,7 @@ import { hurdles, glintSwarm, planks } from './dash/build.js';
 import { PLACES } from './dash/places.js';
 import { Chaser, Toast } from './dash/dragons.js';
 
-const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24]; // the climb of a chain of glints
+const SCALE = [0, 2, 4, 7, 9, 12]; // the climb of a chain of glints
 /** Has the one payment been made, where there is a shop? */
 const bought = () => sells() && !shut(HOME.id);
 /** A short buzz in the hand, where the device can */
@@ -366,11 +366,28 @@ export class SkyRun extends Zone {
     if (n.what === 'mark') {
       this.#at(n.row.d, (n.row.kinds.findIndex(Boolean) - 1) * LANE, 0.3, _a);
       if (n.row.mark === 'reach') this.mother.reach(n.row);
+      else if (n.row.mark === 'flame') this.mother.spit(n.row);
       else if (n.row.mark === 'swoop') {
         this.mother.swoop(n.row);
         this.hud.say('She dives! Get down!');
         buzz(40);
       } else snd('crystal', _a, { volume: 0.5, pitch: 1.5 });
+    }
+    if (n.what === 'volley') {
+      this.mother.volley(n.rows);
+      this.hud.say('Dodge her fire!');
+      buzz(40);
+    }
+    if (n.what === 'flame') {
+      this.#at(n.row.d, (n.row.kinds.indexOf('flame') - 1) * LANE, 0.1, _a);
+      fx('ember', _a, { scale: 0.7 });
+      snd('dragon_burst', _a);
+      shake(0.07, 0.12);
+    }
+    if (n.what === 'dodged') {
+      snd('toast_cheep', p);
+      this.toast.do('Cheer', 1.1);
+      this.hud.say('Nice dodging!');
     }
     if (n.what === 'under') {
       snd('toast_cheep', p);
@@ -725,7 +742,8 @@ export class SkyRun extends Zone {
     if (extra && (extra.kind === 'long' || extra.day.date !== dayOf())) return this.#extra(extra.kind);
     await G.gfx.cover('iris', 0.25);
     this.#fresh();
-    await wait(0.05);
+    // the creatures of the next run are made ready for the screen while it is covered, or each would hold the run up as it appears
+    await Promise.race([G.gfx.warm(), wait(4)]);
     await G.gfx.uncover('iris', 0.3);
     return null;
   }
