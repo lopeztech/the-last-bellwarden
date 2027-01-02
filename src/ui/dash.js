@@ -13,9 +13,8 @@ import { GIFT_PICTURES } from './gifts.js';
 import { UPGRADES } from '../world/dash/rules.js';
 import { isOpen, wanting, cost, MEDALS, medalsOf, PAGE, starsOf } from '../world/dash/growth.js';
 import { canBuy, gotHome, stageOf, sizeOf, worn, HATS, hatOf, hasAll } from '../world/dash/wardrobe.js';
-import { extrasOpen, TWISTS, PRESENT } from '../world/dash/extras.js';
+import { extrasOpen, TWISTS } from '../world/dash/extras.js';
 import { errandsDone, THANKS } from '../world/dash/errands.js';
-import { comes } from '../world/dash/company.js';
 import { tale, longTale } from '../world/dash/tales.js';
 
 const LESSONS = {
@@ -46,7 +45,7 @@ const next = (kept, way, { kind, twist, date }) => {
 const hand = () => device() === 'touch';
 
 export class DashHud {
-  /** pages: what the ready screen leads to, {map, album, errands, wardrobe, day} */
+  /** pages: what the ready screen leads to, {map, pack} */
   constructor({ way, onPause, pages }) {
     this.way = way;
     this.pages = pages;
@@ -81,6 +80,8 @@ export class DashHud {
       s.className = '';
       s.style.left = `${(run.strays[i].d / FINISH) * 100}%`;
     }
+    const waits = day && extrasOpen(kept) && !(kept.day.date === day.date && kept.day.done);
+    // one thing to do here, which is to run. All the rest is behind two small buttons in the corners.
     this.open.replaceChildren(
       kept.runs && !run.course.kind ? h('p.dwhich', `Road ${ROADS.indexOf(this.way) + 1} of ${ROADS.length}`) : '',
       h(
@@ -91,36 +92,23 @@ export class DashHud {
         'p',
         kept.runs ? next(kept, this.way, run.course) : 'There is a baby dragon on your head. Here comes its mother.',
       ),
-      comes(kept) ? h('p.dwith', `${strayName(comes(kept))} runs with you`) : '',
-      h('b', hand() ? 'Tap to run' : 'Press Space to run'),
-      day && extrasOpen(kept) && !(kept.day.date === day.date && kept.day.done)
-        ? h(
-            'button.dtoday',
-            { onclick: this.pages.day },
-            h('b', `Today: ${day.road.name}`),
-            h('small', `${TWISTS[day.twist].text} ${PRESENT} glints and a stamp.`),
-          )
-        : '',
-      kept.runs
-        ? h(
-            'div.dpages',
-            this.#page('map', 'map', 'Map'),
-            this.#page('album', 'feather', 'Creatures'),
-            this.#page('errands', 'quest', 'Errands'),
-            this.#page('wardrobe', 'armor', 'Wardrobe', canBuy(kept)),
-          )
-        : '',
+      h(
+        'div.dstart',
+        kept.runs ? this.#page('map', 'map', 'Map', waits) : '',
+        h('b', hand() ? 'Tap to run' : 'Press Space to run'),
+        kept.runs ? this.#page('pack', 'pack', 'Backpack', canBuy(kept)) : '',
+      ),
     );
     this.open.classList.add('on');
     this.count.textContent = '0';
     this.most.textContent = run.course.kind === 'long' ? '' : `/${run.there}`;
   }
+  /** fresh: there is something new behind it */
   #page(id, mark, name, fresh) {
     return h(
       `button.d${id}` + (fresh ? '.fresh' : ''),
-      { onclick: this.pages[id] },
+      { 'aria-label': name, onclick: this.pages[id] },
       h('span', { html: icon(mark) }),
-      name,
     );
   }
   go() {
@@ -187,8 +175,8 @@ export class DashHud {
   }
 }
 
-/** Shows a card over the run and resolves to what was pressed */
-export function card(build, { back } = /** @type {{ back?: string }} */ ({})) {
+/** Shows a card over the run and resolves to what was pressed. first: what is marked when it opens, if not the first button */
+export function card(build, { back, first } = /** @type {{ back?: string, first?: string }} */ ({})) {
   return new Promise(done => {
     const was = G.mode;
     G.mode = 'menu';
@@ -207,7 +195,7 @@ export function card(build, { back } = /** @type {{ back?: string }} */ ({})) {
       el = h('div.confirm', box);
     build(box, end, () => L?.nav.first());
     L = G.ui.push(el, { onCancel: back !== undefined && (() => end(back)) });
-    L.nav.first();
+    L.nav.first(first);
   });
 }
 export const button = (label, f, cls = '') => h('button.btn' + cls, { nav: true, onclick: f }, label);

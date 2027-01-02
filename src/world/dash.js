@@ -12,7 +12,7 @@ import { snd, fx, shake, solidBox, sys, V } from '../actors/field/common.js';
 import { Zone } from './zone.js';
 import { DashHud, pauseCard, resultCard } from '../ui/dash.js';
 import { mapCard } from '../ui/worldmap.js';
-import { albumCard, wardrobeCard, errandsCard } from '../ui/dashbook.js';
+import { albumCard, packCard, wardrobeCard, errandsCard } from '../ui/dashbook.js';
 import { Swipes } from '../ui/swipes.js';
 import { checkOwned, locked, sells } from '../core/edition.js';
 import { layOut, roadOf, ROADS, HOME, LANE, FINISH, START, GIFTS, GRAB } from './dash/course.js';
@@ -90,10 +90,7 @@ export class SkyRun extends Zone {
       onPause: () => this.pause(),
       pages: {
         map: () => this.map(),
-        album: () => this.#page(() => albumCard({ kept: this.kept })),
-        errands: () => this.#page(() => errandsCard({ kept: this.kept, has: theirs(this.kept) })),
-        day: () => this.#today(),
-        wardrobe: () => this.#page(() => this.#wardrobe()),
+        pack: () => this.#page(() => this.#pack()),
       },
     });
     this.swipes = new Swipes(a => this.#act(a));
@@ -209,6 +206,17 @@ export class SkyRun extends Zone {
     keep(this.kept);
     this.#fresh();
   }
+  /** What Leo carries: the album, the errands and the wardrobe. Each leads back to it. */
+  async #pack() {
+    for (;;) {
+      const to = await packCard({ kept: this.kept, has: theirs(this.kept) });
+      if (to === 'album') await albumCard({ kept: this.kept });
+      else if (to === 'errands') await errandsCard({ kept: this.kept, has: theirs(this.kept) });
+      else if (to === 'wardrobe') await this.#wardrobe();
+      else if (to === 'leave') return this.leave();
+      else return null;
+    }
+  }
   /** Leo and Toast are in plain sight above the card, so what is tried on is shown on them */
   async #wardrobe() {
     const look = shelf => {
@@ -253,10 +261,6 @@ export class SkyRun extends Zone {
       keep(this.kept);
       to = await mapCard({ kept: this.kept, here, day: today(this.kept, shut) });
     }
-    if (to === 'leave') {
-      this.leave();
-      return true;
-    }
     if (to === 'long' || to === 'day') return this.#extra(to);
     if (!to || (to === this.way.id && !extra)) return false;
     return this.#goTo(to);
@@ -274,13 +278,6 @@ export class SkyRun extends Zone {
     keep(this.kept);
     await G.flow.goto('dash', 'start', { cover: 'iris' });
     return true;
-  }
-  /** From the ready screen straight onto Today's Road */
-  async #today() {
-    if (G.mode !== 'field' || this.run.state !== 'ready' || G.flow.busy) return;
-    pin(this.kept, today(this.kept, shut));
-    keep(this.kept);
-    await this.#extra('day');
   }
   async #extra(kind) {
     extra = kind === 'long' ? { kind, turn: this.kept.long.tries ?? 0, n: 0 } : { kind, day: today(this.kept, shut) };
