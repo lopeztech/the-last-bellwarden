@@ -1,6 +1,21 @@
 // The rules of the Sky Run: lanes, jumping, rolling, knocks, the dragon behind and the strays ahead. Pure state, no drawing.
 import { clamp, damp } from '../../core/ctx.js';
-import { LANE, FINISH, START, LENGTH, GIFTS, giftOf, offOf, pace, WARN, REACH, SWOOP, VOLLEY, lift } from './course.js';
+import {
+  LANE,
+  FINISH,
+  START,
+  LENGTH,
+  GIFTS,
+  giftOf,
+  offOf,
+  pace,
+  WARN,
+  REACH,
+  SWOOP,
+  VOLLEY,
+  GRAB,
+  lift,
+} from './course.js';
 import { COMPANY } from './company.js';
 
 const JUMP = 9.8,
@@ -70,12 +85,20 @@ export class Dash {
   behind = BEHIND.far;
   before = 0; // how far he had come on the stretches before this one
   passed = false;
+  coming = false; // whether she has set out to snatch him, which she does once
+  grabbed = false;
+  wriggles = 0; // how often he has swung about in her claws
+  /** Is she carrying him? */
+  get held() {
+    return this.flying && this.flight === this.course.grab;
+  }
   did = { jump: 0, roll: 0, smash: 0, reach: 0, gap: 0, fly: 0 }; // for the errands
   news = [];
   /** course from layOut, ranks {upgrade: steps}, learned {side, jump, roll, log}. gift: knocks forgiven on top of those earned. bonds {stray: 0..3}: how good a friend each is. friend: the stray that runs along */
   constructor(course, ranks = {}, learned = {}, gift = 0, bonds = {}, friend = '') {
     const pal = COMPANY[friend] ?? {};
     this.course = course;
+    this.flights = course.grab ? [...course.road.flights, course.grab] : course.road.flights;
     this.learned = learned;
     this.bonds = bonds;
     this.friend = friend;
@@ -104,7 +127,7 @@ export class Dash {
   }
   /** The flight he is on, or about to be lifted into */
   get flight() {
-    return this.course.road.flights.find(f => this.d > f.a - 0.6 && this.d < f.b);
+    return this.flights.find(f => this.d > f.a - 0.6 && this.d < f.b);
   }
   #gap(d = this.d) {
     return this.course.gaps.find(g => d > g.a && d < g.b);
@@ -116,6 +139,7 @@ export class Dash {
   act(a) {
     if (this.state !== 'running' || (this.lesson && !this.#heeds(a))) return false;
     if (a === 'left' || a === 'right') {
+      if (this.held) this.#tell('wriggle', { n: ++this.wriggles });
       const to = clamp(this.lane + (a === 'left' ? -1 : 1), 0, 2);
       if (to === this.lane) return false;
       this.lane = to;
@@ -245,9 +269,14 @@ export class Dash {
       this.#tell('mended');
     }
     const { big } = this.course;
-    if (big && !this.big && this.d > big.d - 34 && !this.rows.some(r => r.mark === 'swoop' && r.aimed && !r.met)) {
+    if (big && !this.big && !this.held && this.d > big.d - 34 && !this.rows.some(r => r.mark === 'swoop' && r.aimed && !r.met)) {
       this.big = true;
       this.#tell('big', { say: big.say });
+    }
+    const { grab } = this.course;
+    if (grab && !this.coming && this.d > grab.a - this.speed * GRAB.warn) {
+      this.coming = this.grabbed = true;
+      this.#tell('snatch', { a: grab.a, b: grab.b });
     }
     // she needs a moment to get ahead of him and turn round
     const duel = this.rows.find(r => r.first && !r.called);
@@ -270,7 +299,7 @@ export class Dash {
   #air(dt) {
     const f = this.flight;
     if (f) {
-      if (!this.flying) this.#tell('fly');
+      if (!this.flying) this.#tell(f === this.course.grab ? 'grab' : 'fly');
       this.flying = true;
       this.h = lift(f, this.d);
       this.vy = this.roll = 0;
@@ -280,6 +309,13 @@ export class Dash {
       this.flying = false;
       this.h = 0;
       this.#tell('land');
+      if (this.grabbed) {
+        // who did not wriggle enough is set down with her right behind him
+        const free = this.wriggles >= GRAB.wriggles;
+        this.grabbed = false;
+        if (!free) this.near = Math.max(this.near, 2.5);
+        this.#tell('dropped', { free });
+      }
     }
     const gap = this.#gap();
     if (this.over && !gap) this.did.gap++;

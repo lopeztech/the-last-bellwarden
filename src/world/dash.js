@@ -15,7 +15,7 @@ import { mapCard } from '../ui/worldmap.js';
 import { albumCard, wardrobeCard, errandsCard } from '../ui/dashbook.js';
 import { Swipes } from '../ui/swipes.js';
 import { checkOwned, locked, sells } from '../core/edition.js';
-import { layOut, roadOf, ROADS, HOME, LANE, FINISH, START, GIFTS } from './dash/course.js';
+import { layOut, roadOf, ROADS, HOME, LANE, FINISH, START, GIFTS, GRAB } from './dash/course.js';
 import { Dash } from './dash/rules.js';
 import { isOpen, load, keep, friendship, settle, offers, choose } from './dash/growth.js';
 import { CAPES, SHELVES, worn, zeal, gotHome, hatOf } from './dash/wardrobe.js';
@@ -37,7 +37,8 @@ let extra = null;
 /** Which roads they may run now */
 const theirs = kept => id => isOpen(kept, id) && !shut(id);
 const _a = V(),
-  _b = V();
+  _b = V(),
+  _c = V();
 
 export class SkyRun extends Zone {
   id = 'dash';
@@ -47,6 +48,12 @@ export class SkyRun extends Zone {
   apart = true;
   /** and it has a Toast of its own */
   noToast = true;
+  /** Everything here goes by fast, so its shadows are drawn every frame */
+  quick = true;
+  /** While he runs, nothing about the picture is tried out */
+  get still() {
+    return this.run?.state === 'running';
+  }
   /** @type {*} Toast's mother at her nest, on the road that ends there */
   home = null;
   async build() {
@@ -335,7 +342,7 @@ export class SkyRun extends Zone {
       c.t = now;
       this.#at(n.glint.d, n.glint.off, n.glint.h, _a);
       snd('glint', _a, { pitch: 2 ** (SCALE[c.n] / 12), volume: 0.7 });
-      fx('glint', _a, { color: 0xffd25e });
+      fx('glint', _a, { color: 0xffd25e, scale: 0.55 }); // small, because it goes off over his back
     }
     if (n.what === 'hit' || n.what === 'fall' || n.what === 'caught') this.#hurt(n, P);
     if (n.what === 'saved') {
@@ -372,6 +379,31 @@ export class SkyRun extends Zone {
         this.hud.say('She dives! Get down!');
         buzz(40);
       } else snd('crystal', _a, { volume: 0.5, pitch: 1.5 });
+    }
+    if (n.what === 'snatch') this.mother.snatch(n);
+    if (n.what === 'grab') {
+      snd('dragon_wing', p, { volume: 1, pitch: 0.7 });
+      buzz(80);
+      fx('dust', p, { scale: 1.2 });
+      this.hud.say('She has you! Swipe to wriggle free');
+    }
+    if (n.what === 'wriggle') {
+      if (n.n > GRAB.wriggles) return;
+      // Toast does his part
+      this.toast.do('Fire', 0.5);
+      snd('toast_cheep', p);
+      fx('ember', _a.copy(p).setY(p.y + 2.4), { scale: 0.5 });
+      buzz(25);
+      if (n.n < GRAB.wriggles) return;
+      this.mother.ouch();
+      this.hud.say('She is letting go!');
+    }
+    if (n.what === 'dropped') {
+      this.mother.drop();
+      fx('land', p, { scale: 1.1 });
+      buzz(40);
+      if (n.free) this.toast.do('Cheer', 1.1);
+      this.hud.say(n.free ? 'You got away from her!' : 'She is right behind you!');
     }
     if (n.what === 'volley') {
       this.mother.volley(n.rows);
@@ -666,11 +698,19 @@ export class SkyRun extends Zone {
       fov = (tall ? 70 : 58) + (calmMotion() ? 0 : (R.speed / 15) * 4);
       k = R.time < 1.1 ? 5 : 14;
     }
-    if (R.state === 'running' && this.pose.slide > 0) {
-      // down with him, for a better look at the slide
-      pos.y -= 1.7 * this.pose.slide;
-      look.y -= 0.5 * this.pose.slide;
+    // in her claws he is looked at from further back and from below, with her over him
+    const o = this.pose,
+      held = (o.held = dt ? damp(o.held ?? 0, (o.hold = damp(o.hold ?? 0, R.held ? 1 : 0, 8, dt)), 8, dt) : 0);
+    if (held > 0.001 && R.state === 'running') {
+      this.#at(d - 12.5, R.off * 0.4, 4.6, _c);
+      pos.lerp(_c, held);
+      look.y += 1.6 * held;
     }
+    // Down with him, for a better look at the slide. Eased twice: the camera keeps its place on the road exactly, so a sudden start would be a jolt.
+    o.dip = dt ? damp(o.dip ?? 0, R.state === 'running' ? o.slide : 0, 11, dt) : 0;
+    o.dipped = dt ? damp(o.dipped ?? 0, o.dip, 11, dt) : 0;
+    pos.y -= 1.5 * o.dipped;
+    look.y -= 0.5 * o.dipped;
     if (W.cut || !dt) {
       W.pos.copy(pos);
       W.look.copy(look);

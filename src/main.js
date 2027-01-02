@@ -265,6 +265,8 @@ async function boot() {
       if (t - last < (held ? 1000 / 30 - 4 : FASTEST)) return;
       let dt = Math.min(0.1, (t - last) / 1000);
       last = t;
+      // a screen's refreshes are even, but browsers round the time they give for them: uneven steps would show as a tremble
+      if (!held && Math.abs(dt - 1 / 60) < 0.0025) dt = 1 / 60;
       if (held && Math.abs(dt - 1 / 30) < 0.006) dt = 1 / 30;
       frame(dt);
     };

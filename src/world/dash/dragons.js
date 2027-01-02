@@ -1,6 +1,5 @@
 // The two dragons of the Sky Run: the Ashmother, who chases, and Toast, who rides on Leo's helmet and thinks Leo is his mum.
-// What she does in a run comes from the rules: her claws, her swoop, and the fire she spits from ahead. In between she flies beside them,
-// and the fire she breathes then always just misses: it lands beside the road, and nothing in the rules knows about it.
+// What she does in a run comes from the rules: her claws, her swoop, the fire she spits from ahead, and how she snatches Leo off the road.
 import * as THREE from 'three';
 import { G, clamp, damp, lerp, smooth } from '../../core/ctx.js';
 import { createActor } from '../../actors/character.js';
@@ -18,6 +17,7 @@ const V = () => new THREE.Vector3(),
 /** She is drawn larger where she has the sky to herself, and smaller over the road, so that the lanes stay in sight */
 const SIZE = { sky: 0.62, road: 0.4 },
   NOSE = 9.6, // from her middle to her nose, at full size
+  HOLD = { m: 1.5, up: 3, size: 0.5 }, // her middle from Leo while she carries him
   REST = -6; // where she waits before a run, measured from her nose to Leo
 
 export class Chaser {
@@ -30,7 +30,7 @@ export class Chaser {
     // two can be in the air at once
     const ball = new THREE.IcosahedronGeometry(0.5, 2),
       hot = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.7, 0.26, 0.02) });
-    /** far: how much of the way a ball has flown, for the rules' balls by how near he is, or by the clock if it has no row */
+    /** far: how much of the way a ball has flown, by how near he is */
     this.balls = Array.from({ length: 3 }, () => {
       const mesh = new THREE.Mesh(ball, hot);
       mesh.visible = false;
@@ -62,7 +62,6 @@ export class Chaser {
     this.off = 0;
     this.t = 0;
     this.beat = 0;
-    this.next = 4; // seconds until she next flies beside them
     this.side = 1;
     for (const b of this.balls) b.mesh.visible = false;
     this.dive = null;
@@ -87,7 +86,7 @@ export class Chaser {
   }
   /** She overtakes them, turns round in the air and flies backwards ahead of him, to spit at the lanes that are marked */
   volley(rows) {
-    this.dive = { rows, ...this.#here(), t: 0, out: 0, way: (this.side = -this.side), yaw: Math.PI };
+    this.dive = { rows, ...this.#here(), t: 0, out: 0, way: (this.side = -this.side) };
     this.roar(0.9);
   }
   spit(row) {
@@ -97,10 +96,33 @@ export class Chaser {
     b.row = row;
     spot(this.road, row.d, (row.kinds.indexOf('flame') - 1) * LANE, 0.2, b.to);
   }
-  /** She comes up beside them, looks at her baby, breathes fire over the edge of the road and turns away */
-  #beside() {
-    this.dive = { ...this.#here(), t: 0, out: 0, way: (this.side = -this.side), yaw: 0 };
-    snd('dragon_wing', this.root.position, { volume: 1, pitch: 0.8 });
+  /** She comes down from behind, takes hold of Leo and carries him off */
+  snatch({ a, b }) {
+    this.dive = { grab: true, a, b, from: Math.max(1, a - this.at), t: 0, out: 0, way: (this.side = -this.side) };
+    this.roar(0.9);
+  }
+  /** Toast has bitten her */
+  ouch() {
+    this.act('Hit_A');
+    snd('dragon_roar', this.root.position, { volume: 0.8, pitch: 1.4 });
+  }
+  drop() {
+    if (this.dive?.grab) this.dive.out = 0.001;
+  }
+  /** Where she is with him: over him from the moment she has him, and then up and away */
+  #carrying(D, dt, R, d) {
+    if (D.out) D.out += dt;
+    const near = clamp(1 - (D.a - d) / D.from), // 0 when she sets out, 1 when she has him
+      o = D.out,
+      come = near * near * (3 - 2 * near);
+    D.off = damp(D.off ?? R.off, R.off, 9, dt);
+    return {
+      m: lerp(-30, HOLD.m, come) + 7 * o + 15 * o * o,
+      up: lerp(15, HOLD.up, come) + R.h * (o ? 0 : 1) + (o ? 11 * o ** 1.5 : 0),
+      side: D.off * 0.85 + D.way * 10 * o ** 1.6,
+      tilt: 0.35 * Math.sin(Math.PI * near) - 0.4 * smooth(0, 0.5, o),
+      bank: clamp((R.off - D.off) * -0.35, -0.5, 0.5) - D.way * 0.5 * smooth(0.1, 0.7, o),
+    };
   }
   #here() {
     return { m: this.nose - NOSE * this.size - this.at, up: this.up, off: this.off };
@@ -116,22 +138,20 @@ export class Chaser {
   /** Where she is while she flies ahead of them. She goes over the camera, never through it. */
   #ahead(D, dt) {
     D.t += dt;
-    const duel = D.rows,
-      over = duel ? !duel.some(r => r.mark && !r.struck) : D.t > 3.6;
-    if (over) D.out += dt;
+    if (!D.rows.some(r => r.mark && !r.struck)) D.out += dt;
     const t = D.t,
       o = D.out,
-      there = duel ? [25, 4.6, Math.sin(t * 1.7) * 1.1] : [19, 4.4 + 0.4 * Math.sin(t * 2), D.way * 5.2],
+      there = [25, 4.6, Math.sin(t * 1.7) * 1.1],
       go = smooth(0.1, 1.35, t),
       down = smooth(0.65, 1.45, t),
-      turn = duel ? smooth(0.85, 1.45, t) * (1 - smooth(0.1, 0.7, o)) : 0;
+      turn = smooth(0.85, 1.45, t) * (1 - smooth(0.1, 0.7, o));
     return {
       m: lerp(D.m, there[0], go) + 9 * o + 16 * o * o,
       up: lerp(lerp(D.up, 12, smooth(0, 0.42, t)), there[1], down) + 13 * o ** 1.6,
       side: lerp(D.off, there[2], go) + D.way * 9 * o ** 1.5,
-      yaw: D.yaw * turn - (duel ? 0 : D.way * 0.45 * down * (1 - smooth(0, 0.6, o))),
+      yaw: Math.PI * turn,
       tilt: 0.3 * smooth(0.5, 0.8, t) * (1 - down) - 0.45 * smooth(0, 0.5, o),
-      bank: D.way * (duel ? Math.sin(Math.PI * turn) * 0.5 : -0.12 * down) - D.way * 0.5 * smooth(0.1, 0.7, o),
+      bank: D.way * Math.sin(Math.PI * turn) * 0.5 - D.way * 0.5 * smooth(0.1, 0.7, o),
     };
   }
   /** Where she is in a swoop: her middle from Leo, how high, how far aside. It follows him and not the clock, so that she hangs in the air while a lesson waits. */
@@ -192,22 +212,20 @@ export class Chaser {
       yaw = 0,
       bank = clamp((R.off - this.off) * -0.06, -0.3, 0.3);
     if (D?.row && !D.past) D.off = damp(D.off ?? R.off * 0.5, R.off, 6, dt); // right over him, whichever lane he is in
-    if (D?.way && !D.row) {
-      // a knock brings her down on them from wherever she is, so she leaves at once; but what she has marked still comes
-      if (R.near > 0 && !D.rows) D.t = Math.max(D.t, 3.6);
+    if (D?.rows || D?.grab) {
+      // a knock does not end these: what she has begun still comes
       if (R.state !== 'running' || D.out > 1.5) this.dive = null;
     } else if (D && (R.state !== 'running' || (R.near > 0 && !D.row) || D.t > 3 || D.past > 1.6)) this.dive = null;
-    if (this.dive && D?.way && !D.row) {
+    if (this.dive && D?.grab) {
+      const q = this.#carrying(D, dt, R, d);
+      this.size = damp(this.size, HOLD.size, 6, dt);
+      nose = d + q.m + NOSE * this.size;
+      [over, side, tilt, bank] = [q.up, q.side, q.tilt, q.bank];
+    } else if (this.dive && D?.rows) {
       const q = this.#ahead(D, R.lesson ? 0 : dt);
       this.size = damp(this.size, SIZE.sky, 5, dt);
       nose = d + q.m + NOSE * this.size;
       [over, side, tilt, yaw, bank] = [q.up, q.side, q.tilt, q.yaw, q.bank];
-      if (!D.rows && !D.spat && D.t > 2.1 && !D.out) {
-        D.spat = true;
-        this.actor.play('Fire', { loop: false, speed: 1.7, at: 0.35 });
-        this.busy = 0.75;
-        spot(this.road, Math.min(d + 34, FINISH + 6), D.way * 4.8, 0.2, this.#ball().to);
-      }
     } else if (this.dive && D.row) {
       const q = this.#swooping(D, dt, d),
         soon = this.#swooping({ ...D, past: D.past + 0.03 }, 0, D.past ? d : d + 0.5);
@@ -218,8 +236,8 @@ export class Chaser {
       tilt = D.past ? clamp((q.up - soon.up) / Math.max(0.1, soon.m - q.m), -0.9, 0.6) : 0.55 * smooth(0, 6, q.up);
       bank = D.way * 0.7 * smooth(14, 30, q.m);
     } else if (this.dive) {
-      // high over the camera, down in front of them, and up and away
-      D.t += dt;
+      // high over the camera, down in front of them, and up and away. She stays while he is being told what to do.
+      D.t = R.lesson ? Math.min(D.t + dt, Math.max(D.t, 1.6)) : D.t + dt;
       const t = D.t;
       nose = d + lerp(-14, 21, smooth(0, 1.15, t)) + 26 * smooth(1.9, 3, t);
       over = lerp(13, 5.2, smooth(0.35, 1.2, t)) + 34 * smooth(1.8, 3, t) ** 2;
@@ -234,12 +252,12 @@ export class Chaser {
     if (this.busy > 0) this.busy -= dt;
     const low = (R.behind < 11 && !this.dive) || (D?.row && D.past < 0.7);
     if (this.busy <= 0) this.actor.play(R.state === 'running' && low ? 'Glide' : 'Fly');
-    if (this.dive && D.way && !D.row) this.actor.gaze(D.rows ? 0 : -D.way, -0.6);
+    if (this.dive && (D.rows || D.grab)) this.actor.gaze(0, D.grab ? -1 : -0.6);
     else this.actor.gaze(clamp((R.off - this.off) * 0.3, -1, 1), -0.5);
     this.actor.update(dt);
     this.#wings(dt, R);
     this.#shade(R, d);
-    this.#fire(dt, R, d);
+    this.#fire(d);
   }
   #wings(dt, R) {
     if (R.state !== 'running' || (this.beat -= dt) > 0) return;
@@ -269,29 +287,16 @@ export class Chaser {
     else s.scale.set(0.78 + 0.22 * Math.cos(this.t * 4.4), 1, 1);
     s.material.opacity = 0.5 * k;
   }
-  #fire(dt, R, d) {
-    if (R.state === 'running' && R.time > 2 && !R.lesson && !this.dive) this.next -= dt;
-    // beside them only while the road ahead has nothing of hers on it, and there is time before the finish
-    if (this.next <= 0) {
-      const far = d + WARN + R.speed * 6.5,
-        busy = R.near > 0 || far > FINISH || R.rows.some(r => r.mark && !r.met && r.d > d && r.d < far);
-      this.next = busy ? 0.5 : 5;
-      if (!busy) this.#beside();
-    }
+  #fire(d) {
     for (const b of this.balls) {
       const { mesh: f, from, to, row } = b;
-      if (!f.visible) continue;
-      b.far = row ? Math.max(b.far, (WARN - (row.d - d)) / (WARN - FALLS)) : b.far + dt / 0.75;
+      if (!f.visible || !row) continue;
+      b.far = Math.max(b.far, (WARN - (row.d - d)) / (WARN - FALLS));
       const k = clamp(b.far);
-      f.position.lerpVectors(from, to, k).y += Math.sin(k * Math.PI) * (row ? 0.8 : 1.6);
+      f.position.lerpVectors(from, to, k).y += Math.sin(k * Math.PI) * 0.8;
       f.scale.setScalar(1 + 0.25 * Math.sin(this.t * 50));
       if (G.time.frame % 3 === 0) fx('ember', f.position, { scale: 0.35 });
-      if (k < 1 && !(row && !row.mark)) continue;
-      f.visible = false;
-      if (row) continue; // where these land is told by the rules
-      fx('ember', to, { scale: 1.7 });
-      fx('smoke', to, { scale: 1.2 });
-      snd('dragon_burst', to);
+      if (k >= 1) f.visible = false; // the rules say what happens where it lands
     }
   }
   dispose() {

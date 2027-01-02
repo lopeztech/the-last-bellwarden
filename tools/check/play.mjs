@@ -1481,7 +1481,8 @@ check(
         now.glints > 40,
       `the second stretch: ${JSON.stringify(now)}`,
     );
-    await page.evaluate(() => (G.zone.run.hearts = 0));
+    // nobody touches the screen from here on, so no lesson may wait for them
+    await page.evaluate(() => Object.assign(G.zone.run, { hearts: 0, learned: new Proxy({}, { get: () => true }) }));
     await simUntil(page, `document.querySelector('.dcard')`, { limit: 90, what: 'the card, once they are caught' });
     await sim(page, 0.5);
     await still(page, 'extra-card');
@@ -1579,6 +1580,35 @@ check('explore the Sky Run with keys, over and over, without piling up memory', 
     return [memory.geometries - was[0], programs.length - was[1]];
   });
   assert(!late[0] && !late[1], `shapes and shaders left to make ready in the middle of a run: ${late}`);
+  page.doing = 'looking for jolts from frame to frame';
+  const smooth = await page.evaluate(async () => {
+    const { helm } = await import('/tools/test/dashbot.mjs'),
+      z = G.zone,
+      turn = new THREE.Euler(),
+      seen = [];
+    z.run.go();
+    z.hud.go();
+    let worst = 0,
+      at = '',
+      snatched = false;
+    for (let i = 0; i < 1900 && z.run.state === 'running'; i++) {
+      helm(z.run);
+      z.run.near = 0;
+      const what = z.run.held ? 'held' : z.run.roll > 0 ? 'sliding' : z.run.h > 0 ? 'in the air' : 'running';
+      snatched ||= z.run.held;
+      await G.sim(1 / 60, 60);
+      turn.setFromQuaternion(G.camera.quaternion, 'YXZ');
+      seen.push((turn.x * 180) / Math.PI);
+      const [a, b, c] = seen.slice(-3);
+      if (i > 90 && Math.abs(c - 2 * b + a) > worst)
+        [worst, at] = [Math.abs(c - 2 * b + a), `${what} at ${z.run.d.toFixed(0)}`];
+    }
+    return { worst, at, frames: seen.length, snatched };
+  });
+  assert(
+    smooth.frames > 600 && smooth.snatched && smooth.worst < 0.35,
+    `the camera jolts by ${smooth.worst.toFixed(2)} degrees in one frame: ${JSON.stringify(smooth)}`,
+  );
 });
 
 check('explore how each kind of foe comes at Leo', async page => {
@@ -2536,16 +2566,55 @@ check(
       `she should be seen ahead of him, facing him and spitting: ${JSON.stringify(fire)}`,
     );
     await still(page, 'fire-ahead');
+    page.doing = 'his shadow, which must not be a frame late';
+    const late = await page.evaluate(async () => {
+      let late = 0;
+      for (let i = 0; i < 6; i++) {
+        await G.sim(1 / 60, 60);
+        G.draw();
+        if (G.gfx._shN) late++;
+      }
+      return late;
+    });
+    assert(!late, `his shadow was left from the frame before in ${late} of 6 frames`);
+    page.doing = 'how she snatches him off the road';
+    const grab = await page.evaluate(async () => {
+      const { helm } = await import('/tools/test/dashbot.mjs'),
+        z = G.zone,
+        { a, b } = z.run.course.grab,
+        M = z.mother.root.position,
+        seen = { over: 0, far: 0, held: 0 };
+      for (let i = 0; i < 1500 && z.run.d < (a + b) / 2; i++) {
+        helm(z.run);
+        z.run.near = 0;
+        await G.sim(1 / 30);
+        if (!z.run.held) continue;
+        const P = G.player.position;
+        seen.held++;
+        if (z.run.d > a + 3) seen.far = Math.max(seen.far, Math.hypot(M.x - P.x, M.z - P.z));
+        if (M.y > P.y + 1.5 && M.y < P.y + 4.5) seen.over++;
+      }
+      return seen;
+    });
+    assert(
+      grab.held > 30 && grab.over > grab.held * 0.8 && grab.far < 3.5,
+      `she should have him in her claws, close over him: ${JSON.stringify(grab)}`,
+    );
+    await still(page, 'snatched');
     page.doing = 'her claws';
     const claws = await page.evaluate(async () => {
       const { helm } = await import('/tools/test/dashbot.mjs'),
         z = G.zone,
-        r = z.run.rows.find(r => r.mark === 'reach');
+        r = z.run.rows.find(r => r.mark === 'reach' && r.d > z.run.d + 30);
       while (z.run.d < r.d - 30) {
         helm(z.run);
         await G.sim(1 / 30);
       }
-      while (!z.run.lesson) await G.sim(1 / 30);
+      z.run.learned = { ...z.run.learned, reach: false }; // he may have met her claws already on the way here
+      for (let i = 0; i < 300 && !z.run.lesson; i++) {
+        Object.assign(z.run, { ram: 0, near: 0, safe: 0 }); // she does not reach into hot breath, which he may just have caught
+        await G.sim(1 / 30);
+      }
       await G.sim(0.9);
       return {
         lesson: z.run.lesson,
@@ -2589,23 +2658,6 @@ check(
       `she should come down over his head from high up: ${JSON.stringify(swoop)}`,
     );
     await still(page, 'swoop');
-    page.doing = 'how she flies beside them';
-    const beside = await page.evaluate(async () => {
-      const { helm } = await import('/tools/test/dashbot.mjs'),
-        z = G.zone,
-        v = new THREE.Vector3();
-      for (let i = 0; i < 1200 && z.run.state === 'running'; i++) {
-        helm(z.run);
-        z.run.near = 0;
-        await G.sim(1 / 30);
-        const D = z.mother.dive;
-        v.copy(z.mother.root.position).project(G.camera);
-        if (D?.spat && v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1) return true;
-      }
-      return false;
-    });
-    assert(beside, 'between her attacks she should come up beside them, where she can be seen');
-    await still(page, 'beside');
     await runOn(page, `R.state !== 'running'`);
     await simUntil(page, `document.querySelector('.dresult')`, { what: 'the result' });
     await sim(page, 0.5);

@@ -687,12 +687,7 @@ test('she swoops over the whole road: whoever is down when she passes is safe, h
     const all = Array.from({ length: 30 }, (_, i) => C.layOut(i, road));
     const often = all.map(({ rows }) => rows.filter(r => r.mark === 'swoop').length);
     if (road.home) assert.ok(!often.some(Boolean), 'the Warden is behind them there, and he cannot fly');
-    else
-      assert.ok(
-        often[0] === (road === C.ROADS[0] || road.flights.length ? 1 : 2) &&
-          often.filter(n => n === (road.flights.length ? 1 : 2)).length > 24,
-        `${road.id}: ${often}`,
-      );
+    else assert.ok(often[0] === 1 && often.filter(n => n === 1).length > 24, `${road.id}: ${often}`);
     for (const [i, { rows, gaps }] of all.entries())
       for (const r of rows.filter(r => r.mark === 'swoop')) {
         const near = rows.find(q => q !== r && q.d > r.d - 6 && q.d < r.d + r.len + 9);
@@ -751,6 +746,60 @@ test('she gets ahead of him and spits fire at the lane he is in, which is steppe
         const other = rows.find(r => ['swoop', 'reach'].includes(r.mark) && r.d > a.d - 2.2 * v && r.d < z.d + 2.2 * v);
         assert.ok(!other, `${road.id} ${i}: she cannot be in two places`);
       }
+  }
+});
+test('she snatches him off the road, carries him over whatever is there, and lets go sooner or later', () => {
+  for (const road of C.ROADS) {
+    const all = Array.from({ length: 30 }, (_, i) => C.layOut(i, road)),
+      often = all.map(c => +!!c.grab);
+    if (road.home || road.flights.length) {
+      assert.ok(!often.some(Boolean));
+      continue;
+    }
+    assert.ok(often[0] && often.filter(Boolean).length >= 24, `${road.id}: ${often}`);
+    for (const [i, { grab, rows, gaps, strays, glints }] of all.entries()) {
+      if (!grab) continue;
+      const v = C.pace(grab.b, i, road);
+      assert.ok(
+        !rows.some(r => r.d > grab.a && r.d < grab.b + v),
+        `${road.id} ${i}: nothing stands where he comes down`,
+      );
+      assert.ok(!gaps.some(g => grab.b > g.a - v && grab.b < g.b + 0.5), `${road.id} ${i}: there is road under him`);
+      assert.ok(!gaps.some(g => grab.a > g.a - 5 && grab.a < g.b + 2));
+      assert.ok(!strays.some(s => s.d > grab.a - v && s.d < grab.b));
+      const hers = rows.find(
+        r => ['swoop', 'reach', 'flame'].includes(r.mark) && r.d > grab.a - 2 * v && r.d < grab.b + 2 * v,
+      );
+      assert.ok(!hers, `${road.id} ${i}: she cannot be in two places`);
+      assert.deepEqual(
+        [
+          glints.filter(g => g.d > grab.a && g.d < grab.b).length,
+          glints.filter(g => g.d > grab.a && g.d < grab.b && g.h > 1.6).length,
+        ],
+        [25, 25],
+      );
+    }
+    for (const swings of [0, 3]) {
+      const course = all.find(c => c.grab),
+        run = new Dash({ ...course, rows: [], gaps: [], strays: [] }, {}, { ...KNOWS }),
+        saw = [];
+      let warned = 0,
+        most = 0,
+        todo = swings;
+      run.go();
+      while (run.d < course.grab.b + 5) {
+        for (const n of run.step(1 / 60)) {
+          saw.push(n);
+          if (n.what === 'snatch') warned = run.time;
+          if (n.what === 'grab') warned = run.time - warned;
+        }
+        most = Math.max(most, run.h);
+        if (run.held && todo && run.d > course.grab.a + 30 - todo * 8) run.act(todo-- % 2 ? 'left' : 'right');
+      }
+      assert.ok(warned > 0.7 && most > 3, `${warned} s, ${most} up`);
+      const end = saw.filter(n => n.what === 'dropped');
+      assert.deepEqual([end.length, end[0].free, run.near > 0, run.knocks], [1, swings === 3, swings === 0, 0]);
+    }
   }
 });
 test('every friend who comes along helps in a way of its own, and every road can be run with each', () => {
