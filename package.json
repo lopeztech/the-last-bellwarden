@@ -6,6 +6,7 @@
   "scripts": {
     "format": "prettier --write src tools eslint.config.js",
     "check:code": "prettier --check src tools eslint.config.js && eslint src tools && node tools/check/modules.mjs && node tools/check/types.mjs && node tools/check/adapt.mjs && node --test tools/test/*.test.mjs",
+    "shots": "node tools/check/shots.mjs",
     "film": "node tools/check/film.mjs",
     "check:assets": "node tools/check/assets.mjs",
     "check:play": "node tools/build.mjs --page && node tools/check/play.mjs",

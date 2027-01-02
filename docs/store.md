@@ -35,6 +35,10 @@ The first two roads, the Long Run and Today's Road are free. One payment opens e
 - **Description** (45): Opens every road of the Sky Run, for good.
 - **Price**: US$4.99
 
+## Screenshots
+
+`npm run shots` takes them from the game as it is, in the size for a 6.9 inch iPhone, into `check-results/store/`. Take them again from the version that goes to Apple, and look at every one. Apple shows the first three in its search results, and takes at most ten. The `itch-` pictures beside them have no words and are for itch.io.
+
 ## Answers Apple asks for
 
 - **Privacy**: no data collected. Policy: https://github.com/lopeztech/the-last-bellwarden/blob/main/PRIVACY.md
@@ -44,6 +48,5 @@ The first two roads, the Long Run and Today's Road are free. One payment opens e
 
 ## Still missing
 
-- The address players can write to (Support URL)
-- Screenshots from the finished version, 6.9 inch, of the run itself
+- An address players can write to. Until there is one, the Support URL can be https://github.com/lopeztech/the-last-bellwarden/blob/main/SUPPORT.md, but it needs a GitHub account to answer on, and Apple asks for an easy way to get in touch.
 - Apple's developer account, and the agreement for paid apps with bank and tax details

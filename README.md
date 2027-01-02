@@ -38,6 +38,8 @@ To run them yourself: `npm ci`, `npx playwright install chromium`, then `npm run
 
 `npm run film -- sunset` films a whole run of the Sky Run and measures how smooth it is. The council judges every build from that before it goes public: see `docs/council.md`.
 
+`npm run shots` takes the pictures for the App Store and itch.io from the newest version: see `docs/store.md`.
+
 ### The Sky Run
 
 A one-thumb running level for a phone held upright (`src/world/dash.js`): Leo runs with Toast, a baby dragon, on his helmet and the mother behind them (`src/world/dash/dragons.js`). Its rules are plain code with no drawing (`src/world/dash/rules.js`), so `tools/test/dashbot.mjs` can play 60 different layouts of each road in the plain tests and fail any that cannot be finished without a knock. The roads are data (`ROADS` in `src/world/dash/course.js`), each with a hurdle of its own; what a road looks like is in `src/world/dash/places.js`. Reaching the end of a road opens the next, and one button leads there, and every road gets faster and fuller over its first fifteen runs. Each road has creatures of its own (`WILD` in `course.js`), and catching one again and again makes it a friend. Every upgrade makes Toast bigger, through five named stages, and the glints buy capes and hats (`src/world/dash/wardrobe.js`): looks only, at plain prices. The web page alone has a button on the map that opens every road, for trying things out. It keeps its own record under `bellfall.dash.v1` and never touches the adventure's save.
