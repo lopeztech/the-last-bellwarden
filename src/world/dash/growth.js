@@ -136,12 +136,33 @@ export function load(paid) {
   const back = read(BACKUP);
   return parse(back && judge(back) === 'fine' ? back : null, paid);
 }
+/** Roads, creatures, upgrades and whole fields that only a later version knows. They are put back at every save, so that going back a version loses nothing. */
+function unknown(text, s) {
+  const was = JSON.parse(text),
+    known = { ...fresh(), paid: 0 },
+    roads = ROADS.map(r => r.id),
+    parts = {
+      tries: roads,
+      ends: roads,
+      medals: roads,
+      strays: STRAY_KINDS,
+      ranks: Object.keys(UPGRADES),
+      jobs: ERRANDS.map(e => e.id),
+    },
+    rest = (o, has) => Object.fromEntries(Object.entries(o).filter(([k]) => !has(k))),
+    out = rest(was, k => Object.hasOwn(known, k));
+  for (const k in parts) if (plain(was[k])) out[k] = { ...rest(was[k], id => parts[k].includes(id)), ...s[k] };
+  return out;
+}
 /** Returns whether it was really stored. The record before becomes the backup. */
 export function keep(s) {
   const old = read(KEY),
-    text = JSON.stringify({ ...s, paid: undefined });
-  if (old && judge(old) === 'newer') return false;
-  if (old && old !== text && judge(old) === 'fine') write(BACKUP, old);
+    is = old && judge(old);
+  if (is === 'newer') return false;
+  const from = is === 'fine' ? old : read(BACKUP),
+    later = from && judge(from) === 'fine' ? unknown(from, s) : {},
+    text = JSON.stringify({ ...s, ...later, paid: undefined });
+  if (is === 'fine' && old !== text) write(BACKUP, old);
   return write(KEY, text);
 }
 /** Three for each road, and glints for each. bit: how it is kept. */
