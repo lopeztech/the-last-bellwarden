@@ -13,6 +13,14 @@ test('nothing is locked where there is no shop', () => {
   delete globalThis.bramShop;
   assert.equal(E.locked('undercroft'), false);
 });
+test('the offer names every road that is paid for', async () => {
+  const { WORDS } = await import('../../src/ui/offer.js'),
+    { ROADS } = await import('../../src/world/dash/course.js'),
+    paid = ROADS.filter(r => E.locked(`dash:${r.id}`));
+  assert.ok(paid.length >= 4);
+  for (const r of paid)
+    assert.ok(WORDS.roads[1].toLowerCase().includes(r.name.replace('The ', '').toLowerCase()), `${r.name} is missing`);
+});
 test('only the paid part is locked until the store says yes', async () => {
   assert.equal(E.locked('undercroft'), true);
   assert.equal(E.locked('overworld'), false);
