@@ -1142,6 +1142,24 @@ check(
       `the world map should show Leo on the bridge, and no way on yet: ${JSON.stringify(world)}`,
     );
     assert(world.picture > 800 && world.asleep === 5, `the picture of the world: ${JSON.stringify(world)}`);
+    // an island that is shut is darkened by its own outline, so nothing of it may be cut off by the edge of that picture
+    const cut = await page.evaluate(async () => {
+      const { SHAPES_PICTURE } = await import('/src/ui/worldpicture.js'),
+        img = Object.assign(new Image(), { src: SHAPES_PICTURE });
+      await img.decode();
+      const c = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height }),
+        x = c.getContext('2d'),
+        wide = img.width / 6,
+        seen = (...at) => x.getImageData(...at).data.some((v, i) => i % 4 === 3 && v > 40);
+      x.drawImage(img, 0, 0);
+      return [0, 1, 2, 3, 4, 5].filter(
+        i =>
+          seen(Math.round(i * wide), 0, Math.floor(wide) - 1, 1) ||
+          seen(Math.round(i * wide), 0, 1, img.height) ||
+          seen(Math.round((i + 1) * wide) - 2, 0, 1, img.height),
+      );
+    });
+    assert(!cut.length, `islands cut off in the outline: ${cut}`);
     for (const [i, a] of world.names.entries()) {
       assert(a.left >= 0 && a.right <= 402, `the name of island ${i + 1} is cut off`);
       for (const b of world.names.slice(i + 1))

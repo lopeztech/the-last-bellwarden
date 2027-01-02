@@ -65,7 +65,7 @@ export const RUN_SFX = [
   'volt',
   'thunder',
 ];
-const ZONE_TRACKS = new Set(['village', 'field', 'skystair', 'dungeon']),
+const ZONE_TRACKS = new Set(['village', 'field', 'skystair', 'dungeon', 'bridge', 'meadow', 'vault']),
   NOOP = { stop() {}, set() {}, playing: false },
   curve = (v, unity) => (clamp(v ?? unity) / unity) ** 1.7;
 /** Names of the notes worth holding while a score plays: its own, the last places', and the fight that may start any moment */
@@ -129,7 +129,7 @@ export class Audio {
     b.want('ir', 'open', 0, { o: SPACES.open });
     if (!adventure) {
       RUN_SFX.forEach(fx);
-      return notes('skystair');
+      return notes('bridge');
     }
     notes('village');
     [

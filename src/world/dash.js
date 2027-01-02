@@ -47,7 +47,7 @@ const _a = V(),
 
 export class SkyRun extends Zone {
   id = 'dash';
-  music = 'skystair';
+  music = 'bridge';
   title = '';
   /** Nothing here belongs to the adventure: the game is not saved while in this place */
   apart = true;

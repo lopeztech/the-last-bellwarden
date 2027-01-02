@@ -49,7 +49,7 @@ test('every sound the game asks for by name exists', () => {
   assert.deepEqual(lost, []);
 });
 test('no part of the music in the running level is shrill', () => {
-  for (const id of ['title', 'skystair', 'field', 'dungeon', 'battle', 'boss', 'village', 'ending']) {
+  for (const id of ['title', 'battle', 'boss', 'village', 'ending', 'skystair', 'field', 'dungeon']) {
     const { events, chans } = compile(SONGS[id]),
       parts = {};
     for (const { ch, m, d } of events) if (m > 0) (parts[ch] ??= []).push([m, d]);
@@ -58,5 +58,15 @@ test('no part of the music in the running level is shrill', () => {
       assert.ok(mean <= 78.5, `${id}: the ${chans[ch].i} lies around note ${mean.toFixed(0)}`);
       assert.ok(Math.max(...notes.map(([m]) => m)) <= 88, `${id}: the ${chans[ch].i} goes too high`);
     }
+  }
+});
+test('the first three roads are scored as low as the night storm, which the players liked', () => {
+  for (const id of ['bridge', 'meadow', 'vault']) {
+    const { events, chans, warnings, loop } = compile(SONGS[id]);
+    assert.deepEqual(warnings, []);
+    assert.ok(loop[1] - loop[0] > 50, `${id} comes round after ${(loop[1] - loop[0]).toFixed(0)} s`);
+    for (const { i } of Object.values(chans))
+      assert.ok(!['whistle', 'flute', 'bell', 'celesta', 'harp', 'triangle'].includes(i), `${id}: a ${i}`);
+    for (const { ch, m } of events) assert.ok(m <= 74, `${id}: the ${chans[ch].i} goes up to note ${m}`);
   }
 });

@@ -2,7 +2,7 @@
 export const WIDE = 360,
   TALL = 1140;
 /** What holds one island with all that stands on it: so large, and with its middle `up` above the spot */
-export const BOX = { wide: 196, tall: 236, up: 22 };
+export const BOX = { wide: 214, tall: 276, up: 42 };
 /** @type {Record<string, [number, number]>} */
 export const SPOTS = {
   sunset: [112, 1010],
