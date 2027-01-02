@@ -124,7 +124,7 @@ jobs:
     name: iPhone app
     needs: build
     runs-on: macos-26
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -134,14 +134,27 @@ jobs:
           name: leo-and-the-dragons-egg
       # iOS 26.4 and later simulators do not reach the test shop from the command line, so this one is named in full.
       # The simulator is a new one, because those that come with the runner may hold an old test certificate.
-      - name: Play the app and buy the roads
+      # In steps of their own, so that a Mac that hangs shows where.
+      - name: Start a new iPhone
+        timeout-minutes: 8
+        run: |
+          PHONE=$(xcrun simctl create Leo 'iPhone 17 Pro' com.apple.CoreSimulator.SimRuntime.iOS-26-2)
+          echo "PHONE=$PHONE" >> "$GITHUB_ENV"
+          xcrun simctl bootstatus "$PHONE" -b
+      - name: Build the app
+        timeout-minutes: 8
         run: |
           VERSION=$(sed -n "s/.*VERSION = '\(.*\)'.*/\1/p" src/version.js)
-          PHONE=$(xcrun simctl create Leo 'iPhone 17 Pro' com.apple.CoreSimulator.SimRuntime.iOS-26-2)
           set -o pipefail
-          xcodebuild test -project ios/Leo.xcodeproj -scheme Leo -destination "platform=iOS Simulator,id=$PHONE" \
-            -test-timeouts-enabled YES -maximum-test-execution-time-allowance 300 \
-            MARKETING_VERSION="$VERSION" 2>&1 | tee xcode.log | grep --line-buffered -E "error:|Test Case|TEST|^Leo:"
+          xcodebuild build-for-testing -project ios/Leo.xcodeproj -scheme Leo -destination "platform=iOS Simulator,id=$PHONE" \
+            -derivedDataPath built MARKETING_VERSION="$VERSION" 2>&1 | tee xcode.log | grep --line-buffered -E "error:|BUILD"
+      - name: Play the app and buy the roads
+        timeout-minutes: 12
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building -project ios/Leo.xcodeproj -scheme Leo -destination "platform=iOS Simulator,id=$PHONE" \
+            -derivedDataPath built -test-timeouts-enabled YES -maximum-test-execution-time-allowance 300 \
+            2>&1 | tee -a xcode.log | grep --line-buffered -E "error:|Test Case|TEST|^Leo:"
       - name: Say what went wrong
         if: failure()
         run: grep -E "error:|Test Case|Fatal|[Cc]rash|Testing failed|^Leo:|\.storekit" xcode.log | grep -vE "builtin-|CpResource|RBS" | cut -c1-600 | sort -u | head -15 | while read -r l; do echo "::error::$l"; done

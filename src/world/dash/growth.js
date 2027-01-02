@@ -5,7 +5,7 @@ import { steps } from './wardrobe.js';
 import { ERRANDS, THANKS, tally } from './errands.js';
 import { comes } from './company.js';
 /** Reaching the end of a road this often opens the next */
-export const TO_OPEN = 3;
+export const TO_OPEN = 1;
 const KEY = 'bellfall.dash.v1',
   BACKUP = 'bellfall.dash.v1.back',
   DAMAGED = 'bellfall.dash.v1.damaged'; // one this version could not read, kept as it was
