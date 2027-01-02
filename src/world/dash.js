@@ -420,7 +420,10 @@ export class SkyRun extends Zone {
       fx('land', p, { scale: 1.1 });
       buzz(40);
       if (n.free) this.toast.do('Cheer', 1.1);
-      this.hud.say(n.free ? 'You got away from her!' : 'She is right behind you!');
+      const spare = this.run.hearts + this.run.ward + this.run.rescue;
+      this.hud.say(
+        n.free ? 'You got away from her!' : spare ? 'Stay on your feet!' : 'One more knock and she has you!',
+      );
     }
     if (n.what === 'volley') {
       this.mother.volley(n.rows);
