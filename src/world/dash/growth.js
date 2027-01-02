@@ -1,7 +1,7 @@
 // What a player keeps between Sky Runs. It has a key of its own, so the adventure's save is never touched.
 import { UPGRADES } from './rules.js';
 import { FINISH, ROADS, STRAY_KINDS, roadOf } from './course.js';
-import { steps } from './wardrobe.js';
+import { steps, hasAll } from './wardrobe.js';
 import { ERRANDS, THANKS, tally } from './errands.js';
 import { comes } from './company.js';
 /** Reaching the end of a road this often opens the next */
@@ -146,15 +146,20 @@ export function keep(s) {
 }
 /** Three for each road, and glints for each. bit: how it is kept. */
 export const MEDALS = [
-  { bit: 1, name: 'Not one knock', won: run => !run.knocks && !run.saves },
+  { bit: 1, name: 'No knocks', won: run => !run.knocks && !run.saves },
   { bit: 2, name: 'All three creatures', won: run => run.caught.length >= 3 },
-  { bit: 4, name: 'Eight glints in ten', won: run => run.glints >= 0.8 * run.left.filter(g => !g.bonus).length },
+  { bit: 4, name: '8 glints in 10', won: run => run.share >= 0.8 },
 ];
+/** How well a road was run: a star for reaching the end, one for the glints, and one for no knocks */
+const STARS = [{ bit: 0, name: 'Reach the end', won: () => true }, MEDALS[2], MEDALS[0]];
+export const starsOf = run => STARS.map(t => ({ name: t.name, won: run.state === 'done' && t.won(run) }));
+/** The most stars he has had on a road, each kept once it is won */
+export const bestStars = (s, id) => (s.ends[id] ? STARS.filter(t => !t.bit || (s.medals[id] ?? 0) & t.bit).length : 0);
 export const MEDAL = 50;
 export const medalsOf = (s, id) => MEDALS.filter(m => (s.medals[id] ?? 0) & m.bit);
 /** So many of Today's Roads fill a page of stamps, on any days at all, and a full page brings a larger present */
 export const PAGE = { stamps: 7, glints: 300 };
-/** Folds a finished or lost run into the record. Returns who came closer, whether it was the furthest yet, the road it opened, and glints given as a present.
+/** Folds a finished or lost run into the record. Returns who came closer, whether it was the furthest yet, the road it opened, glints given as a present, and whether everything on the road has now been collected.
  * present: what the first finish of a day brings. has(road): whether that road is theirs to run */
 export function settle(s, run, present = 0, has = id => isOpen(s, id)) {
   const closer = {},
@@ -166,7 +171,8 @@ export function settle(s, run, present = 0, has = id => isOpen(s, id)) {
   s.runs++;
   let given = 0,
     medals = [],
-    page = false;
+    page = false,
+    full = false;
   if (kind === 'long') {
     s.long = { tries: (s.long.tries ?? 0) + 1, best: Math.max(s.long.best ?? 0, Math.floor(run.total)) };
   } else if (kind === 'day') {
@@ -183,8 +189,10 @@ export function settle(s, run, present = 0, has = id => isOpen(s, id)) {
       s.finished++;
       s.ends[road.id] = (s.ends[road.id] ?? 0) + 1;
       medals = MEDALS.filter(m => !((s.medals[road.id] ?? 0) & m.bit) && m.won(run));
+      const had = hasAll(s, road.id);
       for (const m of medals) s.medals[road.id] = (s.medals[road.id] ?? 0) | m.bit;
       given = medals.length * MEDAL;
+      full = !had && hasAll(s, road.id);
     }
     s.best = Math.max(s.best, far);
   }
@@ -200,7 +208,7 @@ export function settle(s, run, present = 0, has = id => isOpen(s, id)) {
     s.glints += step.glints;
   }
   s.growth += run.growth;
-  return { closer, further, opened: shut && isOpen(s, next.id) ? next : null, given, medals, page, errands };
+  return { closer, further, opened: shut && isOpen(s, next.id) ? next : null, given, medals, full, page, errands };
 }
 /** The upgrades on offer now, or none if he has not grown enough */
 export function offers(s) {

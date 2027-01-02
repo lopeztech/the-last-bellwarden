@@ -1,5 +1,5 @@
 // What the Sky Run shows: glints, the way left and friends' gifts while running, lessons until they are learned, and the cards between runs.
-import { G } from '../core/ctx.js';
+import { G, wait } from '../core/ctx.js';
 import { h, device } from './dom.js';
 import { icon } from './icons.js';
 import { strayEl, thingEl } from './stage.js';
@@ -10,8 +10,8 @@ import { hat } from '../actors/hats.js';
 import { strayName } from '../data/strays.js';
 import { FINISH, START, GIFTS, ROADS, HOME } from '../world/dash/course.js';
 import { UPGRADES } from '../world/dash/rules.js';
-import { isOpen, wanting, cost, MEDALS, medalsOf, PAGE } from '../world/dash/growth.js';
-import { canBuy, gotHome, stageOf, sizeOf, worn } from '../world/dash/wardrobe.js';
+import { isOpen, wanting, cost, MEDALS, medalsOf, PAGE, starsOf } from '../world/dash/growth.js';
+import { canBuy, gotHome, stageOf, sizeOf, worn, HATS, hatOf, hasAll } from '../world/dash/wardrobe.js';
 import { extrasOpen, TWISTS, PRESENT } from '../world/dash/extras.js';
 import { errandsDone, THANKS } from '../world/dash/errands.js';
 import { comes } from '../world/dash/company.js';
@@ -38,7 +38,7 @@ const next = (kept, way, { kind, twist, date }) => {
   const to = ROADS[ROADS.indexOf(way) + 1],
     n = to && !isOpen(kept, to.id) ? wanting(kept, to.id) : 0,
     medal = (kept.ends[way.id] ?? 0) > 0 && MEDALS.find(m => !medalsOf(kept, way.id).includes(m));
-  if (!n && medal) return `Next medal: ${medal.name.toLowerCase()}`;
+  if (!n && medal) return `Still to get here: ${medal.name.toLowerCase()}`;
   return n ? `Reach the end to open ${to.name}` : `Run ${(kept.tries[way.id] ?? 0) + 1}`;
 };
 const hand = () => device() === 'touch';
@@ -49,6 +49,7 @@ export class DashHud {
     this.way = way;
     this.pages = pages;
     this.count = h('b', '0');
+    this.most = h('em');
     this.fill = h('i');
     this.total = h('em.dfar');
     this.stars = way.meetings.map(() => h('u'));
@@ -58,7 +59,7 @@ export class DashHud {
     this.open = h('div.dopen');
     this.top = h(
       'div.dtop',
-      h('div.dcount', h('span', { html: icon('glint') }), this.count),
+      h('div.dcount', h('span', { html: icon('glint') }), this.count, this.most),
       h('div.dway', this.fill, ...this.stars),
       // at the first touch: a click comes late, and a phone may swallow one that follows a swipe
       h('button.dpause', { 'aria-label': 'Pause', onpointerdown: onPause, onclick: onPause }, h('i')),
@@ -110,6 +111,7 @@ export class DashHud {
     );
     this.open.classList.add('on');
     this.count.textContent = '0';
+    this.most.textContent = run.course.kind === 'long' ? '' : `/${run.there}`;
   }
   #page(id, mark, name, fresh) {
     return h(
@@ -150,7 +152,7 @@ export class DashHud {
       set = (k, v, f) => {
         if (w[k] !== v) f((w[k] = v));
       };
-    set('glints', run.worth, v => (this.count.textContent = v));
+    set('glints', run.glints, v => (this.count.textContent = v));
     set(
       'way',
       Math.round(Math.min(1, (run.d - START) / (FINISH - START)) * 200) / 2,
@@ -228,9 +230,31 @@ export const pauseCard = () =>
     { back: 'on' },
   );
 
+export const STAR =
+  '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4l6.2 12.8 14 1.9-10.3 9.7 2.6 13.9L24 35.5l-12.5 6.8 2.6-13.9L3.8 18.7l14-1.9z" stroke-linejoin="round" stroke-width="3"/></svg>';
+/** What is still to be collected on a road, and the hat that it brings. full: this run was the last of it */
+const everything = (kept, road, full) => {
+  const id = hatOf(road.id);
+  if (!full && hasAll(kept, road.id)) return '';
+  const left = MEDALS.filter(m => !medalsOf(kept, road.id).includes(m)).map(m => m.name.toLowerCase());
+  return h(
+    'div.dall' + (full ? '.won' : ''),
+    thingEl(`hat:${id}`, () => hat(id), { fit: 0.72 }),
+    h(
+      'span',
+      h('b', full ? 'Stage mastered!' : `Win the ${HATS[id].name}`),
+      h(
+        'small',
+        full
+          ? `Three stars and all three creatures. The ${HATS[id].name} is yours!`
+          : `Still to get: ${left.join(', ')}`,
+      ),
+    ),
+  );
+};
 /** After a run. First the upgrade to choose, if Toast has grown enough, and then how it went. One large button leads on, to the next road after a finish, and the other ways are small.
  * Resolves to 'next', 'again' or 'map'. */
-export const resultCard = ({ run, kept, closer, further, given, medals, page, errands, unsaved, offers, choose }) =>
+export const resultCard = ({ run, kept, closer, further, given, full, page, errands, unsaved, offers, choose }) =>
   card((box, end, focus) => {
     box.classList.add('dresult');
     const won = run.state === 'done',
@@ -240,6 +264,7 @@ export const resultCard = ({ run, kept, closer, further, given, medals, page, er
       race = gotHome(kept) && road !== HOME, // she only chases them for the fun of it now
       grown = h('i'),
       called = h('span'),
+      stars = starsOf(run),
       to = won && !kind ? ROADS[ROADS.indexOf(road) + 1] : null,
       foot = h('div.dfoot');
     const seen = [...new Set(run.caught)].map(id =>
@@ -280,26 +305,33 @@ export const resultCard = ({ run, kept, closer, further, given, medals, page, er
     };
     box.append(
       h('h2', won ? (home ? 'Home' : race ? 'You won the race!' : 'You got away!') : race ? 'She won!' : 'Singed!'),
+      won
+        ? h(
+            'div.dstars',
+            { role: 'img', 'aria-label': `${stars.filter(t => t.won).length} of 3 stars` },
+            ...stars.map(t => h('div' + (t.won ? '.won' : ''), h('i', { html: STAR }), h('span', t.name))),
+          )
+        : '',
       h('div.dtale', ...said),
       h(
         'div.dnums',
+        won
+          ? h('div', h('b', `${run.knocks + run.saves}`), h('span', run.knocks + run.saves === 1 ? 'Knock' : 'Knocks'))
+          : h(
+              'div',
+              h('b', long ? far(run.total) : `${Math.round(Math.min(1, run.d / FINISH) * 100)}%`),
+              h('span', further ? 'Furthest yet' : long ? `Furthest ${far(kept.long.best)}` : 'Of the way'),
+            ),
         h(
-          'div',
-          h('b', long ? far(run.total) : `${Math.round(Math.min(1, run.d / FINISH) * 100)}%`),
-          h('span', further && !won ? 'Furthest yet' : long ? `Furthest ${far(kept.long.best)}` : 'Of the way'),
+          'div.dgot',
+          h('b', `${run.glints}`, long ? '' : h('em', `/${run.there}`)),
+          h('span', !long && run.glints >= run.there ? 'Every glint!' : 'Glints'),
         ),
-        h(
-          'div',
-          h('b', run.worth + extra),
-          h('span', given && kind ? `Glints, ${given} for today` : extra ? `Glints, ${extra} given` : 'Glints'),
-        ),
-        h('div', h('b', long ? run.caught.length : `${run.caught.length} of 3`), h('span', 'Caught')),
+        h('div', h('b', `${run.caught.length}`, long ? '' : h('em', '/3')), h('span', 'Creatures')),
       ),
-      medals.length
-        ? h('p.dmedals', ...medals.map(m => h('span', h('i.medal.on'), m.name)))
-        : kind === 'day'
-          ? h('div.dstamps', stampsEl(kept, page), h('span', page ? 'A full page!' : 'Stamps'))
-          : '',
+      h('p.dearned', `${run.worth + extra} glints for the wardrobe${given && kind ? `, ${given} for today` : ''}`),
+      won && !kind ? everything(kept, road, full) : '',
+      kind === 'day' ? h('div.dstamps', stampsEl(kept, page), h('span', page ? 'A full page!' : 'Stamps')) : '',
       errands.length
         ? h(
             'div.ddone',
@@ -322,6 +354,10 @@ export const resultCard = ({ run, kept, closer, further, given, medals, page, er
       called.textContent = `Toast, ${stageOf(kept.ranks).name}`;
     };
     show();
+    // the stars land one by one
+    if (won)
+      for (const [i, t] of stars.entries())
+        if (t.won) wait(0.3 + i * 0.3).then(() => G.audio.play('glint', { pitch: 1 + i * 0.25 }));
     if (!offers.length) return again();
     box.classList.add('choosing');
     foot.append(
@@ -337,7 +373,7 @@ export const resultCard = ({ run, kept, closer, further, given, medals, page, er
               G.audio.play('levelup');
               show();
               again();
-              if (stageOf(kept.ranks) !== was) foot.before(...hail(kept));
+              if (stageOf(kept.ranks) !== was) box.querySelector('.dnums').before(...hail(kept));
               box.scrollTop = 0;
             },
           },
