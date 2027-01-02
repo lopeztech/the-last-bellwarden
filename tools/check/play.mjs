@@ -2962,7 +2962,7 @@ check(
         drawn: z.hurdles.parts.reach.count,
       };
     });
-    assert(claws.lesson === 'reach' && claws.flies && claws.drawn > 5, JSON.stringify(claws));
+    assert(claws.lesson === 'reach' && claws.flies && claws.drawn === 5, JSON.stringify(claws));
     await still(page, 'claws');
     page.doing = 'her swoop';
     const swoop = await page.evaluate(async () => {

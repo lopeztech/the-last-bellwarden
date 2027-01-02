@@ -236,8 +236,8 @@ export const RUSH = 0.9;
 export const WARN = 19;
 /** From the first run but one she reaches down for Toast: over the lane they are in, seen coming for this long in seconds, and all along it for so many units */
 export const REACH = { warn: 1.15, len: 13 };
-/** The Warden's fist strikes one spot and is drawn up at once, so the lane is safe again just behind it */
-export const FIST = 6.5;
+/** Claws and fist strike one spot and are gone at once, so the marked part of the lane is this long. The course keeps REACH.len clear all the same. */
+export const STRUCK = 6.5;
 /** She dives from behind and skims the road from side to side, low over his head. warn: seconds from her roar to her nose. len: units of the road on which she is over it. rest: seconds until anything else stands there, fewer as runs get harder. away: seconds until she can be back for anything else. */
 export const SWOOP = { warn: 1.25, len: 4, rest: 1.05, away: 2.6 };
 /** She overtakes, turns round and spits fire at him, one ball after another, each at the lane he is in. comes: seconds from her roar to the first. balls: how many, and how many on the hardest runs. */
@@ -413,7 +413,7 @@ function fill(course, road, v, taken, clear) {
       if (road.home) {
         const z = r.d + REACH.len + 0.6 * v(r.d);
         for (let j = rows.length; j--;) if (rows[j].d > r.d && rows[j].d <= z) rows.splice(j, 1);
-        Object.assign(r, { kinds: [null, null, null], lane: 1, mark: 'reach', len: FIST, way });
+        Object.assign(r, { kinds: [null, null, null], lane: 1, mark: 'reach', len: STRUCK, way });
       } else Object.assign(r, { kinds: [null, null, null], lane: 1, mark: 'flame', first: true, last: true, way });
       continue;
     }
@@ -544,7 +544,7 @@ export function layOut(run, road = ROADS[0], more = {}) {
         rows.push({
           ...row(a, [null, null, null], 1),
           mark: 'reach',
-          len: road.home ? FIST : REACH.len,
+          len: STRUCK,
           way: R.pick([-1, 1]),
         });
         d = b + pace(d, run, road, more);
