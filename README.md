@@ -48,7 +48,7 @@ The packer leaves out every prop and animation that the packed code does not nam
 
 ### Uploading to itch.io
 
-After every merge to `main` whose checks all passed, `.github/workflows/itch.yml` uploads the very package they played. It needs two things in the repository's settings, under Secrets and variables, Actions: the variable `ITCH_GAME`, which is the account and game as in the page's address (`someone/leos-egg`, in lower case), and the secret `BUTLER_API_KEY`, a key from itch.io's settings. Without the variable it does nothing. After the first upload, edit the page on itch.io: set its kind to HTML and mark the file `web` as played in the browser. To upload without a merge, run `itch.io` by hand under Actions.
+After every merge to `main` whose checks all passed, `.github/workflows/itch.yml` uploads the very package they played. It needs two things in the repository's settings, under Secrets and variables, Actions: the variable `ITCH_GAME`, which is the account and game as in the page's address (`toastwing/leos-egg`, in lower case), and the secret `BUTLER_API_KEY`, a key from itch.io's settings. Without the variable it does nothing. After the first upload, edit the page on itch.io: set its kind to HTML and mark the file `web` as played in the browser. To upload without a merge, run `itch.io` by hand under Actions.
 
 ### Releases and going back
 
