@@ -566,9 +566,21 @@ test('each road has three medals, each won and paid for once', () => {
   assert.ok(s.glints >= before + run.worth + 150);
   assert.deepEqual(S.settle(s, run).medals, []);
   assert.equal(S.medalsOf(S.parse(JSON.stringify(s)), 'sunset').length, 3);
+  assert.deepEqual(
+    S.starsOf(run).map(t => t.won),
+    [true, true, true],
+  );
+  assert.ok(got.full && W.hasAll(s, 'sunset') && S.bestStars(s, 'sunset') === 3, 'everything on the road is collected');
+  assert.ok(!S.settle(s, run).full, 'the hat is won once');
+  assert.ok(W.owns(s, 'hat', W.hatOf('sunset')) && !W.owns(s, 'hat', W.hatOf('meadow')));
+  assert.ok(
+    C.ROADS.every(r => W.hatOf(r.id)),
+    'each road has a hat to win',
+  );
   const hurt = S.parse(null);
   run.saves = 1;
   assert.ok(!S.settle(hurt, run).medals.some(m => m.bit === 1), 'a knock that a shell took is still a knock');
+  assert.deepEqual([S.bestStars(hurt, 'sunset'), W.hasAll(hurt, 'sunset')], [2, false]);
 });
 test("Today's Road stays what it was when another road opens", () => {
   for (let i = 1; i < 30; i++) {

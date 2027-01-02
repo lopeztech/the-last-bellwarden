@@ -1276,7 +1276,13 @@ check(
         for (const e of document.querySelectorAll('.layer:not(.leaving) button')) {
           if (e.closest('.dview')) continue; // the islands are scrolled to
           const r = e.getBoundingClientRect();
-          if (r.left < 0 || r.right > innerWidth || r.top < 20 || r.bottom > innerHeight - 20 || r.height < 44)
+          const aside = e.closest('.dshelf'); // a shelf slides sideways
+          if (
+            (!aside && (r.left < 0 || r.right > innerWidth)) ||
+            r.top < 20 ||
+            r.bottom > innerHeight - 20 ||
+            r.height < 44
+          )
             throw new Error(`${what}: "${e.ariaLabel || e.textContent}" is hard to press`);
         }
       }, what);
@@ -1301,6 +1307,12 @@ check(
     await F.tap('.dwardrobe');
     await sim(page, 0.5);
     await reach('the wardrobe');
+    const clear = await page.evaluate(() => {
+      const card = document.querySelector('.layer:not(.leaving) .dcard').getBoundingClientRect(),
+        head = G.zone.toast.root.position.clone().project(G.camera);
+      return card.top - ((1 - head.y) / 2) * innerHeight;
+    });
+    assert(clear > 0, `the card should not hide Toast, who is trying things on: ${clear}`);
     const pick = name =>
       page.evaluate(name => [...document.querySelectorAll('.dcell')].find(b => b.ariaLabel === name).click(), name);
     const looks = () =>
@@ -1337,6 +1349,17 @@ check(
       /Friend/.test(await page.evaluate(() => document.querySelector('.dpals').textContent)),
       'the fifth murkling should be a friend',
     );
+    const stars = await page.evaluate(() => [
+      document.querySelectorAll('.dstars .won').length,
+      document.querySelector('.dgot').textContent,
+      G.zone.run.glints,
+      G.zone.run.there,
+      document.querySelector('.dall').textContent,
+    ]);
+    assert(
+      stars[0] === 3 && stars[1].startsWith(`${stars[2]}/${stars[3]}`) && /Stage mastered.*Sunset hat/.test(stars[4]),
+      `three stars, the count and the hat should be shown: ${stars}`,
+    );
     await F.tap('.dpick');
     assert(
       /is a Fledgling now/.test(await page.evaluate(() => document.querySelector('.dresult').textContent)),
@@ -1345,10 +1368,21 @@ check(
     await reach('the card on which he grew up');
     await still(page, 'run-grown');
     assert((await page.evaluate(() => G.zone.toast.actor.growth)) > before, 'he should be bigger');
+    assert(
+      await page.evaluate(() => {
+        const s = G.zone.kept;
+        return s.medals.sunset === 7 && s.worn.hat === 'flowers';
+      }),
+      'what was won is kept, and he goes on wearing what was chosen for him',
+    );
 
     page.doing = 'opening every road, which only the page offers';
     await F.tap('.dcard .btn', 'Map');
     await sim(page, 0.5);
+    assert(
+      (await page.evaluate(() => document.querySelectorAll('.droad.sunset .won').length)) === 3,
+      'stars on the map',
+    );
     await reach('the map');
     await F.tap('.dcard .btn', 'Open them all');
     await sim(page, 0.5);
@@ -1454,7 +1488,7 @@ check(
     await still(page, 'extra-day');
     s = await kept();
     assert(s.day.done === 1 && s.ends.sunset === 3 && s.ends.meadow === 3, `kept as ${JSON.stringify(s)}`);
-    assert(/100 for today/.test(await words('.dnums')), 'the present should be on the card');
+    assert(/100 for today/.test(await words('.dearned')), 'the present should be on the card');
     if (await words('.dpick')) await F.tap('.dpick');
     await F.tap('.dcard .btn', 'Map');
     await sim(page, 0.5);
@@ -2498,7 +2532,7 @@ check(
     await page.evaluate(() => (document.documentElement.dataset.text = 'large'));
     await fits('the ready screen in large words');
     assert(
-      /Next medal|more times|once more/.test(
+      /Still to get here|Reach the end/.test(
         await page.evaluate(() => document.querySelector('.dopen p:not(.dwhich)').textContent),
       ),
       'there should be something to run for',

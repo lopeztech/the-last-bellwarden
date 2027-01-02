@@ -57,7 +57,7 @@ export const CAPES = {
     dye: { to: 220, sat: 0.22, light: 1.9 },
   },
 };
-/** The shapes are in actors/hats.js */
+/** The shapes are in actors/hats.js. all: not for sale, but for whoever collects everything on that road. */
 export const HATS = {
   '': { name: 'Nothing', text: 'Just what he hatched with.', price: 0 },
   flowers: { name: 'Flower ring', text: 'Maren made it. He ate the first one.', price: 300 },
@@ -65,16 +65,30 @@ export const HATS = {
   helm: { name: 'Small helmet', text: 'So that he matches.', price: 750 },
   witch: { name: 'Sable\u2019s hat', text: 'Slightly burnt. Sable has stopped asking.', price: 1200 },
   crown: { name: 'Crown', text: 'Nobody had the heart to say no.', price: 2500 },
+  sun: { name: 'Sunset hat', text: 'Warm until bedtime.', all: 'sunset' },
+  straw: { name: 'Straw hat', text: 'The scarecrow says he can keep it.', all: 'meadow' },
+  lamp: { name: 'Vault lamp', text: 'So that he can see what he is setting alight.', all: 'vault' },
+  cloud: { name: 'Small storm', text: 'It follows him about. It only rains on Pell.', all: 'storm' },
+  shell: { name: 'Eggshell', text: 'His own. He has kept it all this time.', all: 'nest' },
+  bobble: { name: 'Bobble hat', text: 'Maren knitted it. Twice, because of the first one.', all: 'pass' },
 };
+/** The hat that is won on a road */
+export const hatOf = road => Object.keys(HATS).find(id => HATS[id].all === road);
 export const SHELVES = { cape: CAPES, hat: HATS };
 const key = (shelf, id) => `${shelf}:${id}`;
 
 /** Has Toast been brought to his mother? The dawn cape comes with that. */
 export const gotHome = s => (s.ends[HOME.id] ?? 0) > 0;
+/** Everything there is to collect on a road, in as many runs as it takes: its stars and its three creatures, which are the three medals in growth.js. It brings a hat. */
+export const hasAll = (s, road) => ((s.medals[road] ?? 0) & 7) === 7;
 /** Glints still to spend */
 export const purse = s => Math.max(0, s.glints - s.spent);
 export const owns = (s, shelf, id) =>
-  (SHELVES[shelf][id].errands ? errandsDone(s) >= SHELVES[shelf][id].errands : !SHELVES[shelf][id].price) ||
+  (SHELVES[shelf][id].all
+    ? hasAll(s, SHELVES[shelf][id].all)
+    : SHELVES[shelf][id].errands
+      ? errandsDone(s) >= SHELVES[shelf][id].errands
+      : !SHELVES[shelf][id].price) ||
   !!s.owned[key(shelf, id)] ||
   (id === 'dawn' && gotHome(s));
 /** What is being worn, or the plain one if the record names something unknown or never bought */

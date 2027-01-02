@@ -6,7 +6,7 @@ import { card, button } from './dash.js';
 import { strayEl, thingEl } from './stage.js';
 import { hat } from '../actors/hats.js';
 import { strayName } from '../data/strays.js';
-import { GIFTS, giftOf, homesOf, STRAY_KINDS } from '../world/dash/course.js';
+import { GIFTS, giftOf, homesOf, roadOf, STRAY_KINDS } from '../world/dash/course.js';
 import { FRIENDS, friendship, isOpen } from '../world/dash/growth.js';
 import { asked, errandsDone, isDone, ERRANDS, THANKS } from '../world/dash/errands.js';
 import { COMPANY, mayCome, comes, ask } from '../world/dash/company.js';
@@ -173,7 +173,7 @@ export const wardrobeCard = ({ kept, show, look, save }) =>
             ? 'On'
             : own
               ? ''
-              : SHELVES[c.shelf][c.id].errands
+              : SHELVES[c.shelf][c.id].errands || SHELVES[c.shelf][c.id].all
                 ? 'Gift'
                 : SHELVES[c.shelf][c.id].price;
         }
@@ -183,21 +183,23 @@ export const wardrobeCard = ({ kept, show, look, save }) =>
         foot.replaceChildren(
           on
             ? ''
-            : !own && thing.errands
-              ? h('p.dshort', `A gift, for ${thing.errands} errands`)
-              : !own && short > 0
-                ? h('p.dshort', `${short} more glints to go`)
-                : button(
-                    own ? 'Wear it' : `Buy for ${thing.price}`,
-                    () => {
-                      if (wear(kept, shelf, id) === 'bought') G.audio.play('levelup');
-                      else G.audio.play('ui_confirm');
-                      save();
-                      draw();
-                      focus();
-                    },
-                    '.main',
-                  ),
+            : !own && thing.all
+              ? h('p.dshort', `Win 3 stars and catch all 3 creatures on ${roadOf(thing.all).name}`)
+              : !own && thing.errands
+                ? h('p.dshort', `A gift, for ${thing.errands} errands`)
+                : !own && short > 0
+                  ? h('p.dshort', `${short} more glints to go`)
+                  : button(
+                      own ? 'Wear it' : `Buy for ${thing.price}`,
+                      () => {
+                        if (wear(kept, shelf, id) === 'bought') G.audio.play('levelup');
+                        else G.audio.play('ui_confirm');
+                        save();
+                        draw();
+                        focus();
+                      },
+                      '.main',
+                    ),
           button('Back', () => end(null)),
         );
       };
@@ -207,6 +209,7 @@ export const wardrobeCard = ({ kept, show, look, save }) =>
         look(shelf);
         Object.assign(picked, { shelf, id });
         draw();
+        cells.find(c => c.shelf === shelf && c.id === id).b.scrollIntoView({ block: 'nearest', inline: 'center' });
       };
       const row = shelf => h('div.dshelf', ...cells.filter(c => c.shelf === shelf).map(c => c.b));
       box.append(
