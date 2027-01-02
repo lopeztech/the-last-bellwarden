@@ -2,6 +2,8 @@
 //   npm run film -- sunset            a player who knows the game
 //   npm run film -- storm new         on a second run ever
 //   npm run film -- storm clumsy      someone who stops playing for a second and a half in every five, and never wriggles
+//   npm run film -- nest hit 7 3 40   someone who runs into every one of the chaser's attacks that marks a lane
+//   npm run film -- nest other 21 4    someone who takes the safe lane that the rules do not name
 //   npm run film -- sunset 16 6 32    a close look: from second 16, every 6th frame, 32 pictures
 // Writes check-results/film-*.jpg (read left to right, top to bottom) and, for a whole run, the numbers of every frame.
 // It reports and never fails: docs/council.md says what the numbers mean. The time a phone needs for a frame cannot be measured here.
@@ -10,12 +12,12 @@ import { chromium } from 'playwright';
 import { serve } from './serve.mjs';
 
 const [road = 'sunset', ...rest] = process.argv.slice(2),
-  words = ['new', 'clumsy'],
+  words = ['new', 'clumsy', 'hit', 'other'],
   fresh = rest.includes('new'),
-  clumsy = rest.includes('clumsy'),
+  how = ['clumsy', 'hit', 'other'].find(w => rest.includes(w)) ?? '',
   [from, every = 6, count = 32] = rest.filter(w => !words.includes(w)).map(Number),
   close = from !== undefined,
-  out = `check-results/film-${road}${fresh ? '-new' : ''}${clumsy ? '-clumsy' : ''}${close ? `-${from}` : ''}`,
+  out = `check-results/film-${road}${fresh ? '-new' : ''}${how && `-${how}`}${close ? `-${from}` : ''}`,
   TILE = { w: 201, h: 437, across: 10 };
 if (rest.some(w => !words.includes(w) && !(Number(w) >= 0))) throw new Error(`what does "${rest.join(' ')}" mean?`);
 
@@ -42,7 +44,7 @@ async function open(width, height) {
         runs: fresh ? 1 : 30,
         road,
         tries: { [road]: fresh ? 1 : 6 },
-        learned: Object.fromEntries(known.map(k => [k, 1])),
+        learned: Object.fromEntries(known.map(k => [k, true])),
         ends:
           fresh && road === 'sunset' ? {} : { sunset: 9, meadow: 9, vault: 9, storm: 9, nest: road === 'pass' ? 9 : 0 },
       };
@@ -52,17 +54,26 @@ async function open(width, height) {
   );
   await page.goto(`${server.url}?q=light&dev=1&zone=dash`);
   await page.waitForFunction(() => window.G?.ready, null, { timeout: 120000 });
-  await page.evaluate(async clumsy => {
+  await page.evaluate(async how => {
     const pause = ms => new Promise(r => setTimeout(r, ms));
     await G.gfx.warming;
     await pause(1500);
     await G.gfx.warm();
     const { helm } = await import('/tools/test/dashbot.mjs');
-    window.steer = R => (clumsy && (R.held || R.time % 5 > 3.5) ? null : helm(R));
+    const go = (R, lane) => R.lane !== lane && R.act(R.lane < lane ? 'right' : 'left');
+    window.steer = R => {
+      if (how === 'clumsy' && (R.held || R.time % 5 > 3.5)) return;
+      const q = R.rows.find(r => ['reach', 'swoop'].includes(r.mark) && r.d > R.d - 9 && r.d < R.d + 22),
+        lane = q ? q.kinds.indexOf(q.mark) : -1;
+      if (how === 'hit' && lane >= 0) go(R, lane);
+      // both sides of the middle are safe, and the rules name one of them
+      else if (how === 'other' && lane === 1 && q.lane !== 1) go(R, 2 - q.lane);
+      else helm(R);
+    };
     G.manual = true;
     for (let i = 0; i < 200 && (G.mode !== 'field' || G.flow.busy); i++) await G.sim(0.1);
     G.draw();
-  }, clumsy);
+  }, how);
   const on = await page.evaluate(() => G.zone.way.id);
   if (on !== road) throw new Error(`asked for the road "${road}" and got "${on}"`);
   return page;

@@ -13,6 +13,13 @@ Six judges score the game out of 10 with the rubric in [council.md](council.md).
 | `2baa329` | 6 | 6.5 | 7 | 6 | 6.5 | 5 |
 | `0c22d83` | 5 | 5 | 6 | 5 | 6 | 3 |
 
+## `5878bc7`, version 0.37.1, fourth look: STOP
+
+One judge. Both faults from the third look are fixed. Two more turned up when Leo was made to fail, and both are on the Nest:
+
+1. When the fist hits him he runs through it, and the arm hides him for about 0.4 seconds while the camera passes through it.
+2. After a knock the Warden's body and flame can cover Leo.
+
 ## `5887435`, version 0.37.1, third look: STOP
 
 Two judges. All four faults from the second look are fixed: the Warden's fist comes down on the Nest, its finish is smooth, her head stays off Leo while he slides, and the embers are round. Play 8, Look and sound 8, Software engineering 7, Speed and cost 8. Blocking:
