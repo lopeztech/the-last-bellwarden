@@ -137,12 +137,13 @@ export class DashHud {
     );
     this.teach.classList.add('on');
   }
-  say(text) {
+  /** seconds: how long it stays, unless something else is said */
+  say(text, seconds = 1.8) {
     this.line.textContent = text;
     this.line.classList.remove('on');
     void this.line.offsetWidth;
     this.line.classList.add('on');
-    this.sayT = 1.8;
+    this.sayT = seconds;
   }
   caught(gift, text) {
     this.say(`Toast learned ${GIFTS[gift].name}! ${text}`);

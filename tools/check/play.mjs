@@ -1244,6 +1244,49 @@ for (const [road, extra, title] of [
       );
       await still(page, 'flight');
     }
+    if (road === 'nest') {
+      page.doing = "the Warden's fist";
+      await runOn(page, `G.zone.mother.grasp?.down > 0.2`);
+      const fist = await page.evaluate(() => {
+        const { arm, grasp } = G.zone.mother,
+          p = arm.position.clone().project(G.camera);
+        return {
+          seen: arm.visible,
+          x: p.x,
+          y: p.y,
+          z: p.z,
+          lane: grasp.row.kinds.indexOf('reach'),
+          his: G.zone.run.lane,
+        };
+      });
+      assert(
+        fist.seen && Math.abs(fist.x) < 1 && Math.abs(fist.y) < 1 && fist.z < 1 && fist.lane !== fist.his,
+        `his fist should be seen coming down beside Leo: ${JSON.stringify(fist)}`,
+      );
+      await still(page, 'fist');
+      page.doing = 'the camera at the last finish';
+      await runOn(page, `R.d > 715`);
+      const turn = await page.evaluate(async () => {
+        const { helm } = await import('/tools/test/dashbot.mjs'),
+          way = new THREE.Vector3(),
+          was = G.camera.getWorldDirection(new THREE.Vector3()),
+          worst = { turn: 0, bend: 0, side: 0 };
+        let before = null;
+        for (let i = 0; i < 215; i++) {
+          if (G.zone.run.state === 'running') helm(G.zone.run);
+          await G.sim(1 / 60, 60);
+          const by = (G.camera.getWorldDirection(way).angleTo(was) * 180) / Math.PI;
+          was.copy(way);
+          worst.turn = Math.max(worst.turn, by);
+          if (before !== null) worst.bend = Math.max(worst.bend, Math.abs(by - before));
+          before = by;
+          way.copy(G.player.position).y += 1.1;
+          worst.side = Math.max(worst.side, Math.abs(way.project(G.camera).x));
+        }
+        return worst;
+      });
+      assert(turn.turn < 1.5 && turn.bend < 0.5 && turn.side < 0.75, `it should turn gently: ${JSON.stringify(turn)}`);
+    }
     await runOn(page, `R.state !== 'running'`);
     const end = await page.evaluate(k => [G.zone.run.state, G.zone.run.knocks, !!G.zone.run.learned[k]].join(), extra);
     assert(end === 'done,0,true', `the run through ${title} ended ${end}`);
@@ -1256,7 +1299,7 @@ for (const [road, extra, title] of [
         !!document.querySelector('.dcard'),
       ]);
     assert((await far())[0] > 8, 'Toast should still be with Leo');
-    await sim(page, 4.6);
+    await simUntil(page, `G.zone.home.lit`, { limit: 6, what: 'the nest to be lit' });
     const [gap, home, card] = await far();
     assert(gap < 0.1 && home && !card, `the ending: Toast ${gap} from her, home ${home}, card ${card}`);
     judge('dash-home', await photograph(page), OUT, LIGHT_BUDGET);
@@ -1599,13 +1642,18 @@ check('explore the Sky Run with keys, over and over, without piling up memory', 
       way = new THREE.Vector3(),
       was = new THREE.Vector3(),
       him = new THREE.Vector3(),
-      whole = { most: 0, side: 0, high: 0, cuts: 0 };
+      whole = { most: 0, bend: 0, side: 0, high: 0, cuts: 0 };
+    let last = 0;
     // how far the camera turns in all from one frame to the next, and where on the screen he is
     const watch = () => {
       G.camera.getWorldDirection(way);
       const by = (way.angleTo(was) * 180) / Math.PI;
       if (by > 45) whole.cuts++;
-      else whole.most = Math.max(whole.most, by);
+      else {
+        whole.most = Math.max(whole.most, by);
+        whole.bend = Math.max(whole.bend, Math.abs(by - last));
+        last = by;
+      }
       was.copy(way);
       him.copy(G.player.position).y += 1.1;
       him.project(G.camera);
@@ -1632,6 +1680,20 @@ check('explore the Sky Run with keys, over and over, without piling up memory', 
       if (i > 90 && Math.abs(c - 2 * b + a) > worst)
         [worst, at] = [Math.abs(c - 2 * b + a), `${what} at ${z.run.d.toFixed(0)}`];
     }
+    // she snaps at his heels while he slides: her head must not be drawn over him
+    const head = new THREE.Vector3();
+    let hidden = 0;
+    z.run.near = 0;
+    z.run.surge = 1.7;
+    for (let i = 0; i < 90 && z.run.state === 'running'; i++) {
+      helm(z.run);
+      if (i === 48) z.run.act('roll');
+      await G.sim(1 / 60, 60);
+      if (z.run.roll <= 0 || i < 56) continue;
+      z.mother.actor.head.getWorldPosition(head).project(G.camera);
+      him.copy(G.player.position).project(G.camera);
+      if (head.z < 1 && head.y > him.y - 0.04 && Math.abs(head.x - him.x) < 0.5) hidden++;
+    }
     // and over the finish
     const start = { ...whole };
     z.run.d = 728;
@@ -1640,12 +1702,13 @@ check('explore the Sky Run with keys, over and over, without piling up memory', 
       await G.sim(1 / 60, 60);
     }
     G.camera.getWorldDirection(was);
-    Object.assign(whole, { most: 0, side: 0, high: 0, cuts: 0 });
+    Object.assign(whole, { most: 0, bend: 0, side: 0, high: 0, cuts: 0 });
+    last = 0;
     for (let i = 0; i < 170; i++) {
       await G.sim(1 / 60, 60);
       watch();
     }
-    return { worst, at, frames: seen.length, snatched, start, end: { ...whole, state: z.run.state } };
+    return { worst, at, frames: seen.length, snatched, hidden, start, end: { ...whole, state: z.run.state } };
   });
   assert(
     smooth.frames > 600 && smooth.snatched && smooth.worst < 0.35,
@@ -1653,10 +1716,11 @@ check('explore the Sky Run with keys, over and over, without piling up memory', 
   );
   for (const [where, w] of Object.entries({ 'from the start': smooth.start, 'over the finish': smooth.end }))
     assert(
-      w.most < 6 && w.side < 0.75 && w.high < 0.8 && w.cuts <= (w === smooth.end ? 1 : 0),
+      w.most < 6 && w.bend < 0.7 && w.side < 0.75 && w.high < 0.8 && w.cuts <= (w === smooth.end ? 1 : 0),
       `${where} the camera should turn gently, with him in the picture: ${JSON.stringify(smooth)}`,
     );
   assert(smooth.end.state === 'done', 'he should be through the arch');
+  assert(!smooth.hidden, `her head hid him as he slid, in ${smooth.hidden} frames`);
 });
 
 check('explore how each kind of foe comes at Leo', async page => {

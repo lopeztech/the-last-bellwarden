@@ -203,6 +203,8 @@ export class Post {
     const s = this.shaft.uniforms;
     s.t.value = this.half.texture;
     s.d.value = this.scene.depthTexture;
+    draw(r, this.shaft, this.shaftA);
+    s.t.value = this.shaftA.texture;
     draw(r, this.shaft, this.shaftB);
   }
   finish(p, camera, dof, flash, punch) {

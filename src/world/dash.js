@@ -391,16 +391,20 @@ export class SkyRun extends Zone {
       buzz(30);
     }
     if (n.what === 'lunge') {
-      this.mother.lunge(n);
+      this.mother.lunge();
       snd('toast_cheep', p);
-      if (n.burnt) this.hud.say(`${this.home ? 'He' : 'She'} fears Toast's fire!`);
-      else shake(0.08, 0.3);
+      shake(0.08, 0.3);
+    }
+    if (n.what === 'singed') {
+      this.mother.ouch();
+      this.toast.do('Fire', 0.6);
+      this.hud.say(`${this.home ? 'He' : 'She'} fears Toast's fire!`);
     }
     if (n.what === 'grab') {
       snd('dragon_wing', p, { volume: 1, pitch: 0.7 });
       buzz(80);
       fx('dust', p, { scale: 1.2 });
-      this.hud.say('Swipe to break free!');
+      this.hud.say('Swipe to break free!', 9); // until he is, or she lets go
     }
     if (n.what === 'wriggle') {
       if (n.n > GRAB.wriggles) return;
@@ -637,7 +641,7 @@ export class SkyRun extends Zone {
     P.blob.visible = !R.flying && !R.course.gaps.some(g => d > g.a && d < g.b);
     P.blob.r = 0.8;
     P.ringM.visible = false;
-    if (R.ram > 0 && R.h < 0.5 && G.time.frame % 4 === 0) fx('dust', p, { scale: 1.2 });
+    if (R.ram > 0 && R.h < 0.5 && G.time.frame % 4 === 0) fx('dust', p, { scale: 0.6 });
     this.mother.update(dt, R, d, this.after);
     this.home?.update(dt, R.state === 'done' ? this.after : 0, d);
     // at the nest he goes to his mother by himself
@@ -718,12 +722,6 @@ export class SkyRun extends Zone {
       look = this.#at(d - 3, tall ? 0.3 : 1.4, tall ? 1.9 : 1.6, _b);
       fov = tall ? 58 : 46;
       k = 30;
-    } else if (R.state === 'done' && this.home) {
-      // over his shoulder, at the nest and who comes down to it
-      pos = this.#at(d - 7.6, 0.7, lerp(4.6, 3, clamp(this.after / 2)), _a);
-      look = this.#at(FINISH + 31, 0.2, 3.4, _b);
-      fov = tall ? 56 : 42;
-      k = 5;
     } else if (seen) {
       pos = this.#at(FINISH + 21, R.off * 0.7 + (tall ? -1.2 : -3.4), 2.6, _a);
       look = this.#at(FINISH + 5, R.off * 0.8, 1.9, _b);
@@ -738,6 +736,13 @@ export class SkyRun extends Zone {
       look = this.#at(d + (tall ? 6.5 : 7), R.off * 0.7, (tall ? 0.6 : 0.9) + this.air * 0.72, _b);
       fov = (tall ? 70 : 58) + (calmMotion() ? 0 : (R.speed / 15) * 4);
       k = 14;
+      if (R.state === 'done' && this.home) {
+        // and then over his shoulder, at the nest and who comes down to it
+        const go = smooth(0, 2, this.after);
+        pos.lerp(this.#at(d - 7.6, 0.3, lerp(4.6, 3, clamp(this.after / 2)), _c), go);
+        look.lerp(this.#at(FINISH + 31, 0.2, 3.4, _c), go);
+        fov = lerp(fov, tall ? 56 : 42, go);
+      }
     }
     // in her claws he is looked at from further back and from below, with her over him
     const o = this.pose,

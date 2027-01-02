@@ -103,9 +103,8 @@ export class Chaser {
     this.dive = { grab: true, a, b, from: Math.max(1, a - this.at), t: 0, out: 0, way: (this.side = -this.side) };
     this.roar(0.9);
   }
-  /** She is at his heels for a moment and snaps at the little one. burnt: she has met his fire, and thinks better of it */
-  lunge({ burnt }) {
-    if (burnt) return this.ouch();
+  /** She is at his heels for a moment and snaps at the little one. */
+  lunge() {
     this.actor.play('Roar', { loop: false, speed: 1.9, at: 0.5 });
     this.busy = 1.1;
     snd('dragon_roar', this.root.position, { volume: 0.7, pitch: 1.25 });
@@ -200,7 +199,11 @@ export class Chaser {
   update(dt, R, d, after) {
     this.t += dt;
     this.at = d;
-    let to = d - R.behind,
+    // while he is down, or about to be, she keeps back: her head would hide him
+    const duck =
+      R.roll > 0 || R.rows.some(r => r.d > d && r.d < d + R.speed * 0.45 && ['bar', 'swoop'].includes(r.kinds[R.lane]));
+    this.shy = damp(this.shy ?? 0, duck && R.state === 'running' ? 1 : 0, duck ? 14 : 4, dt);
+    let to = d - R.behind - 6 * this.shy,
       up = lerp(0.7, 3.4, clamp((R.behind - 5) / 12)),
       size = SIZE.road;
     if (R.state === 'ready') [to, up, size] = [START + REST, 2.6, SIZE.sky];

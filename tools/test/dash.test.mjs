@@ -864,8 +864,8 @@ test('she never leaves him alone for long, on any road or run, and comes once mo
     saw.push(...run.step(1 / 60));
   }
   assert.deepEqual(
-    saw.filter(n => n.what === 'lunge').map(n => n.burnt),
-    [true],
+    saw.filter(n => ['lunge', 'singed'].includes(n.what)).map(n => n.what),
+    ['lunge', 'singed'],
   );
 });
 test('every friend who comes along helps in a way of its own, and every road can be run with each', () => {

@@ -90,6 +90,7 @@ export class Dash {
   grabbed = false;
   wriggles = 0; // how often he has swung about in her claws
   surge = 0; // seconds she still snaps at his heels
+  singed = false; // whether Toast's fire is about to meet her there
   /** Is she carrying him? */
   get held() {
     return this.flying && !!this.flight && this.flight === this.grab;
@@ -177,7 +178,7 @@ export class Dash {
     const g = this.grab;
     if (this.wriggles !== GRAB.wriggles) return;
     let b = Math.max(g.a + 16, this.d + 0.75 * this.speed);
-    const gap = this.course.gaps.find(q => b > q.a - 8 && b < q.b + 2);
+    const gap = this.course.gaps.find(q => b > q.a - GRAB.rest * this.speed && b < q.b + 2);
     if (gap) b = gap.b + 2;
     if (b > g.b - 3) return;
     this.loose = { a: this.d, b, h: this.h };
@@ -191,10 +192,11 @@ export class Dash {
     return h * (1 - k * k * (3 - 2 * k));
   }
   /** She catches up with him for a moment, and snaps */
-  #lunge(more) {
+  #lunge() {
     if (this.near > 0 || this.held) return;
     this.surge = LUNGE.time;
-    this.#tell('lunge', more);
+    this.singed = this.ram > 0;
+    this.#tell('lunge');
   }
   /** During a lesson only what it asks for counts. Returns whether that was it. */
   #heeds(a) {
@@ -226,7 +228,7 @@ export class Dash {
       // she does not reach into fire
       if (claws && (this.ram > 0 || this.lesson)) {
         r.aimed = r.struck = r.mark = null;
-        if (this.ram > 0) this.#lunge({ burnt: true });
+        if (this.ram > 0) this.#lunge();
         return;
       }
       r.aimed = true;
@@ -249,7 +251,7 @@ export class Dash {
       // not into fire, and not while she is at his heels
       if (this.ram > 0 || this.near > 0 || this.lesson) {
         r.mark = null;
-        if (this.ram > 0) this.#lunge({ burnt: true });
+        if (this.ram > 0) this.#lunge();
         return;
       }
       r.aimed = true;
@@ -323,6 +325,11 @@ export class Dash {
     if (this.d > this.lunges[0]) {
       this.lunges.shift();
       this.#lunge();
+    }
+    // by now she is near enough to be seen
+    if (this.singed && this.surge < LUNGE.time - 0.7) {
+      this.singed = false;
+      this.#tell('singed');
     }
     const { grab } = this;
     if (grab && !this.coming && this.d > grab.a - this.speed * GRAB.warn) {
