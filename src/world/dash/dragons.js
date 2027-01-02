@@ -1,11 +1,13 @@
 // The two dragons of the Sky Run: the Ashmother, who chases, and Toast, who rides on Leo's helmet and thinks Leo is his mum.
-// Her fire always just misses: it only ever lands beside the road, and nothing in the rules knows about it.
+// What she does in a run comes from the rules: her claws, her swoop, and the fire she spits from ahead. In between she flies beside them,
+// and the fire she breathes then always just misses: it lands beside the road, and nothing in the rules knows about it.
 import * as THREE from 'three';
 import { G, clamp, damp, lerp, smooth } from '../../core/ctx.js';
 import { createActor } from '../../actors/character.js';
 import { snd, fx, shake } from '../../actors/field/common.js';
 import { hat } from '../../actors/hats.js';
-import { START, FINISH, LANE } from './course.js';
+import { START, FINISH, LANE, WARN } from './course.js';
+import { FALLS } from './rules.js';
 import { sizeOf } from './wardrobe.js';
 
 const V = () => new THREE.Vector3(),
@@ -25,12 +27,16 @@ export class Chaser {
     this.root = new THREE.Group();
     this.root.add(this.actor.root);
     zone.root.add(this.root);
-    this.fire = new THREE.Mesh(
-      new THREE.IcosahedronGeometry(0.5, 2),
-      new THREE.MeshBasicMaterial({ color: new THREE.Color(1.7, 0.26, 0.02) }),
-    );
-    this.fire.visible = false;
-    zone.root.add(this.fire);
+    // two can be in the air at once
+    const ball = new THREE.IcosahedronGeometry(0.5, 2),
+      hot = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.7, 0.26, 0.02) });
+    /** far: how much of the way a ball has flown, for the rules' balls by how near he is, or by the clock if it has no row */
+    this.balls = Array.from({ length: 3 }, () => {
+      const mesh = new THREE.Mesh(ball, hot);
+      mesh.visible = false;
+      zone.root.add(mesh);
+      return { mesh, from: V(), to: V(), far: 0, row: null };
+    });
     this.shade = new THREE.Mesh(
       outline(),
       new THREE.MeshBasicMaterial({
@@ -43,9 +49,9 @@ export class Chaser {
     );
     this.shade.renderOrder = 2;
     zone.root.add(this.shade);
-    this.from = V();
-    this.to = V();
     this.gust = V();
+    /** @type {any} What she is doing other than following them: a swoop has a row, a volley has rows, her claws have only a side */
+    this.dive = null;
     this.fresh();
   }
   /** back to the start, waiting */
@@ -56,10 +62,9 @@ export class Chaser {
     this.off = 0;
     this.t = 0;
     this.beat = 0;
-    this.next = 2.4; // seconds to her next fireball
-    this.ball = -1;
+    this.next = 4; // seconds until she next flies beside them
     this.side = 1;
-    this.fire.visible = false;
+    for (const b of this.balls) b.mesh.visible = false;
     this.dive = null;
     this.act('Fly');
   }
@@ -78,7 +83,56 @@ export class Chaser {
     this.dive = { row, from: Math.max(1, row.d - this.at), t: 0, past: 0, way: (this.side = -this.side) };
     snd('dragon_roar', this.root.position, { volume: 1, pitch: 1.1 });
     snd('dragon_wing', this.root.position, { volume: 1, pitch: 0.7 });
-    shake(0.2, 0.5);
+    shake(0.1, 0.3);
+  }
+  /** She overtakes them, turns round in the air and flies backwards ahead of him, to spit at the lanes that are marked */
+  volley(rows) {
+    this.dive = { rows, ...this.#here(), t: 0, out: 0, way: (this.side = -this.side), yaw: Math.PI };
+    this.roar(0.9);
+  }
+  spit(row) {
+    this.actor.play('Fire', { loop: false, speed: 1.7, at: 0.35 });
+    this.busy = 0.75;
+    const b = this.#ball();
+    b.row = row;
+    spot(this.road, row.d, (row.kinds.indexOf('flame') - 1) * LANE, 0.2, b.to);
+  }
+  /** She comes up beside them, looks at her baby, breathes fire over the edge of the road and turns away */
+  #beside() {
+    this.dive = { ...this.#here(), t: 0, out: 0, way: (this.side = -this.side), yaw: 0 };
+    snd('dragon_wing', this.root.position, { volume: 1, pitch: 0.8 });
+  }
+  #here() {
+    return { m: this.nose - NOSE * this.size - this.at, up: this.up, off: this.off };
+  }
+  #ball() {
+    const b = this.balls.find(b => !b.mesh.visible) ?? this.balls[0];
+    this.actor.mouth.getWorldPosition(b.from);
+    Object.assign(b, { far: 0, row: null });
+    b.mesh.visible = true;
+    snd('dragon_fire', b.from);
+    return b;
+  }
+  /** Where she is while she flies ahead of them. She goes over the camera, never through it. */
+  #ahead(D, dt) {
+    D.t += dt;
+    const duel = D.rows,
+      over = duel ? !duel.some(r => r.mark && !r.struck) : D.t > 3.6;
+    if (over) D.out += dt;
+    const t = D.t,
+      o = D.out,
+      there = duel ? [25, 4.6, Math.sin(t * 1.7) * 1.1] : [19, 4.4 + 0.4 * Math.sin(t * 2), D.way * 5.2],
+      go = smooth(0.1, 1.35, t),
+      down = smooth(0.65, 1.45, t),
+      turn = duel ? smooth(0.85, 1.45, t) * (1 - smooth(0.1, 0.7, o)) : 0;
+    return {
+      m: lerp(D.m, there[0], go) + 9 * o + 16 * o * o,
+      up: lerp(lerp(D.up, 12, smooth(0, 0.42, t)), there[1], down) + 13 * o ** 1.6,
+      side: lerp(D.off, there[2], go) + D.way * 9 * o ** 1.5,
+      yaw: D.yaw * turn - (duel ? 0 : D.way * 0.45 * down * (1 - smooth(0, 0.6, o))),
+      tilt: 0.3 * smooth(0.5, 0.8, t) * (1 - down) - 0.45 * smooth(0, 0.5, o),
+      bank: D.way * (duel ? Math.sin(Math.PI * turn) * 0.5 : -0.12 * down) - D.way * 0.5 * smooth(0.1, 0.7, o),
+    };
   }
   /** Where she is in a swoop: her middle from Leo, how high, how far aside. It follows him and not the clock, so that she hangs in the air while a lesson waits. */
   #swooping(D, dt, d) {
@@ -88,7 +142,7 @@ export class Chaser {
         // well ahead of the camera, which she is just passing
         for (const s of [-1, 1]) fx('land', spot(this.road, d + 6, s * 2.6, 0.1, this.gust), { scale: 1.1 });
         snd('dragon_wing', null, { volume: 1, pitch: 1.2 });
-        shake(0.45, 0.5);
+        shake(0.22, 0.35);
       }
       D.past += dt;
     }
@@ -100,7 +154,7 @@ export class Chaser {
   roar(volume = 1) {
     this.act('Roar');
     snd('dragon_roar', this.root.position, { volume });
-    shake(0.35, 0.9);
+    shake(0.15, 0.5);
   }
   /** One frame. R: the rules. d: how far Leo has got, also after the finish. after: seconds since the run ended */
   update(dt, R, d, after) {
@@ -135,10 +189,26 @@ export class Chaser {
       over = this.up,
       nose = this.nose;
     let tilt = 0,
+      yaw = 0,
       bank = clamp((R.off - this.off) * -0.06, -0.3, 0.3);
     if (D?.row && !D.past) D.off = damp(D.off ?? R.off * 0.5, R.off, 6, dt); // right over him, whichever lane he is in
-    if (D && (R.state !== 'running' || (R.near > 0 && !D.row) || D.t > 3 || D.past > 1.6)) this.dive = null;
-    else if (D?.row) {
+    if (D?.way && !D.row) {
+      // a knock brings her down on them from wherever she is, so she leaves at once; but what she has marked still comes
+      if (R.near > 0 && !D.rows) D.t = Math.max(D.t, 3.6);
+      if (R.state !== 'running' || D.out > 1.5) this.dive = null;
+    } else if (D && (R.state !== 'running' || (R.near > 0 && !D.row) || D.t > 3 || D.past > 1.6)) this.dive = null;
+    if (this.dive && D?.way && !D.row) {
+      const q = this.#ahead(D, R.lesson ? 0 : dt);
+      this.size = damp(this.size, SIZE.sky, 5, dt);
+      nose = d + q.m + NOSE * this.size;
+      [over, side, tilt, yaw, bank] = [q.up, q.side, q.tilt, q.yaw, q.bank];
+      if (!D.rows && !D.spat && D.t > 2.1 && !D.out) {
+        D.spat = true;
+        this.actor.play('Fire', { loop: false, speed: 1.7, at: 0.35 });
+        this.busy = 0.75;
+        spot(this.road, Math.min(d + 34, FINISH + 6), D.way * 4.8, 0.2, this.#ball().to);
+      }
+    } else if (this.dive && D.row) {
       const q = this.#swooping(D, dt, d),
         soon = this.#swooping({ ...D, past: D.past + 0.03 }, 0, D.past ? d : d + 0.5);
       this.size = damp(this.size, SIZE.sky, 5, dt);
@@ -147,7 +217,7 @@ export class Chaser {
       side = q.side;
       tilt = D.past ? clamp((q.up - soon.up) / Math.max(0.1, soon.m - q.m), -0.9, 0.6) : 0.55 * smooth(0, 6, q.up);
       bank = D.way * 0.7 * smooth(14, 30, q.m);
-    } else if (D) {
+    } else if (this.dive) {
       // high over the camera, down in front of them, and up and away
       D.t += dt;
       const t = D.t;
@@ -158,13 +228,14 @@ export class Chaser {
     }
     const mid = nose - NOSE * this.size;
     spot(this.road, mid, side, over, this.root.position);
-    this.root.rotation.set(tilt, this.road.heading(mid), bank, 'YXZ');
+    this.root.rotation.set(tilt, this.road.heading(mid) + yaw, bank, 'YXZ');
     this.root.scale.setScalar(this.size);
     // close behind him she holds her wings level, because raised they would hide the lanes at the sides
     if (this.busy > 0) this.busy -= dt;
-    const low = R.behind < 11 || (D?.row && D.past < 0.7);
+    const low = (R.behind < 11 && !this.dive) || (D?.row && D.past < 0.7);
     if (this.busy <= 0) this.actor.play(R.state === 'running' && low ? 'Glide' : 'Fly');
-    this.actor.gaze(clamp((R.off - this.off) * 0.3, -1, 1), -0.5);
+    if (this.dive && D.way && !D.row) this.actor.gaze(D.rows ? 0 : -D.way, -0.6);
+    else this.actor.gaze(clamp((R.off - this.off) * 0.3, -1, 1), -0.5);
     this.actor.update(dt);
     this.#wings(dt, R);
     this.#shade(R, d);
@@ -200,34 +271,32 @@ export class Chaser {
   }
   #fire(dt, R, d) {
     if (R.state === 'running' && R.time > 2 && !R.lesson && !this.dive) this.next -= dt;
+    // beside them only while the road ahead has nothing of hers on it, and there is time before the finish
     if (this.next <= 0) {
-      this.next = R.near > 0 ? 2.6 : 5.2;
-      this.side = -this.side;
-      this.ball = 0;
-      this.from.copy(this.root.position).y += R.near > 0 ? 1 : 7;
-      spot(this.road, Math.min(d + 17, FINISH + 6), this.side * 4.7, 0.2, this.to);
-      if (R.near > 0) this.act('Fire');
-      snd('dragon_fire', this.root.position);
+      const far = d + WARN + R.speed * 6.5,
+        busy = R.near > 0 || far > FINISH || R.rows.some(r => r.mark && !r.met && r.d > d && r.d < far);
+      this.next = busy ? 0.5 : 5;
+      if (!busy) this.#beside();
     }
-    const f = this.fire;
-    f.visible = this.ball >= 0;
-    if (this.ball < 0) return;
-    this.ball += dt / 0.75;
-    const k = Math.min(1, this.ball);
-    f.position.lerpVectors(this.from, this.to, k).y += Math.sin(k * Math.PI) * 3.2;
-    f.scale.setScalar(0.8 + 0.25 * Math.sin(this.t * 50));
-    if (G.time.frame % 3 === 0) fx('ember', f.position, { scale: 0.35 });
-    if (k < 1) return;
-    this.ball = -1;
-    f.visible = false;
-    fx('ember', this.to, { scale: 1.7 });
-    fx('smoke', this.to, { scale: 1.2 });
-    snd('dragon_burst', this.to);
-    shake(0.1, 0.2);
+    for (const b of this.balls) {
+      const { mesh: f, from, to, row } = b;
+      if (!f.visible) continue;
+      b.far = row ? Math.max(b.far, (WARN - (row.d - d)) / (WARN - FALLS)) : b.far + dt / 0.75;
+      const k = clamp(b.far);
+      f.position.lerpVectors(from, to, k).y += Math.sin(k * Math.PI) * (row ? 0.8 : 1.6);
+      f.scale.setScalar(1 + 0.25 * Math.sin(this.t * 50));
+      if (G.time.frame % 3 === 0) fx('ember', f.position, { scale: 0.35 });
+      if (k < 1 && !(row && !row.mark)) continue;
+      f.visible = false;
+      if (row) continue; // where these land is told by the rules
+      fx('ember', to, { scale: 1.7 });
+      fx('smoke', to, { scale: 1.2 });
+      snd('dragon_burst', to);
+    }
   }
   dispose() {
     this.actor.dispose?.();
-    for (const m of [this.fire, this.shade]) {
+    for (const m of [this.balls[0].mesh, this.shade]) {
       m.geometry.dispose();
       m.material.dispose();
     }

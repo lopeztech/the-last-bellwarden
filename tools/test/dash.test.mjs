@@ -25,6 +25,7 @@ const KNOWS = {
   reach: true,
   ball: true,
   swoop: true,
+  flame: true,
 };
 const play = (n, { road, ranks, steer = helm, learned = { ...KNOWS } } = {}) => {
   const run = new Dash(C.layOut(n, road), ranks, learned),
@@ -76,6 +77,7 @@ test('each lesson waits for the right move, comes back until it is understood, a
       jump: ['roll', 'left', 'right'],
       roll: ['jump', 'left', 'right'],
       swoop: ['jump', 'left', 'right'],
+      flame: ['roll'],
     };
   let stood = 0;
   // somebody who has never played: waits a while, tries everything else first, then does as told
@@ -83,15 +85,17 @@ test('each lesson waits for the right move, comes back until it is understood, a
       if (!run.lesson) return Object.keys(learned).length > 2 ? helm(run) : null;
       if (run.speed > 0.01) return null;
       for (const a of wrong[run.lesson]) assert.equal(run.act(a), false, `${a} should not count as ${run.lesson}`);
-      return stood++ % 120 < 119 ? null : run.act({ side: 'right', swoop: 'roll' }[run.lesson] ?? run.lesson);
+      return stood++ % 120 < 119
+        ? null
+        : run.act({ side: 'right', swoop: 'roll', flame: 'jump' }[run.lesson] ?? run.lesson);
     },
     { run, saw } = play(0, { learned, steer });
   assert.deepEqual(
     saw.filter(n => n.what === 'lesson').map(n => n.act),
-    ['side', 'jump', 'roll', 'swoop'],
+    ['side', 'jump', 'roll', 'swoop'], // he steps out of her fire by himself
   );
   assert.ok(stood >= 480, 'the run should stand still for as long as it takes');
-  assert.deepEqual(learned, { side: true, jump: true, roll: true, swoop: true });
+  assert.deepEqual(learned, { side: true, jump: true, roll: true, swoop: true, flame: true });
   assert.equal(run.knocks, 0);
   assert.ok(!play(0).saw.some(n => n.what === 'lesson'));
   // swiping at nothing teaches nothing, and a lesson missed in the first run is given in a later one
@@ -636,7 +640,7 @@ test('her claws mark the lane he is in, can be stepped out from under all along 
   }
   for (const road of C.ROADS) {
     const n = i => C.layOut(i, road).rows.filter(r => r.mark === 'reach');
-    assert.equal(n(0).length, 0, 'never in the first run');
+    if (road === C.ROADS[0]) assert.equal(n(0).length, 0, 'never in the very first run');
     const often = Array.from({ length: 26 }, (_, i) => n(i + 4).length);
     assert.ok(often.filter(Boolean).length >= 23, `${road.id}: the chase should ask for a move, not ${often}`);
     for (let i = 4; i < 30; i++) {
@@ -685,7 +689,8 @@ test('she swoops over the whole road: whoever is down when she passes is safe, h
     if (road.home) assert.ok(!often.some(Boolean), 'the Warden is behind them there, and he cannot fly');
     else
       assert.ok(
-        often[0] === 1 && often.filter(n => n === (road.flights.length ? 1 : 2)).length > 24,
+        often[0] === (road === C.ROADS[0] || road.flights.length ? 1 : 2) &&
+          often.filter(n => n === (road.flights.length ? 1 : 2)).length > 24,
         `${road.id}: ${often}`,
       );
     for (const [i, { rows, gaps }] of all.entries())
@@ -695,6 +700,56 @@ test('she swoops over the whole road: whoever is down when she passes is safe, h
         const claws = rows.find(q => q.mark === 'reach' && Math.abs(q.d - r.d) < 2.2 * C.pace(r.d, i, road));
         assert.ok(!claws, `${road.id} ${i}: she cannot be in two places`);
         assert.ok(![...gaps, ...road.flights].some(g => g.b > r.d - 6 && g.a < r.d + r.len + 6));
+      }
+  }
+});
+test('she gets ahead of him and spits fire at the lane he is in, which is stepped out of or jumped', () => {
+  const go = (road, how, lane) => {
+    const rows = [60, 78, 96].map((d, i) => ({
+        ...{ d, kinds: [null, null, null], way: i % 2 ? 1 : -1, mark: 'flame', lane: 1 },
+        ...{ first: !i, last: i === 2 },
+      })),
+      run = new Dash({ ...C.layOut(3, road), rows, gaps: [], strays: [] }, { heart: 0 }, { ...KNOWS }),
+      saw = [],
+      when = {};
+    run.go();
+    run.lane = lane;
+    run.off = (lane - 1) * C.LANE;
+    while (run.d < 102 && run.state === 'running') {
+      for (const n of run.step(1 / 60)) {
+        saw.push(n.what);
+        when[n.what] ??= run.time;
+      }
+      const r = run.rows.find(r => !r.met);
+      if (!r?.aimed || !r.kinds[run.lane]) continue;
+      if (how === 'step') run.act(r.lane < run.lane ? 'left' : 'right');
+      if (how === 'jump' && r.d - run.d < run.speed * 0.25) run.act('jump');
+    }
+    return { run, saw, when };
+  };
+  for (const road of C.ROADS.filter(r => !r.home))
+    for (const lane of [0, 1, 2]) {
+      for (const how of ['step', 'jump']) {
+        const { run, saw, when } = go(road, how, lane);
+        assert.equal(run.knocks, 0, `${road.id}: ${how} from lane ${lane}`);
+        assert.ok(saw.includes('dodged') && saw.filter(w => w === 'flame').length === 3);
+        assert.ok(when.mark - when.volley > 1.2, 'time to get ahead of him and turn round');
+      }
+      const still = go(road, '', lane);
+      assert.ok(still.run.knocks && !still.saw.includes('dodged'));
+    }
+  for (const road of C.ROADS) {
+    const all = Array.from({ length: 30 }, (_, i) => C.layOut(i, road)),
+      often = all.map(({ rows }) => rows.filter(r => r.first).length);
+    if (road.home) assert.ok(!often.some(Boolean));
+    else if (!road.flights.length) assert.ok(often[0] && often.filter(Boolean).length >= 24, `${road.id}: ${often}`);
+    for (const [i, { rows, strays }] of all.entries())
+      for (const a of rows.filter(r => r.first)) {
+        const z = rows.find(r => r.last && r.d >= a.d),
+          v = C.pace(a.d, i, road);
+        assert.ok(!strays.some(s => s.d > a.d - 4 && s.d < z.d), `${road.id} ${i}: a creature in her fire`);
+        const other = rows.find(r => ['swoop', 'reach'].includes(r.mark) && r.d > a.d - 2.2 * v && r.d < z.d + 2.2 * v);
+        assert.ok(!other, `${road.id} ${i}: she cannot be in two places`);
       }
   }
 });

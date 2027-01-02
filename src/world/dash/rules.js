@@ -1,6 +1,6 @@
 // The rules of the Sky Run: lanes, jumping, rolling, knocks, the dragon behind and the strays ahead. Pure state, no drawing.
 import { clamp, damp } from '../../core/ctx.js';
-import { LANE, FINISH, START, LENGTH, GIFTS, giftOf, offOf, pace, WARN, REACH, SWOOP, lift } from './course.js';
+import { LANE, FINISH, START, LENGTH, GIFTS, giftOf, offOf, pace, WARN, REACH, SWOOP, VOLLEY, lift } from './course.js';
 import { COMPANY } from './company.js';
 
 const JUMP = 9.8,
@@ -15,7 +15,7 @@ const JUMP = 9.8,
 export const BEHIND = { far: 17, near: 3.2 };
 const BREATH = 5;
 const NEAR = 9, // seconds she stays close after a knock
-  MEND = [0, 40, 26, 16]; // seconds without a knock in which a broken shell grows back, for each step of Tough Shell
+  MEND = [0, 40, 26, 16]; // seconds without a knock in which a broken shell grows back, for each step of Spare shell
 const HEED = 4.6, // a lesson is given this far before what it is about, and the run stands still here until it is done
   HALT = 1.8;
 /** What each kind of hurdle teaches */
@@ -30,17 +30,18 @@ const TEACHES = {
   reach: 'reach',
   ball: 'ball',
   swoop: 'swoop',
+  flame: 'flame',
 };
-const FALLS = 2.4; // lightning comes down when he is this near
+export const FALLS = 2.4; // lightning comes down when he is this near
 
 /** What the player may choose after a run, and what each step of it does */
 export const UPGRADES = {
-  hands: { name: 'Long Tail', text: 'Toast reaches glints further away', most: 3 },
-  ear: { name: 'Strong Wings', text: 'Toast flaps, and you pull ahead sooner', most: 3 },
-  heart: { name: 'Tough Shell', text: 'Toast takes a knock for you, and then his shell mends', most: 3 },
-  friends: { name: 'Quick Learner', text: "Toast's tricks last longer", most: 3 },
-  eyes: { name: 'Bright Eyes', text: 'Every glint is worth a tenth more', most: 5 },
-  nose: { name: 'Keen Nose', text: 'Creatures are easier to catch', most: 3 },
+  hands: { name: 'Longer reach', text: 'Toast grabs glints from further away', most: 3 },
+  ear: { name: 'Faster getaway', text: 'After a knock, you shake her off sooner', most: 3 },
+  heart: { name: 'Spare shell', text: 'Toast takes a knock for you, then his shell mends', most: 3 },
+  friends: { name: 'Longer powers', text: 'Creature powers last 2 seconds more', most: 3 },
+  eyes: { name: 'Richer glints', text: 'Every glint is worth 10% more', most: 5 },
+  nose: { name: 'Easier catches', text: 'Catch creatures from a little further away', most: 3 },
 };
 
 export class Dash {
@@ -153,7 +154,8 @@ export class Dash {
         also =
           (this.lesson === 'swoop' && a === 'roll') ||
           (this.lesson === 'log' && (step || a === 'jump')) ||
-          (['blade', 'strike', 'reach', 'ball'].includes(this.lesson) && step);
+          (['blade', 'strike', 'reach', 'ball', 'flame'].includes(this.lesson) && step) ||
+          (this.lesson === 'flame' && a === 'jump');
       if (a !== this.lesson && !also) return false;
     } else if (to === this.lane || to < 0 || to > 2) return false;
     else if (r.kinds[to] === 'wall') return Math.abs(r.lane - to) < Math.abs(r.lane - this.lane); // one lane nearer to the way through
@@ -162,7 +164,8 @@ export class Dash {
   }
   /** Lightning, or her claws, take aim at the lane he is in, and later in a run at one more, and always leaves the lane beside him free */
   #mark(r, ahead) {
-    const claws = r.mark === 'reach';
+    const claws = r.mark === 'reach',
+      kind = claws ? 'reach' : r.mark === 'flame' ? 'flame' : 'strike';
     if (!r.aimed) {
       if (claws && ahead > this.speed * REACH.warn) return;
       // she does not reach into fire
@@ -174,13 +177,13 @@ export class Dash {
       const me = this.lane;
       r.lane = me === 1 ? 1 + r.way : 1;
       r.kinds.forEach((_, i) => {
-        if (i === me || (r.mark === 'two' && i !== r.lane)) r.kinds[i] = claws ? 'reach' : 'strike';
+        if (i === me || (r.mark === 'two' && i !== r.lane)) r.kinds[i] = kind;
       });
       this.#tell('mark', { row: r });
     }
     if (!r.struck && ahead < (claws ? 0.6 : FALLS)) {
       r.struck = true;
-      this.#tell(claws ? 'reach' : 'strike', { row: r });
+      this.#tell(kind, { row: r });
     }
   }
   /** She dives at the whole road. Once he is down he stays down until she is past, so going down early is never wrong. */
@@ -246,6 +249,12 @@ export class Dash {
       this.big = true;
       this.#tell('big', { say: big.say });
     }
+    // she needs a moment to get ahead of him and turn round
+    const duel = this.rows.find(r => r.first && !r.called);
+    if (duel && duel.d - this.d < WARN + this.speed * VOLLEY.comes) {
+      duel.called = true;
+      this.#tell('volley', { rows: this.#volley(duel) });
+    }
     this.#rows();
     if (this.state !== 'running') return;
     this.#pick();
@@ -298,6 +307,13 @@ export class Dash {
       this.#tell('land');
     }
   }
+  /** Every row of the volley that this row belongs to */
+  #volley(row) {
+    const i = this.rows.indexOf(row),
+      a = this.rows.findLastIndex((r, j) => j <= i && r.first),
+      z = this.rows.findIndex((r, j) => j >= i && r.last);
+    return this.rows.slice(a, z + 1);
+  }
   #rows() {
     for (const r of this.rows) {
       const ahead = r.d - this.d;
@@ -313,6 +329,7 @@ export class Dash {
           this.magnet = Math.max(this.magnet, this.pal.claws ?? 0);
         }
         if (r.mark === 'swoop' && !r.broken.some(Boolean)) this.#tell('under');
+        if (r.last && !this.#volley(r).some(q => q.broken.some(Boolean))) this.#tell('dodged');
         // getting past unhurt is what shows that it is understood
         const what =
           TEACHES[r.kinds[this.lane]] ??
@@ -323,8 +340,8 @@ export class Dash {
               : r.kinds.includes('ball')
                 ? 'ball'
                 : r.mark
-                  ? r.mark === 'reach'
-                    ? 'reach'
+                  ? ['reach', 'flame'].includes(r.mark)
+                    ? r.mark
                     : 'strike'
                   : r.kinds.includes('wall') && 'side');
         if (what && this.safe <= 0 && !r.broken.some(Boolean)) this.learned[what] = true;
@@ -333,7 +350,7 @@ export class Dash {
       if (ahead < -0.45 - (r.len ?? 0) || ahead > (this.ram > 0 ? BREATH : 0.45)) continue;
       r.kinds.forEach((k, i) => {
         if (!k || r.broken[i] || Math.abs(this.off - offOf(r, i, ahead)) > WIDE) return;
-        if (['low', 'log', 'wave'].includes(k) && this.h > LOW) return;
+        if (['low', 'log', 'wave', 'flame'].includes(k) && this.h > LOW) return;
         if (['bar', 'swoop'].includes(k) && this.roll > 0 && this.h < 0.4) return;
         if (['reach', 'swoop'].includes(k) && this.ram > 0) return;
         if (this.safe > 0 && !this.ram) return;

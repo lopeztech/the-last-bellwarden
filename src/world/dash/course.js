@@ -238,6 +238,8 @@ export const WARN = 19;
 export const REACH = { warn: 1.15, len: 13 };
 /** She dives from behind and skims the road from side to side, low over his head. warn: seconds from her roar to her nose. len: units of the road on which she is over it. rest: seconds until anything else stands there, fewer as runs get harder. away: seconds until she can be back for anything else. */
 export const SWOOP = { warn: 1.25, len: 4, rest: 1.05, away: 2.6 };
+/** She overtakes, turns round and spits fire at him, one ball after another, each at the lane he is in. comes: seconds from her roar to the first. balls: how many, and how many on the hardest runs. */
+export const VOLLEY = { comes: 1.5, balls: [3, 5] };
 /** How high Toast lifts Leo at distance d of a flight */
 export const lift = (f, d) => 3.4 * Math.sin(Math.PI * Math.min(1, Math.max(0, (d - f.a) / (f.b - f.a)))) ** 0.7;
 /** How far right of the middle whatever fills lane i of a row is, with the runner `ahead` units short of it */
@@ -329,6 +331,14 @@ function openings(road, seed) {
 const KINDS = { w: 'wall', l: 'low', b: 'bar', '-': null };
 /** One step of a figure as a row at distance d */
 function step(d, { text, turned, rich }, extra, k, R) {
+  if (text.startsWith('@'))
+    return {
+      ...row(d, [null, null, null], 1),
+      mark: 'flame',
+      way: R.pick([-1, 1]),
+      first: text.includes('a'),
+      last: text.includes('z'),
+    };
   if (text === '!') return { ...row(d, [null, null, null], 1), mark: k > 0.7 ? 'two' : 'one', way: R.pick([-1, 1]) };
   const [lanes, way] = text.split(' '),
     kinds = [...lanes].map(c => (c === 'x' ? extra : KINDS[c])),
@@ -366,17 +376,30 @@ export function layOut(run, road = ROADS[0], more = {}) {
     last = '',
     todo = [],
     big = null,
-    reaches = run ? [R.range(0.14, 0.3), R.range(0.4, 0.54), R.range(0.86, 0.9)] : [];
+    reaches = run || road !== ROADS[0] ? [R.range(0.14, 0.3), R.range(0.4, 0.54), R.range(0.86, 0.9)] : [];
   // where she also swoops twice, her claws come twice and not three times
   const twice = !road.home && !road.flights.length;
   if (twice) reaches.splice(1, 1);
-  if (run < 3) reaches.splice(0, reaches.length - run);
+  // whoever comes to a new road has met her before, so only the very first run goes easy on them
+  const met = run || road !== ROADS[0];
+  if (run < 3) reaches.splice(0, reaches.length - Math.max(run, 1));
   /** Is there room for her from a to b? Nothing stands at the end of an open stretch, so she may come soon after one. */
   const clear = (a, b) =>
     !shuts.some(g => b > g.a - 9 && a < g.b + 9) && !MEETINGS.some(m => b > m.a - 9 && a < m.b + 2);
   // not where somebody else is behind them. In the first run there is one, to learn it on, and where there are flights one is enough, before the first of them
   const S = rng(4001 + road.seed + seed * 53),
-    swoops = road.home ? [] : !run ? [0.5] : twice ? [S.range(0.3, 0.42), S.range(0.74, 0.82)] : [S.range(0.14, 0.24)];
+    swoops = road.home ? [] : !met ? [0.5] : twice ? [S.range(0.3, 0.42), S.range(0.74, 0.82)] : [S.range(0.14, 0.24)];
+  // soon after the start she gets ahead of him and spits fire, and again near the end if there is room
+  const volleys = road.home ? [] : met ? [0.07, 0.66] : [0.7];
+  /** One of her turns is over at b: nothing else of hers begins before she can be back */
+  const later = (b, v) => {
+    for (const [list, more] of /** @type {[number[], number][]} */ ([
+      [swoops, 0],
+      [reaches, 0],
+      [volleys, VOLLEY.comes + 1],
+    ]))
+      if (list.length) list[0] = Math.max(list[0], (b + (SWOOP.away + more) * v) / FINISH);
+  };
   const hard = climb(run, more.kind === 'long' ? ROADS[0] : road),
     flip = R() < 0.5;
   while (d < FINISH - 24) {
@@ -393,13 +416,15 @@ export function layOut(run, road = ROADS[0], more = {}) {
     const k = d / FINISH;
     const due = run && !big && k > LAST; // its big moment waits for nothing
     // she comes down whole, where the road is clear from her roar until she is out of the way
-    if (!todo.length && !due && k > swoops[0]) {
+    // on most roads her claws come first, because they fit in fewer places
+    const first = twice && k < 0.42 && reaches.length > 1;
+    if (!todo.length && !due && !first && k > swoops[0]) {
       const v = pace(d, run, road, more),
         a = d + (0.35 - 0.2 * hard) * v,
         b = a + SWOOP.len;
       if (b < FINISH - 24 && clear(a, b)) {
         swoops.shift();
-        if (reaches.length) reaches[0] = Math.max(reaches[0], (b + SWOOP.away * v) / FINISH);
+        later(b, v);
         rows.push({ ...row(a, [null, null, null], lane), mark: 'swoop', len: SWOOP.len });
         d = b + (SWOOP.rest - 0.3 * hard) * v;
         last = '';
@@ -412,11 +437,22 @@ export function layOut(run, road = ROADS[0], more = {}) {
         b = a + REACH.len;
       if (b < FINISH - 24 && clear(a, b)) {
         reaches.shift();
-        if (swoops.length) swoops[0] = Math.max(swoops[0], (a + SWOOP.away * pace(d, run, road, more)) / FINISH);
+        later(a, pace(d, run, road, more));
         rows.push({ ...row(a, [null, null, null], 1), mark: 'reach', len: REACH.len, way: R.pick([-1, 1]) });
         d = b + pace(d, run, road, more);
         last = '';
         continue;
+      }
+    }
+    if (!todo.length && !due && k > volleys[0]) {
+      const v = pace(d, run, road, more),
+        n = Math.round(VOLLEY.balls[0] + (VOLLEY.balls[1] - VOLLEY.balls[0]) * hard),
+        b = d + n * 1.25 * v;
+      // she may spit across a gap, but not at a creature or at somebody who is being carried
+      if (b < FINISH - 30 && ![...MEETINGS, ...road.flights].some(m => b > m.a - 4 && d < m.b + 2)) {
+        volleys.shift();
+        later(b, v);
+        todo = Array.from({ length: n }, (_, i) => ({ text: `@${i ? '' : 'a'}${i === n - 1 ? 'z' : ''}` }));
       }
     }
     if (!todo.length && due) {
@@ -506,6 +542,7 @@ export function layOut(run, road = ROADS[0], more = {}) {
   };
   for (const r of rows) {
     if (r.rich >= 0) line(r.d, r.rich, r.kinds[r.rich] === 'low' ? 1.25 : 0, r.kinds[r.rich] === 'bar', true);
+    if (r.last) line(r.d + 7, rows.find(q => q.d > r.d && !q.mark)?.lane ?? 1, 0, false, true);
     // for whoever got out from under her claws, and already on the way past what comes next
     if (r.mark === 'reach') line(r.d + r.len + 5, rows.find(q => q.d > r.d && !q.mark)?.lane ?? 1, 0, false, true);
     if (r.mark === 'swoop') for (const at of [-5, 3]) line(r.d + at, r.lane, 0, true);

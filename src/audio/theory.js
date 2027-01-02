@@ -219,7 +219,8 @@ export function compile(song) {
                 : raw,
           v0 = P.v ?? 1,
           hv = b => (Array.isArray(v0) ? v0[0] + ((v0[1] - v0[0]) * b) / beats : v0) * dynAt(b);
-        const put = (b, d, m, v, x) => {
+        const put = (b, d, written, v, x) => {
+          const m = written < 0 ? written : written + (C.tr ?? 0); // a channel can sound lower than it is written
           const tight = I.vars || C.tight;
           ev.push({
             t: Math.max(T, time(b) + (b % meter < 0.001 && T === 0 ? 0 : (R() - 0.5) * (tight ? 0.006 : 0.016))),
