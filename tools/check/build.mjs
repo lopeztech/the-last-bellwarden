@@ -138,10 +138,12 @@ async function packed(folder, device, files, play) {
     console.error(`The game packed in ${folder} is broken:\n  ` + [...new Set(wrong)].slice(0, 15).join('\n  '));
   } else console.log(`The game packed in ${folder} plays offline: ${asked} requests, all its own.`);
 }
+const IPHONE =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1';
 /** The release inside another site's page and in a folder of it, as itch.io shows browser games */
-async function framed() {
+async function framed(iphone) {
   const server = await serve(ROOT),
-    context = await browser.newContext(UPRIGHT),
+    context = await browser.newContext({ ...UPRIGHT, ...(iphone && { userAgent: IPHONE }) }),
     page = await context.newPage(),
     wrong = [],
     outer = createServer((_, res) =>
@@ -179,13 +181,27 @@ async function framed() {
     await game.waitForFunction(() => window.G?.ready || window.G?.failed, null, { timeout: 90_000 });
     await until(`document.querySelector('.titem')`);
     await game.evaluate(() => G.sim(2));
-    const [own] = await Promise.all([
-      context.waitForEvent('page', { timeout: 15_000 }),
-      game.locator('.titem', { hasText: 'Open on its own page' }).tap(),
-    ]);
-    if (own.url() !== game.url() && (await own.waitForURL(game.url(), { waitUntil: 'commit' })))
-      wrong.push(`its own page is ${own.url()}`);
-    await own.close();
+    if ((await game.locator('.tlist > .titem').count()) !== 1) wrong.push('the title offers more than one way to play');
+    if (iphone) {
+      // an iPhone forgets what a framed game keeps, so there Play leaves the frame, and takes the settings along
+      const home = game.url();
+      await game.evaluate(() => localStorage.setItem('bellfall.settings.v1', '{"music":0.3}'));
+      await game.locator('.trun').tap();
+      await page.waitForURL(u => u.href.split('#')[0] === home, { timeout: 15_000 });
+      await page.waitForFunction(() => window.G?.ready || window.G?.failed, null, { timeout: 90_000 });
+      for (let t = 0; t < 60 && !(await page.evaluate(() => G.zone?.id === 'dash' && G.mode === 'field')); t++)
+        await page.evaluate(() => G.sim(0.5));
+      const now = await page.evaluate(() => ({
+        zone: G.zone?.id,
+        alone: window.top === window,
+        address: location.href,
+        settings: localStorage.getItem('bellfall.settings.v1'),
+      }));
+      if (now.zone !== 'dash' || !now.alone) wrong.push(`Play did not go on alone: ${JSON.stringify(now)}`);
+      if (now.address !== home) wrong.push(`the address still holds what was brought: ${now.address}`);
+      if (!/"music":0.3/.test(now.settings ?? '')) wrong.push(`the settings were lost on the way: ${now.settings}`);
+      return;
+    }
     await game.locator('.trun').tap();
     await until(`G.zone?.id === 'dash' && G.mode === 'field' && !G.flow.busy`);
     const F = await fingers(page, UPRIGHT_NOTCH),
@@ -203,14 +219,16 @@ async function framed() {
     await game.evaluate(() => G.draw());
   } catch (e) {
     wrong.push(e.message);
+  } finally {
+    await context.close();
+    server.close();
+    outer.close();
+    const where = iphone ? "from another site's page on an iPhone" : "inside another site's page";
+    if (wrong.length) {
+      failed = true;
+      console.error(`The release does not play ${where}:\n  ` + [...new Set(wrong)].join('\n  '));
+    } else console.log(`The release plays ${where}.`);
   }
-  await context.close();
-  server.close();
-  outer.close();
-  if (wrong.length) {
-    failed = true;
-    console.error("The release does not play inside another site's page:\n  " + [...new Set(wrong)].join('\n  '));
-  } else console.log("The release plays inside another site's page, and opens on its own.");
 }
 const chimes = page =>
   page.evaluate(() => {
@@ -228,7 +246,6 @@ await packed('dist', UPRIGHT, 22, async ({ page, is, until, start }) => {
   is(/Music/.test(rows) && !/Battle speed|Guiding light/.test(rows), 'Settings should hold only what the run uses');
   await F.tap('.stc .btn', 'Done');
   await until(`!document.querySelector('.stc')`);
-  is(!/its own page/.test(words), 'the game offers its own page when it is on it');
   is(!/Kay Lousberg/.test(words), 'the art credit belongs in About, not on the title');
   await F.tap('.titem', 'About');
   is(
@@ -449,6 +466,6 @@ await packed('dist-page', { ...PHONE, hasTouch: false, isMobile: false }, 45, as
   });
   is(await page.evaluate(() => !!localStorage.getItem('bellfall.save.v1')), 'the save was not kept');
 });
-await framed();
+await Promise.all([framed(), framed(true)]);
 await browser.close();
 if (failed) process.exit(1);
