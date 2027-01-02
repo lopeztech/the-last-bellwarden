@@ -1340,6 +1340,63 @@ for (const [road, extra, title] of [
         dodges.left && dodges.right && dodges.hit && !dodges.hidden && !dodges.gone,
         `his arm should never hide Leo, whichever way he goes: ${JSON.stringify(dodges)}`,
       );
+      // nor when he dodges and then steps straight back into the lane, a little sooner or later
+      const back = await page.evaluate(async () => {
+        const Z = G.zone,
+          { arm } = Z.mother,
+          R = Z.run,
+          ray = new THREE.Raycaster(),
+          v = new THREE.Vector3(),
+          kept = R.rows,
+          from = R.d,
+          got = { fists: 0, hidden: 0, wall: 0, unseen: 0, when: '' };
+        ray.camera = G.camera;
+        for (const side of ['left', 'right'])
+          for (const step of [-2, 0, 1.5, 3, 4.5, 6, 8, 10]) {
+            const row = { d: from + 32, kinds: [null, null, null], lane: 1, mark: 'reach', len: 6.5, way: 1 };
+            R.rows = [Object.assign(row, { broken: [false, false, false] })];
+            Object.assign(R, { d: from, lane: 1, off: 0, safe: 0, hearts: 3, near: 0 });
+            Z.mother.grasp = null;
+            let out = false,
+              again = false;
+            for (let i = 0; i < 200 && R.d < row.d + 26; i++) {
+              if (row.aimed && !out) out = R.act(side) || true;
+              if (R.d > row.d + step && !again) again = R.act(side === 'left' ? 'right' : 'left') || true;
+              const hurt = R.saves + R.knocks;
+              await G.sim(1 / 30);
+              if (R.saves + R.knocks > hurt && !arm.visible) got.unseen++; // an empty lane must not hurt him
+              if (!arm.visible) continue;
+              if (R.d > row.d) got.fists++;
+              arm.updateMatrixWorld(true);
+              let over = 0,
+                wall = 0;
+              for (const up of [0.5, 1.2, 1.9])
+                for (const x of [-0.35, 0, 0.35]) {
+                  v.copy(G.player.position).add({ x, y: up, z: 0 });
+                  const far = v.sub(G.camera.position).length();
+                  ray.set(G.camera.position, v.normalize());
+                  ray.far = far - 0.3;
+                  over += ray.intersectObject(arm).length > 0;
+                }
+              ray.far = Infinity;
+              for (let x = -0.8; x < 1; x += 0.4)
+                for (let y = -0.9; y < 1; y += 0.3) {
+                  ray.setFromCamera({ x, y }, G.camera);
+                  wall += ray.intersectObject(arm).length > 0;
+                }
+              if (over > 1) got.when += `${side} ${step}: ${over} at ${(R.d - row.d).toFixed(1)}; `;
+              got.hidden += over > 1;
+              got.wall = Math.max(got.wall, wall / 35);
+            }
+          }
+        R.rows = kept.filter(r => r.d > R.d + 20);
+        Object.assign(R, { knocks: 0, saves: 0, near: 0, safe: 0, hearts: 0 });
+        return got;
+      });
+      assert(
+        back.fists > 32 && !back.hidden && !back.unseen && back.wall < 0.35,
+        `stepping back into his lane: ${JSON.stringify(back)}`,
+      );
       // and after a knock the Warden is there to be seen, but never in front of Leo, wherever he goes
       const chased = await page.evaluate(async () => {
         const { root } = G.zone.mother,

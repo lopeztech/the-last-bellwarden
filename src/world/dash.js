@@ -352,7 +352,7 @@ export class SkyRun extends Zone {
     if (n.what === 'hit' || n.what === 'fall' || n.what === 'caught') this.#hurt(n, P);
     if (n.what === 'saved') {
       snd('block', p);
-      fx('guard', _a.copy(p).setY(p.y + 1.1), { color: 0x8ff2ff });
+      fx('guard', _a.copy(p).setY(p.y + 1.1), { color: 0x8ff2ff, scale: 0.55 });
       shake(0.2, 0.2);
       this.#smash(n);
       this.hud.say('Saved!');
@@ -495,7 +495,10 @@ export class SkyRun extends Zone {
     snd('dragon_roar', this.mother.root.position, { volume: 0.7, pitch: 1.15 });
     const who = this.home ? 'He' : 'She';
     this.hud.say(
-      `${who} is ${gotHome(this.kept) && !this.home ? 'gaining on' : 'right behind'} you! Stay on your feet`,
+      // in a dive, or ahead of him spitting fire, she is not behind him yet
+      this.mother.dive
+        ? 'She got you! Stay on your feet'
+        : `${who} is ${gotHome(this.kept) && !this.home ? 'gaining on' : 'right behind'} you! Stay on your feet`,
     );
   }
   /** Lightning comes down in every lane it has marked */
