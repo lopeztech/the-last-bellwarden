@@ -15,11 +15,14 @@ import { joinParty, healAll } from './data/party.js';
 import { beat } from './data/story.js';
 import { mindTheBackground, takeResume } from './core/device.js';
 import { playedToday } from './core/days.js';
+import { arrived } from './core/door.js';
 import { guard, note, notice, watch } from './core/trouble.js';
 import { reached, waiting } from './data/vows.js';
 import { checkOwned, locked, FREE_SPOT } from './core/edition.js';
 import { RELEASE } from './version.js';
 
+/** Play was pressed in another site's page, which the game then left */
+const pressed = !ADVENTURE && arrived();
 Object.assign(window, { G, THREE });
 if (RELEASE) G.params.delete('dev');
 const ZONES = { ...PLACES, dash: SkyRun },
@@ -290,7 +293,8 @@ async function boot() {
     G.mode = 'title';
     G.audio.music('title');
     const resume = takeResume();
-    const pick = !ADVENTURE && resume ? 'run' : ADVENTURE && resume && hasSave() ? 'continue' : await G.ui.title();
+    const pick =
+      !ADVENTURE && (resume || pressed) ? 'run' : ADVENTURE && resume && hasSave() ? 'continue' : await G.ui.title();
     if (pick !== 'run') document.body.classList.remove('upright');
     const settings = G.state.settings;
     if (pick === 'run') {

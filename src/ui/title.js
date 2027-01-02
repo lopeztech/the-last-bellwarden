@@ -8,6 +8,7 @@ import { VERSION } from '../version.js';
 import { QUESTS } from '../data/quests.js';
 import { settingsRows, confirmBox, clock } from './settings.js';
 import { ADVENTURE } from '../adventure.js';
+import { forgets, leaveFrame } from '../core/door.js';
 import { Diorama } from './diorama.js';
 export async function runTitle(ui) {
   ui.setHudVisible(false);
@@ -36,20 +37,21 @@ export async function runTitle(ui) {
       ui.pop(L, { gone: 10 });
       done(v);
     };
+    let leaving = false;
+    const play = async () => {
+      if (leaving) return;
+      leaving = true;
+      if (!ADVENTURE && forgets()) await leaveFrame();
+      end('run');
+    };
     const list = h(
       'div.tlist',
-      item('Play', null, () => end('run'), '.trun'),
+      item('Play', null, play, '.trun'),
       ADVENTURE &&
         item('Adventure', 'The older, longer game', async () => {
           const v = await adventureCard(ui, s, old);
           if (v) end(v);
         }),
-      // inside another site's page (itch.io shows games that way), an iPhone forgets what the game keeps once the browser closes
-      !ADVENTURE &&
-        window.top !== window &&
-        item('Open on its own page', 'So your progress is kept', () =>
-          window.open(location.href, '_blank', 'noopener'),
-        ),
       h(
         'div.trow',
         item('Settings', null, () => settingsCard(ui)),
