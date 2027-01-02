@@ -1264,6 +1264,42 @@ for (const [road, extra, title] of [
         `his fist should be seen coming down beside Leo: ${JSON.stringify(fist)}`,
       );
       await still(page, 'fist');
+      // whichever way he dodges, the arm must not come between him and whoever watches
+      const dodges = await page.evaluate(async () => {
+        const { helm } = await import('/tools/test/dashbot.mjs'),
+          { arm } = G.zone.mother,
+          R = G.zone.run,
+          ray = new THREE.Raycaster(),
+          v = new THREE.Vector3(),
+          seen = { left: 0, right: 0, hidden: 0 };
+        let row = null,
+          turn = 0;
+        while (R.state === 'running' && (!seen.left || !seen.right || G.zone.mother.grasp)) {
+          const now = G.zone.mother.grasp?.row;
+          if (now && now !== row) {
+            row = now;
+            const side = turn++ % 2 ? 0 : 2;
+            if (row.kinds[1] === 'reach' && !row.kinds[side]) row.lane = side;
+          }
+          helm(R);
+          await G.sim(1 / 30);
+          if (!arm.visible) continue;
+          if (row.kinds[1] === 'reach' && R.d > row.d && R.lane !== 1) seen[R.lane ? 'right' : 'left']++;
+          arm.updateMatrixWorld(true);
+          for (const up of [0.5, 1.2, 1.9]) {
+            v.copy(G.player.position).y += up;
+            const far = v.sub(G.camera.position).length();
+            ray.set(G.camera.position, v.normalize());
+            ray.far = far - 0.3;
+            if (ray.intersectObject(arm).length) seen.hidden++;
+          }
+        }
+        return seen;
+      });
+      assert(
+        dodges.left && dodges.right && !dodges.hidden,
+        `his arm should never hide Leo, whichever way he goes: ${JSON.stringify(dodges)}`,
+      );
       page.doing = 'the camera at the last finish';
       await runOn(page, `R.d > 715`);
       const turn = await page.evaluate(async () => {
@@ -1682,7 +1718,8 @@ check('explore the Sky Run with keys, over and over, without piling up memory', 
     }
     // she snaps at his heels while he slides: her head must not be drawn over him
     const head = new THREE.Vector3();
-    let hidden = 0;
+    let hidden = 0,
+      slid = 0;
     z.run.near = 0;
     z.run.surge = 1.7;
     for (let i = 0; i < 90 && z.run.state === 'running'; i++) {
@@ -1690,6 +1727,7 @@ check('explore the Sky Run with keys, over and over, without piling up memory', 
       if (i === 48) z.run.act('roll');
       await G.sim(1 / 60, 60);
       if (z.run.roll <= 0 || i < 56) continue;
+      slid++;
       z.mother.actor.head.getWorldPosition(head).project(G.camera);
       him.copy(G.player.position).project(G.camera);
       if (head.z < 1 && head.y > him.y - 0.04 && Math.abs(head.x - him.x) < 0.5) hidden++;
@@ -1708,7 +1746,7 @@ check('explore the Sky Run with keys, over and over, without piling up memory', 
       await G.sim(1 / 60, 60);
       watch();
     }
-    return { worst, at, frames: seen.length, snatched, hidden, start, end: { ...whole, state: z.run.state } };
+    return { worst, at, frames: seen.length, snatched, hidden, slid, start, end: { ...whole, state: z.run.state } };
   });
   assert(
     smooth.frames > 600 && smooth.snatched && smooth.worst < 0.35,
@@ -1720,6 +1758,7 @@ check('explore the Sky Run with keys, over and over, without piling up memory', 
       `${where} the camera should turn gently, with him in the picture: ${JSON.stringify(smooth)}`,
     );
   assert(smooth.end.state === 'done', 'he should be through the arch');
+  assert(smooth.slid > 15, `he should have slid with her at his heels, and did so for ${smooth.slid} frames`);
   assert(!smooth.hidden, `her head hid him as he slid, in ${smooth.hidden} frames`);
 });
 

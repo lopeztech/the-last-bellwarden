@@ -335,7 +335,7 @@ class Home {
 
 const NEAR = 2.6, // from the middle of him to his front, at the size he is drawn here
   BIG = { far: 0.62, near: 0.44 };
-/** His fist and the arm it hangs on, from knuckles to far up in the dark. The knuckles are at the origin, and the arm leans to +x. */
+/** His fist and the arm it hangs on, from knuckles to far up in the dark. The knuckles are at the origin, and the arm leans to -z: away from whoever runs towards it, so that it never hangs between them and the camera. */
 function fist() {
   const iron = [0x15101c, 0x4a4058],
     block = (w, h, l, x, y, z, seed, c = iron) => stoneBlock(w, h, l, x, y, z, 0, ...c, seed, 0.16),
@@ -356,7 +356,7 @@ function fist() {
         { seed: i },
       ),
     );
-  return merge([...gs, ...arm.map(g => g.rotateZ(-0.62).translate(0.1, 1.4, 0))]);
+  return merge([...gs, ...arm.map(g => g.rotateX(-0.5).translate(0, 1.4, 0))]);
 }
 /** The Hollow Warden, who takes the dragon's place behind them. It does what Chaser does, so that the run need not know which it is. */
 export class WardenChaser {
@@ -389,8 +389,7 @@ export class WardenChaser {
   /** His arm is long: it comes down out of the dark on the lane that is marked */
   reach(row) {
     const lane = row.kinds.indexOf('reach');
-    // the arm leans away from the lane that is free
-    this.grasp = { row, off: (lane - 1) * LANE, lean: row.lane > lane ? -1 : 1, t: 0, down: 0 };
+    this.grasp = { row, off: (lane - 1) * LANE, t: 0, down: 0 };
     this.act('Smash', 1.6);
     snd('dragon_roar', this.root.position, { volume: 0.5, pitch: 0.7 });
   }
@@ -453,7 +452,6 @@ export class WardenChaser {
       p = this.road.at(at, g.off, lerp(hang, 0, fall * fall) + 16 * up * up);
     m.position.set(p.x, p.y, p.z);
     m.rotation.set(0, this.road.heading(at) + Math.PI, 0);
-    m.scale.set(g.lean, 1, 1);
   }
   dispose() {
     this.actor.dispose?.();
