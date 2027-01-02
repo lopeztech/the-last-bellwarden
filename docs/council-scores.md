@@ -13,6 +13,14 @@ Six judges score the game out of 10 with the rubric in [council.md](council.md).
 | `2baa329` | 6 | 6.5 | 7 | 6 | 6.5 | 5 |
 | `0c22d83` | 5 | 5 | 6 | 5 | 6 | 3 |
 
+## `e42f59e`, version 0.37.1, sixth look: PASS
+
+One judge, from film. The arm is gone before the camera reaches it. For the next version: on the dragon's roads, the last part of a marked lane still hurts after her claws have gone.
+
+## `5c2e851`, version 0.37.1, fifth look: STOP
+
+One judge. Both faults from the fourth look are fixed. One more on the Nest: when Leo dodged the fist and stepped straight back, the camera ran through the arm, which covered the whole screen for 3 frames.
+
 ## `5878bc7`, version 0.37.1, fourth look: STOP
 
 One judge. Both faults from the third look are fixed. Two more turned up when Leo was made to fail, and both are on the Nest:
