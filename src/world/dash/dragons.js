@@ -45,6 +45,7 @@ export class Chaser {
     zone.root.add(this.shade);
     this.from = V();
     this.to = V();
+    this.gust = V();
     this.fresh();
   }
   /** back to the start, waiting */
@@ -72,6 +73,30 @@ export class Chaser {
     snd('dragon_wing', this.root.position, { volume: 1, pitch: 0.8 });
     snd('dragon_roar', this.root.position, { volume: 0.45, pitch: 1.3 });
   }
+  /** She dives from high behind, skims the road over his head, and climbs away to one side */
+  swoop(row) {
+    this.dive = { row, from: Math.max(1, row.d - this.at), t: 0, past: 0, way: (this.side = -this.side) };
+    snd('dragon_roar', this.root.position, { volume: 1, pitch: 1.1 });
+    snd('dragon_wing', this.root.position, { volume: 1, pitch: 0.7 });
+    shake(0.2, 0.5);
+  }
+  /** Where she is in a swoop: her middle from Leo, how high, how far aside. It follows him and not the clock, so that she hangs in the air while a lesson waits. */
+  #swooping(D, dt, d) {
+    const ahead = D.row.d - d;
+    if (ahead < 0.6 || D.past) {
+      if (!D.past) {
+        // well ahead of the camera, which she is just passing
+        for (const s of [-1, 1]) fx('land', spot(this.road, d + 6, s * 2.6, 0.1, this.gust), { scale: 1.1 });
+        snd('dragon_wing', null, { volume: 1, pitch: 1.2 });
+        shake(0.45, 0.5);
+      }
+      D.past += dt;
+    }
+    const t = D.past,
+      m = t ? -6 + 27 * t + 12 * t * t : -6 - 30 * clamp((ahead - 0.6) / D.from),
+      up = lerp(0.7, 17, smooth(1, -24, m) ** 1.25) + 30 * smooth(11, 52, m) ** 1.5;
+    return { m, up, side: (D.off ?? 0) * smooth(26, 10, m) + D.way * 16 * smooth(13, 52, m) ** 1.4 };
+  }
   roar(volume = 1) {
     this.act('Roar');
     snd('dragon_roar', this.root.position, { volume });
@@ -80,6 +105,7 @@ export class Chaser {
   /** One frame. R: the rules. d: how far Leo has got, also after the finish. after: seconds since the run ended */
   update(dt, R, d, after) {
     this.t += dt;
+    this.at = d;
     let to = d - R.behind,
       up = lerp(0.7, 3.4, clamp((R.behind - 5) / 12)),
       size = SIZE.road;
@@ -108,8 +134,20 @@ export class Chaser {
     let side = this.off,
       over = this.up,
       nose = this.nose;
-    if (D && (R.state !== 'running' || R.near > 0 || D.t > 3)) this.dive = null;
-    else if (D) {
+    let tilt = 0,
+      bank = clamp((R.off - this.off) * -0.06, -0.3, 0.3);
+    if (D?.row && !D.past) D.off = damp(D.off ?? R.off * 0.5, R.off, 6, dt); // right over him, whichever lane he is in
+    if (D && (R.state !== 'running' || (R.near > 0 && !D.row) || D.t > 3 || D.past > 1.6)) this.dive = null;
+    else if (D?.row) {
+      const q = this.#swooping(D, dt, d),
+        soon = this.#swooping({ ...D, past: D.past + 0.03 }, 0, D.past ? d : d + 0.5);
+      this.size = damp(this.size, SIZE.sky, 5, dt);
+      nose = d + q.m + NOSE * this.size;
+      over = q.up;
+      side = q.side;
+      tilt = D.past ? clamp((q.up - soon.up) / Math.max(0.1, soon.m - q.m), -0.9, 0.6) : 0.55 * smooth(0, 6, q.up);
+      bank = D.way * 0.7 * smooth(14, 30, q.m);
+    } else if (D) {
       // high over the camera, down in front of them, and up and away
       D.t += dt;
       const t = D.t;
@@ -120,11 +158,12 @@ export class Chaser {
     }
     const mid = nose - NOSE * this.size;
     spot(this.road, mid, side, over, this.root.position);
-    this.root.rotation.set(0, this.road.heading(mid), clamp((R.off - this.off) * -0.06, -0.3, 0.3));
+    this.root.rotation.set(tilt, this.road.heading(mid), bank, 'YXZ');
     this.root.scale.setScalar(this.size);
     // close behind him she holds her wings level, because raised they would hide the lanes at the sides
     if (this.busy > 0) this.busy -= dt;
-    if (this.busy <= 0) this.actor.play(R.state === 'running' && R.behind < 11 ? 'Glide' : 'Fly');
+    const low = R.behind < 11 || (D?.row && D.past < 0.7);
+    if (this.busy <= 0) this.actor.play(R.state === 'running' && low ? 'Glide' : 'Fly');
     this.actor.gaze(clamp((R.off - this.off) * 0.3, -1, 1), -0.5);
     this.actor.update(dt);
     this.#wings(dt, R);
@@ -139,16 +178,24 @@ export class Chaser {
   }
   /** While she is out of the picture behind, her shadow is over them */
   #shade(R, d) {
-    const k = R.state === 'running' && !this.dive ? smooth(7, 13, R.behind) * smooth(0.4, 2, R.time) : 0,
+    // in a swoop it falls on them, grows darker as she comes down, and runs on ahead with her
+    const D = this.dive?.row && this.dive,
+      q = D && this.#swooping(D, 0, d),
+      k = q
+        ? 0.5 + smooth(17, 5, q.up)
+        : R.state === 'running' && !this.dive
+          ? smooth(7, 13, R.behind) * smooth(0.4, 2, R.time)
+          : 0,
       s = this.shade,
-      here = d + 1.5 + Math.sin(this.t * 0.5) * 2.5;
+      here = d + (q ? Math.max(1.5, q.m) : 1.5 + Math.sin(this.t * 0.5) * 2.5);
     s.visible = k > 0.01 && this.road.solid(here - 2) && this.road.solid(here + 2);
     if (!s.visible) return;
-    spot(this.road, here, Math.sin(this.t * 0.37) * 0.9, 0.07, s.position);
+    spot(this.road, here, q ? q.side : Math.sin(this.t * 0.37) * 0.9, 0.07, s.position);
     const ahead = this.road.at(here + 2, 0, 0),
       back = this.road.at(here - 2, 0, 0);
     s.rotation.set(-Math.atan2(ahead.y - back.y, 4), this.road.heading(here), 0, 'YXZ');
-    s.scale.set(0.78 + 0.22 * Math.cos(this.t * 4.4), 1, 1);
+    if (q) s.scale.setScalar(1 + 0.05 * q.up);
+    else s.scale.set(0.78 + 0.22 * Math.cos(this.t * 4.4), 1, 1);
     s.material.opacity = 0.5 * k;
   }
   #fire(dt, R, d) {

@@ -1,6 +1,6 @@
 // The rules of the Sky Run: lanes, jumping, rolling, knocks, the dragon behind and the strays ahead. Pure state, no drawing.
 import { clamp, damp } from '../../core/ctx.js';
-import { LANE, FINISH, START, LENGTH, GIFTS, giftOf, offOf, pace, WARN, REACH, lift } from './course.js';
+import { LANE, FINISH, START, LENGTH, GIFTS, giftOf, offOf, pace, WARN, REACH, SWOOP, lift } from './course.js';
 import { COMPANY } from './company.js';
 
 const JUMP = 9.8,
@@ -29,6 +29,7 @@ const TEACHES = {
   wave: 'wave',
   reach: 'reach',
   ball: 'ball',
+  swoop: 'swoop',
 };
 const FALLS = 2.4; // lightning comes down when he is this near
 
@@ -150,6 +151,7 @@ export class Dash {
       }
       const step = to !== this.lane && to >= 0 && to < 3,
         also =
+          (this.lesson === 'swoop' && a === 'roll') ||
           (this.lesson === 'log' && (step || a === 'jump')) ||
           (['blade', 'strike', 'reach', 'ball'].includes(this.lesson) && step);
       if (a !== this.lesson && !also) return false;
@@ -180,6 +182,21 @@ export class Dash {
       r.struck = true;
       this.#tell(claws ? 'reach' : 'strike', { row: r });
     }
+  }
+  /** She dives at the whole road. Once he is down he stays down until she is past, so going down early is never wrong. */
+  #swoop(r, ahead) {
+    if (!r.aimed) {
+      if (ahead > this.speed * SWOOP.warn) return;
+      // not into fire, and not while she is at his heels
+      if (this.ram > 0 || this.near > 0 || this.lesson) {
+        r.mark = null;
+        return;
+      }
+      r.aimed = true;
+      r.kinds.fill('swoop');
+      this.#tell('mark', { row: r });
+    }
+    if (ahead > -r.len - 0.45 && this.roll > 0) this.roll = Math.max(this.roll, 0.15);
   }
   /** Stops for whoever has yet to learn what the row ahead needs, and is not already doing it */
   #teach(r, ahead) {
@@ -225,7 +242,7 @@ export class Dash {
       this.#tell('mended');
     }
     const { big } = this.course;
-    if (big && !this.big && this.d > big.d - 34) {
+    if (big && !this.big && this.d > big.d - 34 && !this.rows.some(r => r.mark === 'swoop' && r.aimed && !r.met)) {
       this.big = true;
       this.#tell('big', { say: big.say });
     }
@@ -284,8 +301,10 @@ export class Dash {
   #rows() {
     for (const r of this.rows) {
       const ahead = r.d - this.d;
-      if (ahead > WARN) break;
-      if (r.mark) this.#mark(r, ahead);
+      if (ahead > WARN + 8) break;
+      if (r.mark === 'swoop') this.#swoop(r, ahead);
+      if (ahead > WARN) continue;
+      if (r.mark && r.mark !== 'swoop') this.#mark(r, ahead);
       this.#teach(r, ahead);
       if (ahead < -0.45 - (r.len ?? 0) && !r.met) {
         r.met = true;
@@ -293,6 +312,7 @@ export class Dash {
           this.did.reach++;
           this.magnet = Math.max(this.magnet, this.pal.claws ?? 0);
         }
+        if (r.mark === 'swoop' && !r.broken.some(Boolean)) this.#tell('under');
         // getting past unhurt is what shows that it is understood
         const what =
           TEACHES[r.kinds[this.lane]] ??
@@ -314,8 +334,8 @@ export class Dash {
       r.kinds.forEach((k, i) => {
         if (!k || r.broken[i] || Math.abs(this.off - offOf(r, i, ahead)) > WIDE) return;
         if (['low', 'log', 'wave'].includes(k) && this.h > LOW) return;
-        if (k === 'bar' && this.roll > 0 && this.h < 0.4) return;
-        if (k === 'reach' && this.ram > 0) return;
+        if (['bar', 'swoop'].includes(k) && this.roll > 0 && this.h < 0.4) return;
+        if (['reach', 'swoop'].includes(k) && this.ram > 0) return;
         if (this.safe > 0 && !this.ram) return;
         r.broken[i] = true;
         if (this.ram > 0 || k === this.pal.breaks) this.#tell('smash', { row: r, lane: i });

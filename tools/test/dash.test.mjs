@@ -24,6 +24,7 @@ const KNOWS = {
   wave: true,
   reach: true,
   ball: true,
+  swoop: true,
 };
 const play = (n, { road, ranks, steer = helm, learned = { ...KNOWS } } = {}) => {
   const run = new Dash(C.layOut(n, road), ranks, learned),
@@ -70,22 +71,27 @@ test('nothing stands on or next to a gap, and every row leaves a way past', () =
 });
 test('each lesson waits for the right move, comes back until it is understood, and then never again', () => {
   const learned = {},
-    wrong = { side: ['jump', 'roll'], jump: ['roll', 'left', 'right'], roll: ['jump', 'left', 'right'] };
+    wrong = {
+      side: ['jump', 'roll'],
+      jump: ['roll', 'left', 'right'],
+      roll: ['jump', 'left', 'right'],
+      swoop: ['jump', 'left', 'right'],
+    };
   let stood = 0;
   // somebody who has never played: waits a while, tries everything else first, then does as told
   const steer = run => {
       if (!run.lesson) return Object.keys(learned).length > 2 ? helm(run) : null;
       if (run.speed > 0.01) return null;
       for (const a of wrong[run.lesson]) assert.equal(run.act(a), false, `${a} should not count as ${run.lesson}`);
-      return stood++ % 120 < 119 ? null : run.act(run.lesson === 'side' ? 'right' : run.lesson);
+      return stood++ % 120 < 119 ? null : run.act({ side: 'right', swoop: 'roll' }[run.lesson] ?? run.lesson);
     },
     { run, saw } = play(0, { learned, steer });
   assert.deepEqual(
     saw.filter(n => n.what === 'lesson').map(n => n.act),
-    ['side', 'jump', 'roll'],
+    ['side', 'jump', 'roll', 'swoop'],
   );
-  assert.ok(stood >= 360, 'the run should stand still for as long as it takes');
-  assert.deepEqual(learned, { side: true, jump: true, roll: true });
+  assert.ok(stood >= 480, 'the run should stand still for as long as it takes');
+  assert.deepEqual(learned, { side: true, jump: true, roll: true, swoop: true });
   assert.equal(run.knocks, 0);
   assert.ok(!play(0).saw.some(n => n.what === 'lesson'));
   // swiping at nothing teaches nothing, and a lesson missed in the first run is given in a later one
@@ -640,6 +646,56 @@ test('her claws mark the lane he is in, can be stepped out from under all along 
         assert.ok(!gaps.some(g => g.b > r.d - 6 && g.a < r.d + r.len + 6));
       }
     }
+  }
+});
+test('she swoops over the whole road: whoever is down when she passes is safe, however early they went down', () => {
+  const go = (road, when, { lane = 1, ram = 0, hop = false } = {}) => {
+    const rows = [{ d: 60, len: C.SWOOP.len, kinds: [null, null, null], mark: 'swoop', lane: 1 }],
+      run = new Dash({ ...C.layOut(3, road), rows, gaps: [], strays: [] }, {}, { ...KNOWS }),
+      saw = [];
+    run.go();
+    run.lane = lane;
+    run.off = (lane - 1) * C.LANE;
+    let seen = 0,
+      done = false;
+    while (run.d < 68 && run.state === 'running') {
+      if (ram) run.ram = ram;
+      saw.push(...run.step(1 / 60).map(n => n.what));
+      if (run.rows[0].aimed && run.d < 59.5) seen += 1 / 60;
+      if (seen > when && !done) done = run.act(hop ? 'jump' : 'roll');
+    }
+    return { run, seen, saw };
+  };
+  for (const road of C.ROADS.filter(r => !r.home))
+    for (const lane of [0, 1, 2]) {
+      const still = go(road, 9, { lane });
+      assert.ok(still.seen > 1.1, `${road.id}: ${still.seen.toFixed(2)} s of warning`);
+      assert.equal(still.run.knocks, 1);
+      for (const when of [0, 0.3, 0.6, 1]) {
+        const { run, saw } = go(road, when, { lane });
+        assert.equal(run.knocks, 0, `${road.id}: down after ${when} s in lane ${lane}`);
+        assert.ok(saw.includes('under') && run.learned.swoop);
+      }
+      assert.equal(go(road, 1, { lane, hop: true }).run.knocks, 1, 'nobody jumps over her');
+    }
+  assert.ok(!go(C.ROADS[0], 9, { ram: 5 }).saw.includes('mark'), 'not into hot breath');
+  for (const road of C.ROADS) {
+    const all = Array.from({ length: 30 }, (_, i) => C.layOut(i, road));
+    const often = all.map(({ rows }) => rows.filter(r => r.mark === 'swoop').length);
+    if (road.home) assert.ok(!often.some(Boolean), 'the Warden is behind them there, and he cannot fly');
+    else
+      assert.ok(
+        often[0] === 1 && often.filter(n => n === (road.flights.length ? 1 : 2)).length > 24,
+        `${road.id}: ${often}`,
+      );
+    for (const [i, { rows, gaps }] of all.entries())
+      for (const r of rows.filter(r => r.mark === 'swoop')) {
+        const near = rows.find(q => q !== r && q.d > r.d - 6 && q.d < r.d + r.len + 9);
+        assert.ok(!near, `${road.id} ${i}: crowded`);
+        const claws = rows.find(q => q.mark === 'reach' && Math.abs(q.d - r.d) < 2.2 * C.pace(r.d, i, road));
+        assert.ok(!claws, `${road.id} ${i}: she cannot be in two places`);
+        assert.ok(![...gaps, ...road.flights].some(g => g.b > r.d - 6 && g.a < r.d + r.len + 6));
+      }
   }
 });
 test('every friend who comes along helps in a way of its own, and every road can be run with each', () => {

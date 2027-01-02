@@ -326,7 +326,7 @@ export function hurdles(zone, road, shapes = SHAPES, paints = {}) {
           (r.d > d - 12 && r.d < d + 130 && !((r.kinds[0] === 'wave' || r.kinds.includes('ball')) && r.d > d + 60))
         )
           r.kinds.forEach((k, i) => {
-            if (!k || (r.broken[i] && k !== 'reach')) return;
+            if (!parts[k] || (r.broken[i] && k !== 'reach')) return;
             if (k === 'reach') {
               // it is drawn from her end, and the nearer they are the wider it is
               const w = 1 - 0.45 * clamp((r.d - d) / 16);
