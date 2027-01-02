@@ -84,7 +84,7 @@ const COLD = [
   ['Leo', 'He had me. Then there was fire, and he let go.', 'Toast', 'Mama.'],
   ['Maren', 'His hands are cold, and that is all he has. Up you get.'],
   ['Toast', 'Dark man bad.', 'Leo', 'Dark man very bad.'],
-  ['Odile', 'You were nearly at the top.', 'Leo', 'You say that every time.'],
+  ['Odile', 'Next time you will reach the top.', 'Leo', 'You say that every time.'],
 ];
 const LOST = [
   ['Leo', 'Ow.', 'Toast', 'Mama!', 'Leo', "Don't cheer for her."],

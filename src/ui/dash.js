@@ -27,7 +27,7 @@ const LESSONS = {
   wave: ['up', 'Fire! Jump over it', 'Fire! Jump over it'],
   swoop: ['down', 'She dives! Swipe down and stay down', 'She dives! Press down and stay down'],
   flame: ['left right', 'Her fire! Change lanes', 'Her fire! Change lanes'],
-  reach: ['left right', 'Her claws! Change lanes', 'Her claws! Change lanes'],
+  reach: ['left right', 'Out of the marked lane!', 'Out of the marked lane!'],
   strike: ['left right', 'Lightning! Leave the ring', 'Lightning! Leave the ring'],
 };
 export const times = n => (n === 1 ? 'once more' : `${n} more times`);

@@ -483,7 +483,7 @@ export class SkyRun extends Zone {
     const p = P.position;
     snd('hurt', p);
     buzz(n.what === 'caught' ? 120 : 50);
-    fx('hurt', _a.copy(p).setY(p.y + 1.1), { color: 0xff6b57 });
+    fx('hurt', _a.copy(p).setY(p.y + 1.1), { color: 0xff6b57, scale: 0.55 });
     shake(0.4, 0.3);
     G.gfx.hitStop(0.07);
     P.char.flash(0xff6b57, 1);
@@ -494,7 +494,10 @@ export class SkyRun extends Zone {
     snd('dragon_roar', this.mother.root.position, { volume: 0.7, pitch: 1.15 });
     const who = this.home ? 'He' : 'She';
     this.hud.say(
-      `${who} is ${gotHome(this.kept) && !this.home ? 'gaining on' : 'right behind'} you! Stay on your feet`,
+      // in a dive, or ahead of him spitting fire, she is not behind him yet
+      this.mother.dive
+        ? 'She got you! Stay on your feet'
+        : `${who} is ${gotHome(this.kept) && !this.home ? 'gaining on' : 'right behind'} you! Stay on your feet`,
     );
   }
   /** Lightning comes down in every lane it has marked */
@@ -529,8 +532,10 @@ export class SkyRun extends Zone {
     if (!n.row || n.row.mark === 'swoop') return;
     this.#at(n.row.d, (n.lane - 1) * 2.3, 0.7, _a);
     snd(n.row.kinds[n.lane] === 'bar' ? 'break_wood' : 'crumble_fall', _a);
-    fx(how, _a, { scale: 1.3 });
-    fx('dust', _a, { scale: 1.4 });
+    // small, for he runs on through it and is to be seen; and only what is made of something breaks
+    const solid = ['low', 'bar', 'wall', 'log', 'ball'].includes(n.row.kinds[n.lane]);
+    if (solid || how !== 'break_wood') fx(how, _a, { scale: 0.8 });
+    fx('dust', _a, { scale: 0.7 });
     this.hurdles.lay(this.run.rows);
   }
 
@@ -638,7 +643,8 @@ export class SkyRun extends Zone {
     P.root.position.copy(p);
     P.root.rotation.y = P.yaw;
     P.char.update(dt);
-    P.char.root.visible = !(R.safe > 0 && R.state === 'running' && Math.sin(G.time.now * 44) > 0.3);
+    // he glows for as long as nothing can hurt him again, and never goes out of sight
+    if (R.safe > 0 && R.state === 'running' && Math.sin(G.time.now * 22) > 0.3) P.char.flash(0xfff0d8, 0.35);
     P.blob.pos.copy(p).y = this.way.at(d).y + 0.02;
     P.blob.visible = !R.flying && !R.course.gaps.some(g => d > g.a && d < g.b);
     P.blob.r = 0.8;

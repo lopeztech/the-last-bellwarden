@@ -334,7 +334,9 @@ class Home {
 }
 
 const NEAR = 2.6, // from the middle of him to his front, at the size he is drawn here
-  BIG = { far: 0.62, near: 0.44 };
+  BIG = { far: 0.62, near: 0.44 },
+  ASIDE = 2.7, // from the middle of the road to him, while he is at Leo's heels
+  WATCH = 9; // he is not seen further behind than this
 /** His fist and the arm it hangs on, from knuckles to far up in the dark. The knuckles are at the origin, and the arm leans to -z: away from whoever runs towards it, so that it never hangs between them and the camera. */
 function fist() {
   const iron = [0x15101c, 0x4a4058],
@@ -377,6 +379,8 @@ export class WardenChaser {
     this.d = START - 9;
     this.size = BIG.far;
     this.off = 0;
+    this.side = 1;
+    this.under = 0;
     this.next = 3;
     this.busy = 0;
     this.actor.dissolve = 0;
@@ -419,10 +423,16 @@ export class WardenChaser {
     }
     this.d = R.state === 'ready' ? to : Math.max(this.d + clamp(to - this.d, -30 * dt, 30 * dt), d - 30);
     this.size = dt ? damp(this.size, size, 2.2, dt) : size;
-    // close behind he keeps to one side, because his fire would hide Leo
-    const aside = R.state === 'running' && R.behind < 11 ? (R.off > 0.5 ? -2.4 : 2.4) : 0;
-    this.off = damp(this.off, R.state === 'running' ? aside || R.off * 0.6 : 0, 3, dt);
-    const p = this.road.at(this.d, this.off, lerp(0.1, 0.5, clamp((R.behind - 5) / 12)));
+    // He keeps to the side where Leo is not, because his fire would hide him. To change sides he goes down through the road
+    // and comes up again on the other one, and he comes up only once he is past whoever watches.
+    const run = R.state === 'running';
+    if (run) {
+      const side = Math.abs(R.off) > 0.5 ? -Math.sign(R.off) : this.side;
+      this.under = clamp(this.under + (side !== this.side || d - this.d > WATCH ? dt : -dt) / 0.22);
+      if (this.under === 1) this.side = side;
+    } else this.under = clamp(this.under - dt / 0.22);
+    this.off = run ? this.side * ASIDE : damp(this.off, R.state === 'caught' ? this.side * 2 : 0, 3, dt);
+    const p = this.road.at(this.d, this.off, lerp(0.1, 0.5, clamp((R.behind - 5) / 12)) - 4.5 * this.under ** 2);
     this.root.position.set(p.x, p.y, p.z);
     this.root.rotation.y = this.road.heading(this.d);
     this.root.scale.setScalar(this.size);
@@ -444,9 +454,12 @@ export class WardenChaser {
     if (!g) return;
     g.t += dt;
     if (d > g.row.d - 2.6) g.down += dt;
-    if (['ready', 'done'].includes(R.state) || g.down > 1.7) this.grasp = null;
+    // whoever did not get out of its way has been hit, and it is snatched up before he runs into it
+    if (d > g.row.d && Math.abs(R.off - g.off) < LANE * 0.7) g.hit = true;
+    if (g.hit) g.away = (g.away ?? 0) + dt;
+    if (['ready', 'done'].includes(R.state) || g.down > 1.7 || g.away > 0.5) this.grasp = null;
     const fall = clamp(g.down / 0.13),
-      up = clamp((g.down - 0.95) / 0.7),
+      up = Math.max(clamp((g.down - 0.95) / 0.7), Math.sqrt(clamp((g.away ?? 0) / 0.5))),
       hang = lerp(15, 4.6, 1 - (1 - clamp(g.t / 0.5)) ** 3) + Math.sin(g.t * 9) * 0.12,
       at = g.row.d + 4.5,
       p = this.road.at(at, g.off, lerp(hang, 0, fall * fall) + 16 * up * up);
