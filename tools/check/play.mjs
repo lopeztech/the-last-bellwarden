@@ -1407,8 +1407,8 @@ check(
     page.doing = 'the album';
     await F.tap('.dpack');
     await sim(page, 0.5);
+    await page.waitForTimeout(400); // the card grows to its size by the clock
     await reach('the backpack');
-    await page.waitForTimeout(400); // the card fades in by the clock
     await still(page, 'run-backpack');
     await F.tap('.dalbum');
     await sim(page, 0.5);
@@ -1451,7 +1451,7 @@ check(
     );
     await pick('Night cape');
     assert((await looks()) === 'true,false', `trying on a cape gave ${await looks()}`);
-    assert((await kept()).spent === undefined, 'trying on should cost nothing');
+    assert(!(await kept()).spent, 'trying on should cost nothing');
     await pick('Flower ring');
     assert((await looks()) === 'false,true', `trying on a hat gave ${await looks()}`);
     await page.evaluate(() => G.draw()); // a new hat may take a frame to get ready

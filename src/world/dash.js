@@ -210,8 +210,10 @@ export class SkyRun extends Zone {
   async #pack() {
     for (;;) {
       const to = await packCard({ kept: this.kept, has: theirs(this.kept) });
-      if (to === 'album') await albumCard({ kept: this.kept });
-      else if (to === 'errands') await errandsCard({ kept: this.kept, has: theirs(this.kept) });
+      if (to === 'album') {
+        await albumCard({ kept: this.kept });
+        keep(this.kept); // somebody may have been asked along
+      } else if (to === 'errands') await errandsCard({ kept: this.kept, has: theirs(this.kept) });
       else if (to === 'wardrobe') await this.#wardrobe();
       else if (to === 'leave') return this.leave();
       else return null;
@@ -395,7 +397,7 @@ export class SkyRun extends Zone {
     if (n.what === 'singed') {
       this.mother.ouch();
       this.toast.do('Fire', 0.6);
-      this.hud.say(`${this.home ? 'He' : 'She'} fears Toast's fire!`);
+      if (!this.home) this.hud.say("She fears Toast's fire!"); // the Warden is behind them, where nobody sees him flinch
     }
     if (n.what === 'grab') {
       snd('dragon_wing', p, { volume: 1, pitch: 0.7 });

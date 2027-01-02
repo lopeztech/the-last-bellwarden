@@ -444,7 +444,7 @@ export class WardenChaser {
     if (!g) return;
     g.t += dt;
     if (d > g.row.d - 2.6) g.down += dt;
-    if (R.state !== 'running' || g.down > 1.7) this.grasp = null;
+    if (['ready', 'done'].includes(R.state) || g.down > 1.7) this.grasp = null;
     const fall = clamp(g.down / 0.13),
       up = clamp((g.down - 0.95) / 0.7),
       hang = lerp(15, 4.6, 1 - (1 - clamp(g.t / 0.5)) ** 3) + Math.sin(g.t * 9) * 0.12,

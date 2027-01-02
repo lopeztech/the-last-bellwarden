@@ -124,6 +124,7 @@ export class DashHud {
       h('b', hand() ? touch : keys),
     );
     this.teach.classList.add('on');
+    this.line.classList.remove('on'); // one thing to read at a time
   }
   /** seconds: how long it stays, unless something else is said */
   say(text, seconds = 1.8) {
