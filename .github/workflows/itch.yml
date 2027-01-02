@@ -1,7 +1,7 @@
 name: itch.io
 
 # Puts the game on itch.io after every merge to main whose checks all passed. It sends the very package those checks played.
-# It does nothing until the repository has the variable ITCH_GAME (such as someone/leos-egg) and the secret BUTLER_API_KEY. README.md says how.
+# It does nothing until the repository has the variable ITCH_GAME (such as toastwing/leos-egg) and the secret BUTLER_API_KEY. README.md says how.
 on:
   workflow_run:
     workflows: [Checks]

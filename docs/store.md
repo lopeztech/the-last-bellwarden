@@ -4,6 +4,7 @@ Ready to paste into App Store Connect. Apple's limits are in brackets. What is s
 
 - **Name** (30): Leo and the Dragon's Egg
 - **Subtitle** (30): Run, catch and raise a dragon
+- **Maker**: Toastwing Games. It is a name only, not a registered company, and nobody has checked it for trademarks. An Apple account for one person shows that person's legal name as the seller instead.
 - **Category**: Games. Second: Action, Casual. Not the Kids category, which has rules of its own.
 - **Price**: free, with one payment inside.
 - **Promotional text** (170): A baby dragon hatched in your arms. Its mother wants it back. Run.

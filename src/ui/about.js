@@ -1,5 +1,5 @@
 // About the game: version, privacy, licenses, and a report the player can copy when something went wrong. Nothing here is sent anywhere.
-import { GAME } from '../data/names.js';
+import { GAME, STUDIO } from '../data/names.js';
 import { G } from '../core/ctx.js';
 import { h } from './dom.js';
 import { report } from '../core/trouble.js';
@@ -84,7 +84,7 @@ export function aboutCard(ui) {
       h(
         'div.cbox.metal.about',
         h('h2', GAME),
-        h('p.cn', `Version ${VERSION}`),
+        h('p.cn', `By ${STUDIO}. Version ${VERSION}`),
         h('p', PRIVACY),
         h('p', ART),
         text,

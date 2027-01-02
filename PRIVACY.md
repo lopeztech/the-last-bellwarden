@@ -1,6 +1,6 @@
 # Privacy
 
-Leo and the Dragon's Egg. Last changed on 2 January 2027.
+Leo and the Dragon's Egg, by Toastwing Games. Last changed on 2 January 2027.
 
 **The game collects nothing about you.** It has no adverts, no accounts and no tracking, and it sends nothing to anyone. It plays without a network.
 
