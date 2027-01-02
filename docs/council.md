@@ -63,6 +63,7 @@ Josh's rule since 2 January 2027. A merge to `main` uploads the game by itself, 
 - Film at least two roads, one of them as a new player, and look closely at whatever changed.
 - During a run on 0.37.1 the turn of the camera changed by less than 0.3 degrees from frame to frame, and the slide that Josh felt as a stutter in 0.37.0 measured 1.4. Anything above 0.5 needs a look.
 - The bot plays well. Add `clumsy` to film someone who stops playing now and then and never breaks free, and look at a knock, a fall and a missed swipe.
+- The bot always takes the same way out. Where two lanes are safe, look at the other one too: on the Nest an arm hid Leo only there.
 - The list counts a move when the rules make one. Look at the sheet to see that a player can see it: on the Nest the Warden once struck from behind the camera, where nobody saw him.
 - These numbers cannot show how long an iPhone takes to draw a frame. Only playing it there can, so every verdict lists that as not checked.
 

@@ -13,6 +13,13 @@ Six judges score the game out of 10 with the rubric in [council.md](council.md).
 | `2baa329` | 6 | 6.5 | 7 | 6 | 6.5 | 5 |
 | `0c22d83` | 5 | 5 | 6 | 5 | 6 | 3 |
 
+## `5887435`, version 0.37.1, third look: STOP
+
+Two judges. All four faults from the second look are fixed: the Warden's fist comes down on the Nest, its finish is smooth, her head stays off Leo while he slides, and the embers are round. Play 8, Look and sound 8, Software engineering 7, Speed and cost 8. Blocking:
+
+1. The Warden's arm hides Leo when he dodges to the other free lane. The bot never dodges that way, so no film showed it.
+2. "She is right behind you!" shows while she flies away ahead of him.
+
 ## `d8847e4`, version 0.37.1, second look: STOP
 
 Three judges looked at the fixes and the basics, so the release was not scored again. Fire no longer hides Leo, her claws hold him, every swipe counts, and the camera turns gently at the start. Blocking:
