@@ -236,8 +236,8 @@ export const RUSH = 0.9;
 export const WARN = 19;
 /** From the first run but one she reaches down for Toast: over the lane they are in, seen coming for this long in seconds, and all along it for so many units */
 export const REACH = { warn: 1.15, len: 13 };
-/** She dives from behind and skims the road from side to side, low over his head. warn: seconds from her roar to her nose. len: units of the road on which she is over it. rest: seconds until anything else stands there, fewer as runs get harder. */
-export const SWOOP = { warn: 1.25, len: 4, rest: 1.05 };
+/** She dives from behind and skims the road from side to side, low over his head. warn: seconds from her roar to her nose. len: units of the road on which she is over it. rest: seconds until anything else stands there, fewer as runs get harder. away: seconds until she can be back for anything else. */
+export const SWOOP = { warn: 1.25, len: 4, rest: 1.05, away: 2.6 };
 /** How high Toast lifts Leo at distance d of a flight */
 export const lift = (f, d) => 3.4 * Math.sin(Math.PI * Math.min(1, Math.max(0, (d - f.a) / (f.b - f.a)))) ** 0.7;
 /** How far right of the middle whatever fills lane i of a row is, with the runner `ahead` units short of it */
@@ -366,14 +366,17 @@ export function layOut(run, road = ROADS[0], more = {}) {
     last = '',
     todo = [],
     big = null,
-    reaches = run ? [R.range(0.14, 0.3), R.range(0.4, 0.54), R.range(0.86, 0.9)].slice(run < 3 ? 2 - run : 0) : [];
-  // not where somebody else is behind them. In the first run there is one, to learn it on, and the road with flights has enough in the air with one
+    reaches = run ? [R.range(0.14, 0.3), R.range(0.4, 0.54), R.range(0.86, 0.9)] : [];
+  // where she also swoops twice, her claws come twice and not three times
+  const twice = !road.home && !road.flights.length;
+  if (twice) reaches.splice(1, 1);
+  if (run < 3) reaches.splice(0, reaches.length - run);
+  /** Is there room for her from a to b? Nothing stands at the end of an open stretch, so she may come soon after one. */
+  const clear = (a, b) =>
+    !shuts.some(g => b > g.a - 9 && a < g.b + 9) && !MEETINGS.some(m => b > m.a - 9 && a < m.b + 2);
+  // not where somebody else is behind them. In the first run there is one, to learn it on, and where there are flights one is enough, before the first of them
   const S = rng(4001 + road.seed + seed * 53),
-    swoops = road.home
-      ? []
-      : run
-        ? [S.range(0.3, 0.42), S.range(0.74, 0.82)].slice(0, road.flights.length ? 1 : 2)
-        : [0.5];
+    swoops = road.home ? [] : !run ? [0.5] : twice ? [S.range(0.3, 0.42), S.range(0.74, 0.82)] : [S.range(0.14, 0.24)];
   const hard = climb(run, more.kind === 'long' ? ROADS[0] : road),
     flip = R() < 0.5;
   while (d < FINISH - 24) {
@@ -388,42 +391,41 @@ export function layOut(run, road = ROADS[0], more = {}) {
       continue;
     }
     const k = d / FINISH;
-    // and she comes down whole, where the road is clear from her roar until she is out of the way
-    if (!todo.length && k > swoops[0]) {
+    const due = run && !big && k > LAST; // its big moment waits for nothing
+    // she comes down whole, where the road is clear from her roar until she is out of the way
+    if (!todo.length && !due && k > swoops[0]) {
       const v = pace(d, run, road, more),
         a = d + (0.35 - 0.2 * hard) * v,
         b = a + SWOOP.len;
-      if (
-        b < FINISH - 24 &&
-        !shuts.some(g => b > g.a - 9 && a < g.b + 9) &&
-        !MEETINGS.some(m => b > m.a - 9 && a < m.b + 2)
-      ) {
+      if (b < FINISH - 24 && clear(a, b)) {
         swoops.shift();
+        if (reaches.length) reaches[0] = Math.max(reaches[0], (b + SWOOP.away * v) / FINISH);
         rows.push({ ...row(a, [null, null, null], lane), mark: 'swoop', len: SWOOP.len });
         d = b + (SWOOP.rest - 0.3 * hard) * v;
         last = '';
         continue;
       }
     }
-    if (!todo.length && run && !big && k > LAST) {
+    // and her claws where there is room for them: clear of a gap, and of an open stretch
+    if (!todo.length && !due && k > reaches[0]) {
+      const a = d + 0.2 * pace(d, run, road, more),
+        b = a + REACH.len;
+      if (b < FINISH - 24 && clear(a, b)) {
+        reaches.shift();
+        if (swoops.length) swoops[0] = Math.max(swoops[0], (a + SWOOP.away * pace(d, run, road, more)) / FINISH);
+        rows.push({ ...row(a, [null, null, null], 1), mark: 'reach', len: REACH.len, way: R.pick([-1, 1]) });
+        d = b + pace(d, run, road, more);
+        last = '';
+        continue;
+      }
+    }
+    if (!todo.length && due) {
       big = { d, say: BIG[road.id].say };
       todo = BIG[road.id].steps.map(text => ({ text, turned: flip }));
     } else if (!todo.length && run && k > 0.12 && !(road.flights.length && k > reaches[0]) && R() < 0.12 + 0.2 * hard) {
       const f = R.pick(FIGURES),
         turned = R() < 0.5;
       todo = f.steps.map(text => ({ text, turned, rich: f.rich }));
-    }
-    // her claws come down where there is room for them: clear of a gap, and of an open stretch
-    if (!todo.length && k > reaches[0]) {
-      const a = d + 0.2 * pace(d, run, road, more),
-        b = a + REACH.len;
-      if (b < FINISH - 24 && ![...shuts, ...MEETINGS].some(g => b > g.a - 9 && a < g.b + 9)) {
-        reaches.shift();
-        rows.push({ ...row(a, [null, null, null], 1), mark: 'reach', len: REACH.len, way: R.pick([-1, 1]) });
-        d = b + pace(d, run, road, more);
-        last = '';
-        continue;
-      }
     }
     if (todo.length) {
       const r = step(d, todo.shift(), extra, k, R);

@@ -692,6 +692,8 @@ test('she swoops over the whole road: whoever is down when she passes is safe, h
       for (const r of rows.filter(r => r.mark === 'swoop')) {
         const near = rows.find(q => q !== r && q.d > r.d - 6 && q.d < r.d + r.len + 9);
         assert.ok(!near, `${road.id} ${i}: crowded`);
+        const claws = rows.find(q => q.mark === 'reach' && Math.abs(q.d - r.d) < 2.2 * C.pace(r.d, i, road));
+        assert.ok(!claws, `${road.id} ${i}: she cannot be in two places`);
         assert.ok(![...gaps, ...road.flights].some(g => g.b > r.d - 6 && g.a < r.d + r.len + 6));
       }
   }
