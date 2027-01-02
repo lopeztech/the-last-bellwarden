@@ -14,7 +14,7 @@ Ready to paste into App Store Connect. Apple's limits are in brackets. What is s
 
 A baby dragon hatches in Leo's arms and decides that Leo is its mum. Its real mum does not agree.
 
-Run through the sky with Toast, the baby dragon, riding on your helmet. Swipe to change lanes, jump the gaps, roll under what you cannot jump, and keep ahead of the fire.
+Run through the sky with Toast, the baby dragon, riding on your helmet. Swipe to change lanes, jump the gaps, slide under what you cannot jump, and keep ahead of the fire.
 
 - Made for one thumb, with the phone held upright
 - Six roads, each with a danger and a big moment of its own

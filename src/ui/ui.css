@@ -102,12 +102,15 @@ body {
 }
 /* panels that scroll wear the frame as their own border, or it would scroll away with what is in them */
 .metal.mcard,
-.metal.setw {
-  border: 0 solid;
+.metal.setw,
+.metal.dcard {
+  border: 1px solid transparent; /* without any width some browsers leave the picture out */
+  background-origin: border-box;
   border-image: var(--frame) 24 / 24px;
 }
 .metal.mcard::after,
-.metal.setw::after {
+.metal.setw::after,
+.metal.dcard::after {
   content: none;
 }
 

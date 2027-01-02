@@ -6,7 +6,7 @@ import { COMPANY } from './company.js';
 const JUMP = 9.8,
   FALL = 30,
   DIVE = -24, // a swipe down in the air
-  ROLL = 0.56,
+  ROLL = 0.7,
   SLIDE = 15, // sideways, units a second
   BUFFER = 0.2, // a swipe made this long before it can count still does
   LOW = 0.72, // feet must be this high over a hurdle

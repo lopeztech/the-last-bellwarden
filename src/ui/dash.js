@@ -2,7 +2,6 @@
 import { G } from '../core/ctx.js';
 import { h, device } from './dom.js';
 import { icon } from './icons.js';
-import { locked } from '../core/edition.js';
 import { strayEl, thingEl } from './stage.js';
 import { FACES } from './faces.js';
 import { createActor } from '../actors/character.js';
@@ -10,7 +9,7 @@ import { hat } from '../actors/hats.js';
 import { strayName } from '../data/strays.js';
 import { FINISH, START, GIFTS, ROADS, HOME } from '../world/dash/course.js';
 import { UPGRADES } from '../world/dash/rules.js';
-import { isOpen, wanting, cost, MEDALS, medalsOf, PAGE } from '../world/dash/growth.js';
+import { isOpen, wanting, cost, MEDALS, medalsOf, PAGE, TO_OPEN } from '../world/dash/growth.js';
 import { canBuy, gotHome, stageOf, sizeOf, worn } from '../world/dash/wardrobe.js';
 import { extrasOpen, TWISTS, PRESENT } from '../world/dash/extras.js';
 import { errandsDone, THANKS } from '../world/dash/errands.js';
@@ -20,7 +19,7 @@ import { tale, longTale } from '../world/dash/tales.js';
 const LESSONS = {
   side: ['left right', 'Swipe left or right', 'Press ← or →'],
   jump: ['up', 'Swipe up to jump', 'Press ↑ to jump'],
-  roll: ['down', 'Swipe down to roll', 'Press ↓ to roll'],
+  roll: ['down', 'Swipe down to slide', 'Press ↓ to slide'],
   log: ['left up right', 'Jump the log, or dodge it', 'Jump the log, or dodge it'],
   blade: ['left right', 'Step away from the blade', 'Step away from the blade'],
   ball: ['left right', 'Snowball! Get out of its way', 'Snowball! Get out of its way'],
@@ -29,8 +28,8 @@ const LESSONS = {
   strike: ['left right', 'Lightning! Leave the ring', 'Lightning! Leave the ring'],
 };
 const MARKS = { hands: 'fist', ear: 'run', heart: 'heart', friends: 'feather', eyes: 'glint', nose: 'needle' };
-const times = n => (n === 1 ? 'once more' : `${n} more times`);
-const far = n => Math.floor(n).toLocaleString('en');
+export const times = n => (n === 1 ? 'once more' : `${n} more times`);
+export const far = n => Math.floor(n).toLocaleString('en');
 /** One line on what to run for: the next road, if there is one still shut */
 const next = (kept, way, { kind, twist, date }) => {
   if (kind === 'long') return kept.long.best ? `Your furthest is ${far(kept.long.best)}` : 'Run until you are caught';
@@ -79,6 +78,7 @@ export class DashHud {
       s.style.left = `${(run.strays[i].d / FINISH) * 100}%`;
     }
     this.open.replaceChildren(
+      kept.runs && !run.course.kind ? h('p.dwhich', `Road ${ROADS.indexOf(this.way) + 1} of ${ROADS.length}`) : '',
       h(
         'h2',
         { long: 'The Long Run', day: "Today's Road" }[run.course.kind] ?? (kept.runs ? this.way.name : 'Sky Run'),
@@ -100,7 +100,7 @@ export class DashHud {
       kept.runs
         ? h(
             'div.dpages',
-            this.#page('map', 'map', 'Roads'),
+            this.#page('map', 'map', 'Map'),
             this.#page('album', 'feather', 'Creatures'),
             this.#page('errands', 'quest', 'Errands'),
             this.#page('wardrobe', 'armor', 'Wardrobe', canBuy(kept)),
@@ -214,8 +214,8 @@ export const pauseCard = () =>
         h(
           'p',
           hand()
-            ? 'Swipe left or right, up to jump, down to roll.'
-            : 'Arrow keys: left, right, up to jump, down to roll.',
+            ? 'Swipe left or right, up to jump, down to slide.'
+            : 'Arrow keys: left, right, up to jump, down to slide.',
         ),
         h('p', 'If you leave, you keep what you have earned so far.'),
         h(
@@ -227,6 +227,20 @@ export const pauseCard = () =>
     { back: 'on' },
   );
 
+/** The stones on the way to the next road: one for each finish. Nothing once they are all there. */
+const stonesTo = (kept, road) => {
+  const to = ROADS[ROADS.indexOf(road) + 1];
+  if (!to || (kept.ends[road.id] ?? 0) > TO_OPEN) return '';
+  return h(
+    'div.dstep',
+    `The way to ${to.name}`,
+    h(
+      'span',
+      { role: 'img', 'aria-label': `${Math.min(TO_OPEN, kept.ends[road.id] ?? 0)} of ${TO_OPEN}` },
+      ...Array.from({ length: TO_OPEN }, (_, i) => h(i < (kept.ends[road.id] ?? 0) ? 'i.got' : 'i')),
+    ),
+  );
+};
 /** After a run: how it went, who was caught, and one upgrade to choose if Toast has grown enough */
 export const resultCard = ({
   run,
@@ -280,11 +294,13 @@ export const resultCard = ({
           opened
             ? button(`Go to ${opened.name}`, () => end('map'), '.main')
             : button('Run again', () => end('again'), '.main'),
-          button(opened ? 'Run again' : 'Roads', () => end(opened ? 'again' : 'map')),
+          button(opened ? 'Run again' : 'Map', () => end(opened ? 'again' : 'map')),
           button('Leave', () => end('leave')),
         ),
       );
       focus();
+      // on a small phone the buttons may lie further down; what is above them settles first
+      requestAnimationFrame(() => (box.scrollTop = box.scrollHeight));
     };
     box.append(
       h('h2', won ? (home ? 'Home' : race ? 'You won the race!' : 'You got away!') : race ? 'She won!' : 'Singed!'),
@@ -303,6 +319,7 @@ export const resultCard = ({
         ),
         h('div', h('b', long ? run.caught.length : `${run.caught.length} of 3`), h('span', 'Caught')),
       ),
+      won && !kind ? stonesTo(kept, road) : '',
       medals.length
         ? h('p.dmedals', ...medals.map(m => h('span', h('i.medal.on'), m.name)))
         : kind === 'day'
@@ -359,7 +376,7 @@ export const resultCard = ({
   });
 
 /** The page of stamps for Today's Roads. full: it has just been filled, and a new one begins after this. */
-const stampsEl = (kept, full) =>
+export const stampsEl = (kept, full) =>
   h(
     'span.dpips',
     ...Array.from({ length: PAGE.stamps }, (_, i) => h(full || i < kept.stamps % PAGE.stamps ? 'i.on' : 'i')),
@@ -386,74 +403,3 @@ const hail = kept => {
     ),
   ];
 };
-
-const LOOKS = {
-  sunset: 'A stone bridge at sunset',
-  meadow: 'Windmills, hay and runaway logs',
-  vault: 'Torchlight and long blades',
-  storm: 'Lightning that takes aim',
-  nest: 'Over a sea of fire, and home',
-  pass: 'Snow, and Toast finds his wings',
-};
-const way = (id, name, text, end, more) =>
-  h('button.dextra', { nav: true, onclick: () => end(id) }, h('b', name), h('small', text), more);
-/** The roads, highest last. Resolves to the id of the one picked, 'day' or 'long' for a run of another kind, or null. day: what today brings. fresh: a road that has only just opened */
-export const mapCard = ({ kept, here, day, fresh = null, openAll = false }) =>
-  card(
-    (box, end) => {
-      box.append(
-        h('h2', fresh ? 'A new road is open' : 'Roads'),
-        h(
-          'div.droads',
-          ...[...ROADS].reverse().map(r => {
-            const open = isOpen(kept, r.id),
-              buy = locked(`dash:${r.id}`),
-              medals = medalsOf(kept, r.id),
-              before = ROADS[ROADS.indexOf(r) - 1];
-            return h(
-              `button.droad.${r.id}` + (r === here ? '.here' : '') + (r === fresh ? '.fresh' : ''),
-              { nav: open || buy, disabled: !open && !buy, onclick: () => end(r.id) },
-              h('span.dmark', { html: icon(open && !buy ? 'run' : 'lock') }),
-              h(
-                'span',
-                h('b', r.name),
-                h(
-                  'small',
-                  buy ? 'In the full game' : open ? LOOKS[r.id] : `Finish ${before.name} ${times(wanting(kept, r.id))}`,
-                ),
-              ),
-              h(
-                'span.dpips',
-                { 'aria-label': `${medals.length} of ${MEDALS.length} medals` },
-                ...MEDALS.map(m => h(medals.includes(m) ? 'i.medal.on' : 'i.medal')),
-              ),
-            );
-          }),
-        ),
-        extrasOpen(kept)
-          ? h(
-              'div.dextras',
-              way(
-                'day',
-                "Today's Road",
-                kept.day.date === day.date && kept.day.done ? 'Done. Another tomorrow' : day.road.name,
-                end,
-                stampsEl(kept),
-              ),
-              way(
-                'long',
-                'The Long Run',
-                kept.long.best ? `Furthest ${far(kept.long.best)}` : 'Until you are caught',
-                end,
-              ),
-            )
-          : h('p', 'The dragon\u2019s nest is up there, and then a little further.'),
-        h(
-          'div.cbs',
-          openAll && !kept.all ? button('Open them all, for testing', () => end('all')) : '',
-          button('Back', () => end(null)),
-        ),
-      );
-    },
-    { back: null },
-  );

@@ -274,7 +274,7 @@ await packed('dist', UPRIGHT, 22, async ({ page, is, until, start }) => {
   is(await page.evaluate(() => !localStorage.getItem('bellfall.save.v1')), 'the run wrote an adventure save');
   // the shortcut to every road is for the web page, never for what is sold
   await page.evaluate(() => document.querySelector('.dpick')?.click());
-  await page.evaluate(() => [...document.querySelectorAll('.dcard .btn')].find(b => b.textContent === 'Roads').click());
+  await page.evaluate(() => [...document.querySelectorAll('.dcard .btn')].find(b => b.textContent === 'Map').click());
   await until(`document.querySelector('.droad')`);
   is(
     await page.evaluate(() => !/for testing/.test(document.querySelector('.layer:last-child').textContent)),

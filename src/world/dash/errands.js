@@ -12,7 +12,7 @@ export const ERRANDS = [
   e('hops', 'Pell', 'Jump 20 times. I am counting.', 20, r => over('jump', r)),
   e('tiles', 'Odile', 'Bring 200 glints. For the roof.', 200, r => r.glints),
   e('hello', 'Maren', 'Catch 4 creatures, so that they know you.', 4, r => r.caught.length),
-  e('rolls', 'Sable', 'Roll 20 times. It is good for the cape.', 20, r => over('roll', r)),
+  e('rolls', 'Sable', 'Slide 20 times. It is good for the boots.', 20, r => over('roll', r)),
   e('claws', 'Maren', 'Step out from under her claws 3 times.', 3, r => over('reach', r)),
   e('purse', 'Odile', '90 glints in one run. The roof again.', 90, r => r.glints, { one: true }),
   e('windmill', 'Pell', 'Finish Morning Meadow twice. Wave at the windmill.', 2, on('meadow'), { road: 'meadow' }),
@@ -37,7 +37,7 @@ export const ERRANDS = [
 
   e('visit', 'Toast', 'Mama! See Mama 3 times!', 3, on('nest'), { road: 'nest' }),
   e('crowd', 'Maren', 'Catch 40 creatures. There is always soup.', 40, r => r.caught.length),
-  e('dive', 'Pell', 'Roll 120 times. Are you dizzy?', 120, r => over('roll', r)),
+  e('dive', 'Pell', 'Slide 120 times. Mind your trousers.', 120, r => over('roll', r)),
   e('gold', 'Sable', 'Catch 2 Gildlings. Not for selling.', 2, caught('gildling'), { road: 'nest' }),
   e('chimney', 'Odile', '150 glints in one run. Now the chimney.', 150, r => r.glints, { one: true }),
   e('today', 'Pell', "Finish Today's Road 3 times, on any days.", 3, r => (r.course.kind === 'day' ? done(r) : 0), { road: 'meadow' }),
