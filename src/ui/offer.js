@@ -10,7 +10,7 @@ const SAID = {
   cancelled: 'Nothing was paid.',
 };
 
-const WORDS = {
+export const WORDS = {
   adventure: [
     'The way down',
     'This is where the free part ends. Below are the Undercroft, the Hollow Warden and the end of the story.',
@@ -18,7 +18,7 @@ const WORDS = {
   ],
   roads: [
     'The way up',
-    'The first two roads are free. Above them are the Old Vault, the Night Storm and the dragon\u2019s nest, where the story ends.',
+    'The first two roads are free. Above them are the Old Vault, the Night Storm, the dragon\u2019s nest where the story ends, and the High Pass beyond it.',
     'One payment opens every road at once, for good. There are no adverts and nothing else to buy. Toast keeps all he has learned.',
   ],
 };

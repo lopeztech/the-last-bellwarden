@@ -259,6 +259,8 @@ await packed('dist', UPRIGHT, 22, async ({ page, is, until, start }) => {
   await F.tap('.about .btn', 'Copy my progress');
   const mine = await page.evaluate(() => document.querySelector('.atext').textContent);
   is(/Days played: 0/.test(mine) && /Furthest road: none yet/.test(mine), `progress before the first run: "${mine}"`);
+  const where = await page.evaluate(() => document.querySelector('.about').textContent);
+  is(/toastwing\.itch\.io/.test(where), 'About does not say where a report can go');
   await F.tap('.about .btn', 'Privacy');
   await page
     .waitForFunction(() => /collects nothing/.test(document.querySelector('.atext').textContent))

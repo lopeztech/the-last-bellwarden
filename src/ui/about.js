@@ -1,17 +1,22 @@
 // About the game: version, privacy, licenses, and a report the player can copy when something went wrong. Nothing here is sent anywhere.
-import { GAME, STUDIO } from '../data/names.js';
+import { GAME, STUDIO, PAGE } from '../data/names.js';
 import { G } from '../core/ctx.js';
 import { h } from './dom.js';
 import { report } from '../core/trouble.js';
 import { daysPlayed } from '../core/days.js';
 import { load } from '../world/dash/growth.js';
 import { ROADS } from '../world/dash/course.js';
-import { VERSION } from '../version.js';
+import { VERSION, APP } from '../version.js';
 import { sells, restore } from '../core/edition.js';
 
 const PRIVACY = `Your game and settings stay on this device. ${GAME} has no adverts, no accounts and no tracking, and it sends nothing to anyone.`;
 const ART =
   'Models by Kay Lousberg (KayKit), given freely under CC0. Typefaces: Alegreya Sans and Grenze Gotisch. Built with three.js.';
+
+/** Where a fault or a word about the game can go. A store's app may not send people to another shop, so it says less. */
+const WHERE = APP
+  ? 'Send it to whoever gave you the game.'
+  : `Paste it into a comment under the game at ${PAGE}, or send it to whoever gave you the game.`;
 
 const PAID = {
   bought: 'Found it. The whole game is open.',
@@ -74,9 +79,7 @@ export function aboutCard(ui) {
     };
     const share = async t => {
       show(t);
-      said.textContent = (await copy(t))
-        ? 'Copied. Paste it into a message to whoever gave you the game.'
-        : 'Select the text above to copy it.';
+      said.textContent = (await copy(t)) ? `Copied. ${WHERE}` : `Select the text above to copy it. ${WHERE}`;
     };
     const button = (label, onclick, cls = '') => h('button.btn' + cls, { nav: true, onclick }, label);
     const el = h(

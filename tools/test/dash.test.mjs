@@ -396,6 +396,33 @@ test('a record is backed up, a newer one is left alone, and a failed write is to
   assert.ok(!S.keep(s));
   put(was);
 });
+test('going back a version keeps what only the newer one knows', () => {
+  const box = {},
+    was = globalThis.localStorage,
+    put = v => Object.defineProperty(globalThis, 'localStorage', { value: v, configurable: true, writable: true }),
+    now = () => JSON.parse(box['bellfall.dash.v1']);
+  put({ getItem: k => box[k] ?? null, setItem: (k, v) => (box[k] = v) });
+  box['bellfall.dash.v1'] = JSON.stringify({
+    v: 1,
+    runs: 3,
+    paid: true,
+    ends: { sunset: 2, moon: 4 },
+    ranks: { wheels: 2 },
+    strays: { murkling: 1, moonling: 6 },
+    pets: { cat: 1 },
+  });
+  const s = S.load();
+  assert.ok(!('moon' in s.ends) && !('pets' in s), 'the game itself should not meet what it does not know');
+  s.ends.sunset = 3;
+  for (let i = 0; i < 2; i++) assert.ok(S.keep(s));
+  assert.deepEqual([now().ends, now().ranks], [{ sunset: 3, moon: 4 }, { wheels: 2 }]);
+  assert.deepEqual([now().strays, now().pets], [{ murkling: 1, moonling: 6 }, { cat: 1 }]);
+  assert.ok(!('paid' in now()), 'whether it was paid for is never kept here');
+  box['bellfall.dash.v1'] = '{"v":1,"ru';
+  assert.ok(S.keep(S.load()));
+  assert.equal(now().ends.moon, 4, 'also when the record before had to be used');
+  put(was);
+});
 test('the next road opens after one finish, and old records keep what they earned', () => {
   const s = S.parse(null),
     [one, two] = C.ROADS;

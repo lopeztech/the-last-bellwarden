@@ -56,11 +56,11 @@ After every merge to `main` whose checks all passed, `.github/workflows/itch.yml
 
 Raise `src/version.js` with every release. Every merge to `main` keeps all the packed games for 90 days under that run's artifacts on GitHub, so an earlier version can be put back without building it:
 
-1. Open the last good commit's run under Actions, Checks, and download `leo-and-the-dragons-egg`.
-2. For itch.io, zip what is inside `dist/` and upload it in place of the current file. For the web page, publish what is inside `dist-page/`.
+1. For itch.io, open Actions, itch.io, Run workflow, and write the version to go back to, such as `0.36.0`. It uploads the package that passed its checks then, in about a minute. This needs the version in brackets in the title of the merged pull request.
+2. For the web page, open the last good commit's run under Actions, Checks, download `leo-and-the-dragons-egg` and publish what is inside `dist-page/`. After the 90 days, check out the commit and pack it again.
 3. On `main`, revert the pull request that broke the game and raise `src/version.js`, so that the next release does not bring the fault back.
 
-Progress is kept in the player's browser, not in the package. Before going back, check that the older version can read what the newer one saved.
+Progress is kept in the player's browser, not in the package. The Sky Run keeps roads, creatures, upgrades and fields it does not know, so an older version does not lose them. If the meaning of a field changed, check that the older version can read what the newer one saved.
 
 ### The iPhone app
 
