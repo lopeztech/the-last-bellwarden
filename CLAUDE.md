@@ -11,6 +11,7 @@ Josh does not review pull requests. The author, usually Claude, merges its own w
 1. `Ready to merge` passed on the exact commit being merged, and the branch has no conflict with `main`.
 2. For a change to anything the player sees, someone has looked at the pictures from the `look` check (run `npm run check:play -- look`, then open `check-results/`) and compared them with the ones from `main`.
 3. The change adds or extends a check for what it adds: a new zone, battle, puzzle or story step is not covered until a check plays it.
+4. For a change to anything packed for players, the council gave **PASS** on that exact commit. Josh asked for this on 2 January 2027, because a merge uploads the game to the public by itself. `docs/council.md` says how to ask, and lists the basics every build must meet. Film your own build first with `npm run film`. A STOP is fixed, never argued away or merged around.
 
 Never weaken a check, raise a limit or remove a step to make a change pass, unless changing it is the point of the pull request and its description says why.
 

@@ -4,12 +4,36 @@ Six judges score the game out of 10 with the rubric in [council.md](council.md).
 
 | Commit | Play | Role-playing | Look and sound | Software engineering | Speed and cost | Release and business |
 |---|---|---|---|---|---|---|
+| `bc345ec` | 6.5 | 7 | 6 | 7 | 6 | 6.5 |
 | `469ff2a` | 7 | 7 | 7 | 7.5 | 8 | 5 |
 | `f88523f` | 6.5 | 6.5 | 6.5 | 7.5 | 7 | 5 |
 | `4cf7367` | 5.5 | 5 | 6.5 | 6.5 | 6.5 | 4.5 |
 | `9ff1fd7` | 7 | 7 | 7 | 7.5 | 7.5 | 6 |
 | `2baa329` | 6 | 6.5 | 7 | 6 | 6.5 | 5 |
 | `0c22d83` | 5 | 5 | 6 | 5 | 6 | 3 |
+
+## `bc345ec`, version 0.37.1, judged before its merge: STOP
+
+The first round judged from filmed runs and the numbers of every frame, and the first that can stop a build. Five of the six judges said STOP. The lower marks come partly from looking harder, so they do not show that the game got worse since 0.30.0. Fixed since 0.37.0: Leo's shadow no longer jumps back and forth, slides no longer jolt the camera, and the dragon snatches Leo where she used to fly at the edge of the screen.
+
+Blocking:
+
+1. Fire effects cover Leo and the road: a black and orange slab across the whole screen during the snatch, soot during the volley and Toast's hot breath.
+2. Her claws do not hold him. They hang open above Toast and he floats below.
+3. "Swipe to wriggle free" ignores swipes up and down.
+4. The camera whips round at the start and at the finish, where Leo is off the screen for about 8 frames.
+5. She is gone for up to 17 seconds at a time in the filmed runs, and for the end of both.
+
+What else holds each score down most:
+
+- **Play**: the snatch comes with almost no warning, wriggling does not free him sooner, he can be set down in front of a full-width board.
+- **Story, growth and collecting**: it reads as an attack and not as a mother after her baby, a line on the results card contradicts a run in which she caught him, creatures not yet met look alike.
+- **Look and sound**: messages cover her body, effects pile up late in a run, the music's treble is lifted and may be harsh on a phone.
+- **Software engineering**: the smoothness check watched only the camera's tilt and stopped at the finish, no check asks for her over a whole run, long functions.
+- **Speed and cost**: far shadows redrawn in one lump about once a second, late frames hidden by an average, resolution can still drop in the middle of a run, heat never measured.
+- **Release and business**: a merge goes public with no step between, going back to an older version is slow and could drop newer progress, a stranger has nowhere to report a fault, the offer names three of the four paid roads.
+
+Not checked, and waiting for a person: smoothness and heat on the iPhone, sound, feel, and whether being carried is fun.
 
 ## `469ff2a`, version 0.30.0
 
