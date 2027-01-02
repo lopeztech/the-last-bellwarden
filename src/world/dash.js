@@ -229,24 +229,34 @@ export class SkyRun extends Zone {
     this.swipes.letGo();
   }
   /** Shows the map and goes where the player points. Returns whether that was somewhere else. */
-  async #travel(fresh) {
+  async #travel() {
     const here = extra ? null : this.way,
       day = today(this.kept, shut);
     pin(this.kept, day);
     keep(this.kept);
     // the release has no such button: it is for whoever tries the game on its page
-    let to = await mapCard({ kept: this.kept, here, day, fresh, openAll: ADVENTURE });
+    let to = await mapCard({ kept: this.kept, here, day, openAll: ADVENTURE });
     if (to === 'all') {
       this.kept.all = 1;
       keep(this.kept);
       to = await mapCard({ kept: this.kept, here, day: today(this.kept, shut) });
     }
+    if (to === 'leave') {
+      this.leave();
+      return true;
+    }
     if (to === 'long' || to === 'day') return this.#extra(to);
     if (!to || (to === this.way.id && !extra)) return false;
+    return this.#goTo(to);
+  }
+  /** Changes to another road, once it is paid for. Returns whether he is there. */
+  async #goTo(to, walk) {
     if (shut(to)) await checkOwned(1500); // a parent may have said yes since the game started
     if (shut(to) && !(await G.ui.offer('roads'))) return false;
     this.kept.paid = bought();
     if (!isOpen(this.kept, to)) return false;
+    if (walk)
+      await mapCard({ kept: this.kept, here: this.way, day: today(this.kept, shut), fresh: roadOf(to), walk: true });
     extra = null;
     this.kept.road = to;
     keep(this.kept);
@@ -693,8 +703,12 @@ export class SkyRun extends Zone {
         snd('toast_cheep', P.position);
       },
     });
-    if (pick === 'leave') return this.leave();
-    if (pick === 'map' && (await this.#travel(news.opened))) return null;
+    if (pick === 'map' && (await this.#travel())) return null;
+    if (pick === 'next') {
+      const to = ROADS[ROADS.indexOf(this.way) + 1].id;
+      // the first time, he is seen on his way there
+      if (await this.#goTo(to, !s.tries[to])) return null;
+    }
     // another Long Run starts on another road, and Today's Road may have become tomorrow's
     if (extra && (extra.kind === 'long' || extra.day.date !== dayOf())) return this.#extra(extra.kind);
     await G.gfx.cover('iris', 0.25);
