@@ -1084,7 +1084,11 @@ check(
     home.catch(() => {});
     await F.tap('.dcard .btn', 'Map');
     await sim(page, 0.5);
-    await F.tap('.dcard .btn', 'Leave').catch(e => {
+    await F.tap('.dback');
+    await simUntil(page, `G.zone.run.state === 'ready' && G.mode === 'field'`, { what: 'the ready screen' });
+    await F.tap('.dpack');
+    await sim(page, 0.5);
+    await F.tap('.dcard .btn', 'Title screen').catch(e => {
       if (!/navigat|destroyed|closed/i.test(e.message)) throw e;
     });
     await home;
@@ -1108,6 +1112,11 @@ check(
     await sim(page, 1);
     assert(await page.evaluate(() => G.zone.way.id === 'sunset'), 'the first road should be the sunset bridge');
 
+    page.doing = 'the ready screen';
+    const offered = await page.evaluate(() =>
+      [...document.querySelectorAll('.dopen button')].map(b => `${b.ariaLabel}${b.textContent}`),
+    );
+    assert(offered.join() === 'Map,Backpack', `there is one thing to do before a run, and not also ${offered}`);
     page.doing = 'a road that is still shut';
     await F.tap('.dmap');
     await sim(page, 0.4);
@@ -1115,10 +1124,14 @@ check(
     const world = await page.evaluate(() => {
       const mid = e => ((e = e.getBoundingClientRect()), { x: e.x + e.width / 2, y: e.y + e.height / 2 }),
         view = document.querySelector('.dview').getBoundingClientRect(),
-        leo = mid(document.querySelector('.dleo img')),
+        leo = mid(document.querySelector('.dleo canvas')),
         isle = mid(document.querySelector('.droad.sunset .disle'));
       return {
         isles: document.querySelectorAll('.droad').length,
+        // the same picture as the game: drawn from its models, and there when the card opens
+        picture: document.querySelector('img.dsky').naturalWidth,
+        asleep: document.querySelectorAll('.dshade').length,
+        names: [...document.querySelectorAll('.dplate')].map(e => e.getBoundingClientRect().toJSON()),
         gold: document.querySelectorAll('.dgold').length,
         near: Math.hypot(leo.x - isle.x, leo.y - isle.y),
         seen: leo.y > view.top && leo.y < view.bottom,
@@ -1128,8 +1141,17 @@ check(
       world.isles === 6 && world.gold === 0 && world.near < 90 && world.seen,
       `the world map should show Leo on the bridge, and no way on yet: ${JSON.stringify(world)}`,
     );
+    assert(world.picture > 800 && world.asleep === 5, `the picture of the world: ${JSON.stringify(world)}`);
+    for (const [i, a] of world.names.entries()) {
+      assert(a.left >= 0 && a.right <= 402, `the name of island ${i + 1} is cut off`);
+      for (const b of world.names.slice(i + 1))
+        assert(
+          a.right < b.left || b.right < a.left || a.bottom < b.top || b.bottom < a.top,
+          `the name of island ${i + 1} lies over another`,
+        );
+    }
     await still(page, 'roads-world');
-    await F.tap('.dcard .btn', 'Back');
+    await F.tap('.dback');
     assert(await page.evaluate(() => G.zone.run.state === 'ready'), 'looking at the map should not start the run');
 
     page.doing = 'opening the meadow';
@@ -1519,6 +1541,11 @@ check(
         }
       }, what);
     page.doing = 'the album';
+    await F.tap('.dpack');
+    await sim(page, 0.5);
+    await page.waitForTimeout(400); // the card grows to its size by the clock
+    await reach('the backpack');
+    await still(page, 'run-backpack');
     await F.tap('.dalbum');
     await sim(page, 0.5);
     await reach('the album');
@@ -1536,6 +1563,7 @@ check(
     await F.tap('.dcard .btn', 'Back');
 
     page.doing = 'the wardrobe';
+    await sim(page, 0.5);
     await F.tap('.dwardrobe');
     await sim(page, 0.5);
     await reach('the wardrobe');
@@ -1559,7 +1587,7 @@ check(
     );
     await pick('Night cape');
     assert((await looks()) === 'true,false', `trying on a cape gave ${await looks()}`);
-    assert((await kept()).spent === undefined, 'trying on should cost nothing');
+    assert(!(await kept()).spent, 'trying on should cost nothing');
     await pick('Flower ring');
     assert((await looks()) === 'false,true', `trying on a hat gave ${await looks()}`);
     await page.evaluate(() => G.draw()); // a new hat may take a frame to get ready
@@ -1567,6 +1595,8 @@ check(
     await F.tap('.dcard .btn', 'Buy for 300');
     assert((await kept()).spent === 300, 'the hat was not paid for');
     await pick('Sea cape');
+    await F.tap('.dcard .btn', 'Back');
+    await sim(page, 0.5);
     await F.tap('.dcard .btn', 'Back');
     await sim(page, 0.3);
     assert((await looks()) === 'false,true', 'what was not bought should come off again');
@@ -2798,6 +2828,8 @@ check(
     const kept = () => page.evaluate(() => JSON.parse(localStorage.getItem('bellfall.dash.v1'))),
       at = what => page.evaluate(w => document.querySelector(w)?.textContent ?? '', what);
     page.doing = 'asking a friend along';
+    await F.tap('.dpack');
+    await sim(page, 0.5);
     await F.tap('.dalbum');
     await sim(page, 0.5);
     await page.evaluate(() => document.querySelector('.dcell[data-id=murkling]').click());
@@ -2809,8 +2841,7 @@ check(
     await still(page, 'friend');
     await F.tap('.dcard .btn', 'Back');
     await sim(page, 0.5);
-    assert((await kept()).with === 'rimeling' && /Rimeling runs with you/.test(await at('.dwith')));
-    assert(await page.evaluate(() => G.zone.pals.some(p => p.stray.along && p.root.visible)), 'it should be there');
+    assert((await kept()).with === 'rimeling' && /Rimeling runs with you/.test(await at('.dpage.dalbum')));
     page.doing = 'the errands';
     await F.tap('.derrands');
     await sim(page, 0.5);
@@ -2818,6 +2849,9 @@ check(
     await still(page, 'errands');
     await F.tap('.dcard .btn', 'Back');
     await sim(page, 0.5);
+    await F.tap('.dcard .btn', 'Back');
+    await sim(page, 0.5);
+    assert(await page.evaluate(() => G.zone.pals.some(p => p.stray.along && p.root.visible)), 'it should be there');
     page.doing = 'her claws';
     await F.tapAt(200, 200);
     await sim(page, 0.2);
@@ -2970,7 +3004,7 @@ check(
     assert(/Jump 20 times/.test(await at('.ddone')), 'the errand should be done');
     const s = await kept();
     assert(s.jobs.hops === 20 && s.learned.reach, JSON.stringify(s));
-    page.doing = "today's road, straight from the ready screen";
+    page.doing = "today's road, which the map button has a mark for";
     await page.evaluate(() => {
       document.querySelector('.dpick')?.click();
     });
@@ -2978,9 +3012,12 @@ check(
     await F.tap('.dcard .btn', 'Run again');
     await simUntil(page, `G.zone.run.state === 'ready' && G.mode === 'field' && !G.flow.busy`, { what: 'the road' });
     await sim(page, 0.3);
-    await F.tap('.dtoday');
+    assert(await page.evaluate(() => !!document.querySelector('.dmap.fresh')), 'the map has something new');
+    await F.tap('.dmap');
+    await sim(page, 0.5);
+    await F.tap('.dextra', "Today's Road");
     await simUntil(page, `G.zone.run.course.kind === 'day' && G.mode === 'field' && !G.flow.busy`, { what: 'the day' });
-    assert(!(await at('.dtoday')), 'it is on already');
+    assert(!(await page.evaluate(() => !!document.querySelector('.dmap.fresh'))), 'it is on already');
   },
   UPRIGHT,
 );

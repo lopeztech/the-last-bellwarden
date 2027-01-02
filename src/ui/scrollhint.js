@@ -5,7 +5,11 @@ const EVERY = 0.25; // seconds between looks
 const ENOUGH = 10; // pixels hidden before it is worth saying
 
 const hasMore = e => e.scrollHeight - e.clientHeight - e.scrollTop > ENOUGH;
-const scrolls = e => e.scrollHeight > e.clientHeight + ENOUGH && /auto|scroll/.test(getComputedStyle(e).overflowY);
+// the world map shows by itself that it goes on
+const scrolls = e =>
+  !e.classList.contains('dview') &&
+  e.scrollHeight > e.clientHeight + ENOUGH &&
+  /auto|scroll/.test(getComputedStyle(e).overflowY);
 
 export class ScrollHint {
   constructor(root) {

@@ -297,9 +297,7 @@ await packed('dist', UPRIGHT, 22, async ({ page, is, until, start }) => {
     await page.evaluate(() => !/for testing/.test(document.querySelector('.layer:last-child').textContent)),
     'the release offers to open every road',
   );
-  await page.evaluate(() =>
-    [...document.querySelectorAll('.layer:last-child .btn')].find(b => b.textContent === 'Back').click(),
-  );
+  await page.evaluate(() => document.querySelector('.dback').click());
   // every road finds its art in the package
   for (const road of ['meadow', 'vault', 'storm', 'nest', 'pass']) {
     await page.evaluate(road => {
@@ -323,12 +321,11 @@ await packed('dist', UPRIGHT, 22, async ({ page, is, until, start }) => {
   is((await soft()) && (await page.evaluate(() => !!G.gfx.post.ao)), 'a fast computer gets no soft shadows');
   await page.evaluate(() => G.gfx.setQuality('low'));
   // every creature and hat has its picture
+  await page.evaluate(() => document.querySelector('.dpack').click());
+  await until(`document.querySelector('.dalbum')`);
   for (const [name, least] of Object.entries({ Creatures: 15, Wardrobe: 4 })) {
     await page.evaluate(
-      name =>
-        [...document.querySelectorAll('.dash button, .dhud button, #ui button')]
-          .find(b => b.textContent.includes(name) || b.ariaLabel === name)
-          .click(),
+      name => [...document.querySelectorAll('.dpage')].find(b => b.textContent.includes(name)).click(),
       name,
     );
     await until(`document.querySelector('.dcell')`);

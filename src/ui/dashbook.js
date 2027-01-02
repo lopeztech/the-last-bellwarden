@@ -3,6 +3,7 @@ import { G } from '../core/ctx.js';
 import { h } from './dom.js';
 import { icon } from './icons.js';
 import { card, button } from './dash.js';
+import { leoEl } from './worldmap.js';
 import { strayEl, thingEl } from './stage.js';
 import { hat } from '../actors/hats.js';
 import { strayName } from '../data/strays.js';
@@ -11,9 +12,57 @@ import { FRIENDS, friendship, isOpen } from '../world/dash/growth.js';
 import { asked, errandsDone, isDone, ERRANDS, THANKS } from '../world/dash/errands.js';
 import { COMPANY, mayCome, comes, ask } from '../world/dash/company.js';
 import { FACES } from './faces.js';
-import { SHELVES, purse, owns, worn, wear } from '../world/dash/wardrobe.js';
+import { SHELVES, canBuy, purse, owns, worn, wear } from '../world/dash/wardrobe.js';
 
 const times = n => (n === 1 ? 'once' : `${n} times`);
+
+/** What Leo carries with him: a picture for each of the three pages, and what is new there. Resolves to 'album', 'errands', 'wardrobe', 'leave' or null. */
+export const packCard = ({ kept, has }) =>
+  card(
+    (box, end) => {
+      const met = STRAY_KINDS.filter(id => kept.strays[id]),
+        friend = comes(kept),
+        job = asked(kept, has)[0],
+        page = (id, name, text, picture, fresh) =>
+          h(
+            `button.dpage.d${id}` + (fresh ? '.fresh' : ''),
+            { nav: true, onclick: () => end(id) },
+            picture,
+            h('span', h('b', name), h('small', text)),
+          );
+      box.append(
+        h('h2', 'Backpack'),
+        page(
+          'album',
+          'Creatures',
+          friend ? `${strayName(friend)} runs with you` : `${met.length} of ${STRAY_KINDS.length} met`,
+          strayEl(friend || met[0] || STRAY_KINDS[0]),
+        ),
+        page(
+          'errands',
+          'Errands',
+          job ? `${job.who}: ${job.text}` : 'All done for now',
+          h('img.pt', { src: FACES[job?.who ?? 'Maren'], alt: '' }),
+        ),
+        page(
+          'wardrobe',
+          'Wardrobe',
+          canBuy(kept) ? 'You can buy something new' : `${purse(kept)} glints`,
+          leoEl(kept),
+          canBuy(kept),
+        ),
+        h(
+          'div.dlead',
+          button('Back', () => end(null), '.main'),
+          h(
+            'div',
+            button('Title screen', () => end('leave'), '.quiet'),
+          ),
+        ),
+      );
+    },
+    { back: null },
+  );
 
 /** Everyone who can be caught, where they live, and how good a friend they are */
 export const albumCard = ({ kept }) =>
