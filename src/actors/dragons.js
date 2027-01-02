@@ -782,6 +782,9 @@ export class Egg {
 export class MotherDragon extends Dragon {
   static DUR = { ...Creature.DUR, Roar: 2.6, Fire: 2.4, Hit_A: 0.6 };
   LOOPS = ['Idle', 'Fly', 'Glide'];
+  grip = 0; // 1: her hind legs reach down and hold something
+  /** @type {any[]} the soles of her hind feet */
+  feet = [];
   constructor(o = {}) {
     super('mother_dragon', { height: 6, radius: 3, ...o });
     const L = MOTHER,
@@ -1005,6 +1008,12 @@ export class MotherDragon extends Dragon {
       g.position.set(s * (z > 0 ? 1.05 : 0.8), -0.45, z);
       g.add(mesh(leg(r, 2.25, s), skin));
       B.add(g);
+      if (z < 0) {
+        const foot = new THREE.Object3D();
+        foot.position.set(s * 0.1, -2.25, r * 0.5);
+        g.add(foot);
+        this.feet.push(foot);
+      }
       return g;
     });
     this.wings = [-1, 1].map(s => {
@@ -1097,7 +1106,11 @@ export class MotherDragon extends Dragon {
         Math.sin(T * 1.9 - i * 0.55) * 0.05 + S.stand * (i < 2 ? -0.16 : i < 5 ? 0.11 : 0) + (i > 5 ? 0.05 : 0);
     });
     this.legs.forEach((l, i) => {
-      l.rotation.x = lerp(i < 2 ? 1.15 : 1.35, 0, S.stand);
+      // grip: her hind legs reach down and close on what she carries
+      const grip = i < 2 ? 0 : this.grip;
+      l.rotation.x = lerp(lerp(i < 2 ? 1.15 : 1.35, 0, S.stand), 0.1, grip);
+      l.rotation.z = (i % 2 ? -0.06 : 0.06) * grip;
+      l.scale.y = 1 + 0.45 * grip;
     });
     this.ears.forEach((e, i) => {
       e.rotation.z = (i ? 1 : -1) * (0.12 + Math.sin(T * 1.8 + i) * 0.06 - S.gape * 0.35);

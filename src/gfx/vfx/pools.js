@@ -41,6 +41,7 @@ vec3 ramp(float x,vec3 c0,vec3 c1,vec3 c2){ return x<.5?mix(c2,c1,smoothstep(0.,
 // final colour is written straight, tone mapped for the direct-to-screen path, then premultiplied (additive = alpha not written)
 const OUT = /* glsl */ `
  add*=uAddK;                                                                   // in daylight pure additive washes out, so it keeps some body
+ a*=smoothstep(1.5,4.5,1./gl_FragCoord.w);                                     // nothing fills the picture because the camera flies through it
  col=mix(col,uFogC*(1.-add),fog); if(a<.003) discard;
  gl_FragColor=vec4(col*uGain,1.);
  #include <tonemapping_fragment>

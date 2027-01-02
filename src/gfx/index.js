@@ -264,6 +264,7 @@ export class Gfx {
         old = r.getRenderTarget();
       r.setRenderTarget(this.post.scene);
       const pr = G.manual ? null : r.compileAsync(scene, camera);
+      if (pr) this.post.ready(r);
       r.setRenderTarget(old);
       await pr;
       if (pr && this.env.has(scene)) this.#prime(scene, camera);

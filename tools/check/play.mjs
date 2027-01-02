@@ -1520,7 +1520,7 @@ check(
   UPRIGHT,
 );
 check('explore the Sky Run with keys, over and over, without piling up memory', async page => {
-  await intoZone(page, 'dash');
+  await intoZone(page, 'dash', 'light'); // as on a phone
   const tap = key =>
     page.evaluate(async key => {
       dispatchEvent(new KeyboardEvent('keydown', { code: key }));
@@ -1562,6 +1562,14 @@ check('explore the Sky Run with keys, over and over, without piling up memory', 
     document.querySelector('.dpick')?.click();
     await G.sim(0.3);
     const before = G.zone.run;
+    // on some roads the sun comes into the picture only in the middle of the run
+    let sunbeams = 0;
+    const { post } = G.gfx,
+      { ready } = post;
+    post.ready = function (r) {
+      sunbeams++;
+      return ready.call(this, r);
+    };
     G.manual = false; // as a player has it
     [...document.querySelectorAll('.dcard .btn')].find(b => b.textContent === 'Run again').click();
     for (let i = 0; i < 300 && (G.zone.run === before || G.flow.busy || G.mode !== 'field'); i++)
@@ -1570,6 +1578,7 @@ check('explore the Sky Run with keys, over and over, without piling up memory', 
     G.draw();
     const { memory, programs } = G.gfx.renderer.info,
       was = [memory.geometries, programs.length];
+    post.ready = ready;
     // everything that can turn up during the run is shown at once: nothing may have to be made ready only now
     for (const o of [...G.zone.pals.map(p => p.root), G.zone.mother.root, ...G.zone.mother.balls.map(b => b.mesh)])
       o.traverse(c => {
@@ -1577,15 +1586,34 @@ check('explore the Sky Run with keys, over and over, without piling up memory', 
         c.frustumCulled = false;
       });
     G.draw();
-    return [memory.geometries - was[0], programs.length - was[1]];
+    return [memory.geometries - was[0], programs.length - was[1], sunbeams];
   });
   assert(!late[0] && !late[1], `shapes and shaders left to make ready in the middle of a run: ${late}`);
+  assert(late[2], 'the sunbeams should be made ready under cover');
   page.doing = 'looking for jolts from frame to frame';
   const smooth = await page.evaluate(async () => {
     const { helm } = await import('/tools/test/dashbot.mjs'),
       z = G.zone,
       turn = new THREE.Euler(),
-      seen = [];
+      seen = [],
+      way = new THREE.Vector3(),
+      was = new THREE.Vector3(),
+      him = new THREE.Vector3(),
+      whole = { most: 0, side: 0, high: 0, cuts: 0 };
+    // how far the camera turns in all from one frame to the next, and where on the screen he is
+    const watch = () => {
+      G.camera.getWorldDirection(way);
+      const by = (way.angleTo(was) * 180) / Math.PI;
+      if (by > 45) whole.cuts++;
+      else whole.most = Math.max(whole.most, by);
+      was.copy(way);
+      him.copy(G.player.position).y += 1.1;
+      him.project(G.camera);
+      whole.side = Math.max(whole.side, Math.abs(him.x));
+      whole.high = Math.max(whole.high, him.z < 1 ? Math.abs(him.y) : 9);
+    };
+    await G.sim(0.2); // he stands there for a moment first
+    G.camera.getWorldDirection(was);
     z.run.go();
     z.hud.go();
     let worst = 0,
@@ -1597,18 +1625,38 @@ check('explore the Sky Run with keys, over and over, without piling up memory', 
       const what = z.run.held ? 'held' : z.run.roll > 0 ? 'sliding' : z.run.h > 0 ? 'in the air' : 'running';
       snatched ||= z.run.held;
       await G.sim(1 / 60, 60);
+      watch();
       turn.setFromQuaternion(G.camera.quaternion, 'YXZ');
       seen.push((turn.x * 180) / Math.PI);
       const [a, b, c] = seen.slice(-3);
       if (i > 90 && Math.abs(c - 2 * b + a) > worst)
         [worst, at] = [Math.abs(c - 2 * b + a), `${what} at ${z.run.d.toFixed(0)}`];
     }
-    return { worst, at, frames: seen.length, snatched };
+    // and over the finish
+    const start = { ...whole };
+    z.run.d = 728;
+    for (let i = 0; i < 60; i++) {
+      z.run.near = 0;
+      await G.sim(1 / 60, 60);
+    }
+    G.camera.getWorldDirection(was);
+    Object.assign(whole, { most: 0, side: 0, high: 0, cuts: 0 });
+    for (let i = 0; i < 170; i++) {
+      await G.sim(1 / 60, 60);
+      watch();
+    }
+    return { worst, at, frames: seen.length, snatched, start, end: { ...whole, state: z.run.state } };
   });
   assert(
     smooth.frames > 600 && smooth.snatched && smooth.worst < 0.35,
     `the camera jolts by ${smooth.worst.toFixed(2)} degrees in one frame: ${JSON.stringify(smooth)}`,
   );
+  for (const [where, w] of Object.entries({ 'from the start': smooth.start, 'over the finish': smooth.end }))
+    assert(
+      w.most < 6 && w.side < 0.75 && w.high < 0.8 && w.cuts <= (w === smooth.end ? 1 : 0),
+      `${where} the camera should turn gently, with him in the picture: ${JSON.stringify(smooth)}`,
+    );
+  assert(smooth.end.state === 'done', 'he should be through the arch');
 });
 
 check('explore how each kind of foe comes at Leo', async page => {
@@ -2583,7 +2631,13 @@ check(
         z = G.zone,
         { a, b } = z.run.course.grab,
         M = z.mother.root.position,
-        seen = { over: 0, far: 0, held: 0 };
+        seen = { over: 0, far: 0, held: 0, loose: 0, fires: [] },
+        foot = new THREE.Vector3(),
+        burst = G.vfx.burst;
+      G.vfx.burst = function (name, ...more) {
+        if (z.run.held) seen.fires.push(name);
+        return burst.call(this, name, ...more);
+      };
       for (let i = 0; i < 1500 && z.run.d < (a + b) / 2; i++) {
         helm(z.run);
         z.run.near = 0;
@@ -2593,12 +2647,25 @@ check(
         seen.held++;
         if (z.run.d > a + 3) seen.far = Math.max(seen.far, Math.hypot(M.x - P.x, M.z - P.z));
         if (M.y > P.y + 1.5 && M.y < P.y + 4.5) seen.over++;
+        // both feet on his shoulders, which are about 1.3 above his own
+        for (const f of z.mother.actor.feet) {
+          f.getWorldPosition(foot);
+          seen.loose = Math.max(seen.loose, Math.hypot(foot.x - P.x, foot.y - P.y - 1.32, foot.z - P.z));
+        }
+        if (seen.held === 20) z.run.act('roll');
       }
+      G.vfx.burst = burst;
+      seen.wriggles = z.run.wriggles;
       return seen;
     });
     assert(
       grab.held > 30 && grab.over > grab.held * 0.8 && grab.far < 3.5,
       `she should have him in her claws, close over him: ${JSON.stringify(grab)}`,
+    );
+    assert(grab.loose < 0.75, `her feet should be on his shoulders all the way: ${JSON.stringify(grab)}`);
+    assert(
+      grab.wriggles && grab.fires.includes('fire_puff') && !grab.fires.includes('ember'),
+      `a swipe down should count too, and no scorch or smoke should hang in the air: ${JSON.stringify(grab)}`,
     );
     await still(page, 'snatched');
     page.doing = 'her claws';

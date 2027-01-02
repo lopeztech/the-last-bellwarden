@@ -17,7 +17,8 @@ const V = () => new THREE.Vector3(),
 /** She is drawn larger where she has the sky to herself, and smaller over the road, so that the lanes stay in sight */
 const SIZE = { sky: 0.62, road: 0.4 },
   NOSE = 9.6, // from her middle to her nose, at full size
-  HOLD = { m: 1.5, up: 3, size: 0.5 }, // her middle from Leo while she carries him
+  HOLD = { m: 1, up: 1.9, size: 0.5 }, // her middle from Leo while she carries him
+  SHOULDER = 1.32, // how high above his feet she has hold of him
   REST = -6; // where she waits before a run, measured from her nose to Leo
 
 export class Chaser {
@@ -50,6 +51,7 @@ export class Chaser {
     this.shade.renderOrder = 2;
     zone.root.add(this.shade);
     this.gust = V();
+    this.soles = [V(), V()];
     /** @type {any} What she is doing other than following them: a swoop has a row, a volley has rows, her claws have only a side */
     this.dive = null;
     this.fresh();
@@ -101,6 +103,14 @@ export class Chaser {
     this.dive = { grab: true, a, b, from: Math.max(1, a - this.at), t: 0, out: 0, way: (this.side = -this.side) };
     this.roar(0.9);
   }
+  /** She is at his heels for a moment and snaps at the little one. burnt: she has met his fire, and thinks better of it */
+  lunge({ burnt }) {
+    if (burnt) return this.ouch();
+    this.actor.play('Roar', { loop: false, speed: 1.9, at: 0.5 });
+    this.busy = 1.1;
+    snd('dragon_roar', this.root.position, { volume: 0.7, pitch: 1.25 });
+    snd('dragon_wing', this.root.position, { volume: 1, pitch: 0.9 });
+  }
   /** Toast has bitten her */
   ouch() {
     this.act('Hit_A');
@@ -109,6 +119,11 @@ export class Chaser {
   drop() {
     if (this.dive?.grab) this.dive.out = 0.001;
   }
+  /** Her shadow runs up to him from behind before she has him, and falls on the road ahead first */
+  #closing(D, d) {
+    const near = clamp(1 - (D.a - d) / D.from);
+    return { m: lerp(9, 1, near), up: lerp(13, 5, near), side: lerp(D.way * 2, D.off ?? 0, near) };
+  }
   /** Where she is with him: over him from the moment she has him, and then up and away */
   #carrying(D, dt, R, d) {
     if (D.out) D.out += dt;
@@ -116,9 +131,14 @@ export class Chaser {
       o = D.out,
       come = near * near * (3 - 2 * near);
     D.off = damp(D.off ?? R.off, R.off, 9, dt);
+    D.hold = o ? 0 : smooth(0.86, 1, near); // her feet close round his shoulders
+    this.actor.grip = o ? damp(this.actor.grip, 0, 5, dt) : smooth(0.3, 0.9, near);
     return {
       m: lerp(-30, HOLD.m, come) + 7 * o + 15 * o * o,
-      up: lerp(15, HOLD.up, come) + R.h * (o ? 0 : 1) + (o ? 11 * o ** 1.5 : 0),
+      up:
+        lerp(15, HOLD.up, smooth(0.62, 1, come)) + // over the camera and not through it
+        R.h * (o ? 0 : 1) +
+        (o ? 11 * o ** 1.5 : 0),
       side: D.off * 0.85 + D.way * 10 * o ** 1.6,
       tilt: 0.35 * Math.sin(Math.PI * near) - 0.4 * smooth(0, 0.5, o),
       bank: clamp((R.off - D.off) * -0.35, -0.5, 0.5) - D.way * 0.5 * smooth(0.1, 0.7, o),
@@ -254,10 +274,19 @@ export class Chaser {
     if (this.busy <= 0) this.actor.play(R.state === 'running' && low ? 'Glide' : 'Fly');
     if (this.dive && (D.rows || D.grab)) this.actor.gaze(0, D.grab ? -1 : -0.6);
     else this.actor.gaze(clamp((R.off - this.off) * 0.3, -1, 1), -0.5);
+    if (!this.dive?.grab) this.actor.grip = damp(this.actor.grip, 0, 5, dt);
     this.actor.update(dt);
+    if (this.dive && D?.hold) this.#hold(D.hold, R, d);
     this.#wings(dt, R);
     this.#shade(R, d);
     this.#fire(d);
+  }
+  /** Whatever her wings do, her feet stay on his shoulders: she is moved by as much as they are off */
+  #hold(k, R, d) {
+    this.root.updateWorldMatrix(true, true);
+    const [l, r] = this.actor.feet.map((f, i) => f.getWorldPosition(this.soles[i]));
+    spot(this.road, d, R.off, R.h + SHOULDER, this.gust);
+    this.root.position.addScaledVector(this.gust.sub(l.add(r).multiplyScalar(0.5)), k);
   }
   #wings(dt, R) {
     if (R.state !== 'running' || (this.beat -= dt) > 0) return;
@@ -269,7 +298,8 @@ export class Chaser {
   #shade(R, d) {
     // in a swoop it falls on them, grows darker as she comes down, and runs on ahead with her
     const D = this.dive?.row && this.dive,
-      q = D && this.#swooping(D, 0, d),
+      G = this.dive?.grab && !this.dive.out && d < this.dive.a && this.dive,
+      q = D ? this.#swooping(D, 0, d) : G && this.#closing(G, d),
       k = q
         ? 0.5 + smooth(17, 5, q.up)
         : R.state === 'running' && !this.dive
@@ -295,7 +325,7 @@ export class Chaser {
       const k = clamp(b.far);
       f.position.lerpVectors(from, to, k).y += Math.sin(k * Math.PI) * 0.8;
       f.scale.setScalar(1 + 0.25 * Math.sin(this.t * 50));
-      if (G.time.frame % 3 === 0) fx('ember', f.position, { scale: 0.35 });
+      if (G.time.frame % 3 === 0) fx('fire_puff', f.position, { scale: 0.4 });
       if (k >= 1) f.visible = false; // the rules say what happens where it lands
     }
   }
@@ -372,6 +402,12 @@ export class Toast {
     // in a flight he is above Leo and holds on to the helmet
     this.up = damp(this.up ?? 0, R.flying ? 0.3 : 0, 6, dt);
     this.root.position.y += this.up;
+    // while she has Leo he flies beside them, where he can get at her
+    this.aside = damp(this.aside ?? 0, R.held ? 1 : 0, 7, dt);
+    this.root.position.x += Math.cos(P.yaw) * 1.5 * this.aside;
+    this.root.position.z -= Math.sin(P.yaw) * 1.5 * this.aside;
+    this.root.position.y += Math.sin(G.time.now * 9) * 0.1 * this.aside;
+    this.root.rotation.y -= 0.9 * this.aside;
     this.root.visible = P.char.root.visible;
     this.busy = Math.max(0, this.busy - dt);
     if (!this.busy)

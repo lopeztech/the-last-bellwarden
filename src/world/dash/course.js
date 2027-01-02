@@ -240,8 +240,10 @@ export const REACH = { warn: 1.15, len: 13 };
 export const SWOOP = { warn: 1.25, len: 4, rest: 1.05, away: 2.6 };
 /** She overtakes, turns round and spits fire at him, one ball after another, each at the lane he is in. comes: seconds from her roar to the first. balls: how many, and how many on the hardest runs. */
 export const VOLLEY = { comes: 1.5, balls: [3, 5] };
-/** Once in a run she snatches him off the road and carries him over whatever is there. warn: seconds from her cry until she has him. len: units of the road she carries him. rest: seconds after she drops him until anything else stands there. wriggles: how often he has to swing to one side to get free before she is done. */
-export const GRAB = { warn: 0.9, len: 44, rest: 1.15, wriggles: 3 };
+/** Once in a run she snatches him off the road and carries him over whatever is there. warn: seconds from her cry until she has him. len: units of the road she carries him. rest: seconds after she drops him until anything else stands there. wriggles: how many swipes, whichever way, get him free before she is done. */
+export const GRAB = { warn: 1.4, len: 44, rest: 1.15, wriggles: 3 };
+/** Between her other moves she catches up and snaps at his heels for so many seconds, which needs no room on the road. quiet: how many seconds she may leave him alone at most, and before the finish */
+export const LUNGE = { time: 1.7, quiet: 8, end: 5 };
 /** How high Toast lifts Leo at distance d of a flight */
 export const lift = (f, d) => 3.4 * Math.sin(Math.PI * Math.min(1, Math.max(0, (d - f.a) / (f.b - f.a)))) ** 0.7;
 /** How far right of the middle whatever fills lane i of a row is, with the runner `ahead` units short of it */
@@ -355,6 +357,71 @@ function step(d, { text, turned, rich }, extra, k, R) {
     rich: rich === undefined ? undefined : at(rich),
   };
 }
+/** Her moves in a run, in order: from where she sets out to where she is done with him. v(d): his speed there */
+export function movesOf({ rows, grab, lunges }, v) {
+  const list = rows.flatMap(r => {
+    if (r.first) return { a: r.d - WARN - VOLLEY.comes * v(r.d), b: rows.find(z => z.last && z.d >= r.d).d };
+    if (r.mark !== 'swoop' && r.mark !== 'reach') return [];
+    return { a: r.d - (r.mark === 'swoop' ? SWOOP : REACH).warn * v(r.d), b: r.d + r.len };
+  });
+  if (grab) list.push({ a: grab.a - GRAB.warn * v(grab.a), b: grab.b });
+  for (const d of lunges) list.push({ a: d, b: d + LUNGE.time * v(d) });
+  return list.sort((a, b) => a.a - b.a);
+}
+/** Gives her something to do wherever she would leave him alone for too long. What stood there makes way: for one ball of fire, or on the road where somebody else is behind him for an arm that reaches down. Where nothing can, she snaps at his heels.
+ * taken: the open stretches and flights. clear: see layOut */
+function fill(course, road, v, taken, clear) {
+  const { rows } = course,
+    plain = r => r && !r.mark && !r.soft && !r.keep && r.rich === undefined,
+    tried = new Set();
+  for (let n = 0; n < 20; n++) {
+    const moves = [{ a: 0, b: START }, ...movesOf(course, v), { a: FINISH, b: FINISH }],
+      i = moves.findIndex((m, i) => {
+        const to = moves[i + 1];
+        return to && !tried.has(m.b) && (to.a - m.b) / v(m.b) > (to.a === FINISH ? LUNGE.end : LUNGE.quiet);
+      });
+    if (i < 0) return;
+    const from = moves[i].b,
+      end = moves[i + 1].a === FINISH,
+      to = end ? FINISH - 12 : moves[i + 1].a - SWOOP.away * v(from),
+      // not so late that she is missed before it, and as near the finish as can be
+      best = end && (FINISH - from) / v(from) < LUNGE.quiet + 4 ? FINISH : from + (LUNGE.quiet - 1) * v(from),
+      fits = rows.filter((r, j) => {
+        const s = v(r.d);
+        if (!plain(r)) return false;
+        if (!road.home)
+          return (
+            r.d - WARN - VOLLEY.comes * s > from + 0.5 * s &&
+            r.d < to &&
+            !taken.some(m => r.d > m.a - 4 && r.d < m.b + 0.5)
+          );
+        const z = r.d + REACH.len;
+        return (
+          r.d - REACH.warn * s > from + s &&
+          z < to &&
+          clear(r.d, z) &&
+          !(rows[j - 1]?.d > r.d - 4) &&
+          rows.every(q => q.d <= r.d || q.d > z + 0.6 * s || plain(q))
+        );
+      }),
+      at = r => r.d - (road.home ? REACH.warn * v(r.d) : WARN + VOLLEY.comes * v(r.d)),
+      r = fits.sort((a, b) => Math.abs(at(a) - best) - Math.abs(at(b) - best))[0];
+    if (r && (at(r) - from) / v(from) < LUNGE.quiet + 1) {
+      const way = rows.indexOf(r) % 2 ? 1 : -1;
+      if (road.home) {
+        const z = r.d + REACH.len + 0.6 * v(r.d);
+        for (let j = rows.length; j--;) if (rows[j].d > r.d && rows[j].d <= z) rows.splice(j, 1);
+        Object.assign(r, { kinds: [null, null, null], lane: 1, mark: 'reach', len: REACH.len, way });
+      } else Object.assign(r, { kinds: [null, null, null], lane: 1, mark: 'flame', first: true, last: true, way });
+      continue;
+    }
+    const d = end
+      ? Math.max(from + v(from), FINISH - 4 * v(from))
+      : from + Math.min(LUNGE.quiet - 2, (moves[i + 1].a - from) / v(from) / 2) * v(from);
+    course.lunges.push(Math.min(d, from + (LUNGE.quiet - 1) * v(from)));
+    tried.add(from);
+  }
+}
 /** Everything that stands on `road` the `run`th time it is run, counted from 0. Each row's `lane` is a way past it, and the glints mark that way.
  * more: for the runs in extras.js. {seed: in place of the number of the run, push: units a second on top, rare: only the strays seldom met, kind, n} */
 export function layOut(run, road = ROADS[0], more = {}) {
@@ -368,6 +435,7 @@ export function layOut(run, road = ROADS[0], more = {}) {
   let lane = 1;
   const first = !run && road === ROADS[0];
   if (first) rows.push(row(42, [null, 'wall', null], 2), row(64, all('low'), 2), row(87, all('bar'), 2));
+  for (const r of rows) r.keep = true; // what the first run teaches stays where it is
   if (!run && extra)
     rows.push({
       ...row(46, extra === 'wave' ? all(extra) : [null, extra === 'strike' ? null : extra, null], 2),
@@ -378,6 +446,7 @@ export function layOut(run, road = ROADS[0], more = {}) {
     last = '',
     todo = [],
     big = null,
+    bigDone = false,
     reaches = run || road !== ROADS[0] ? [R.range(0.06, 0.16), R.range(0.4, 0.54), R.range(0.86, 0.9)] : [];
   const twice = !road.home && !road.flights.length;
 
@@ -485,7 +554,8 @@ export function layOut(run, road = ROADS[0], more = {}) {
       todo = f.steps.map(text => ({ text, turned, rich: f.rich }));
     }
     if (todo.length) {
-      const r = step(d, todo.shift(), extra, k, R);
+      const r = { ...step(d, todo.shift(), extra, k, R), keep: !!big && !bigDone }; // its big moment stays whole
+      if (big && !todo.length) bigDone = true;
       lane = r.lane;
       rows.push(r);
       last = '';
@@ -556,6 +626,8 @@ export function layOut(run, road = ROADS[0], more = {}) {
         rows.push({ ...row(m.a + at, kinds, way), soft: true });
       }
   rows.sort((a, b) => a.d - b.d);
+  const lunges = [];
+  fill({ rows, grab, lunges }, road, d => pace(d, run, road, more), [...MEETINGS, ...road.flights], clear);
   // glints: a short line along the way past each row, lifted where the way is a jump
   const line = (mid, l, lift, low, bonus) => {
     for (let i = -2; i <= 2; i++)
@@ -595,5 +667,17 @@ export function layOut(run, road = ROADS[0], more = {}) {
       turns: [R.pick([-1, 1]), R.pick([-1, 1])],
     };
   });
-  return { ...more, more, run, road, gaps: GAPS, big, grab, rows, glints, strays };
+  return {
+    ...more,
+    more,
+    run,
+    road,
+    gaps: GAPS,
+    big,
+    grab,
+    lunges: lunges.sort((a, b) => a - b),
+    rows,
+    glints,
+    strays,
+  };
 }

@@ -358,6 +358,13 @@ export class WardenChaser {
     this.act('Smash', 1.6);
     snd('dragon_roar', this.root.position, { volume: 0.5, pitch: 0.7 });
   }
+  /** He catches up for a moment and strikes at their heels */
+  lunge({ burnt }) {
+    if (burnt) return this.roar(0.5);
+    this.act('Smash', 1.6);
+    snd('crumble_fall', this.root.position, { volume: 0.8 });
+    snd('dragon_roar', this.root.position, { volume: 0.5, pitch: 0.6 });
+  }
   roar(volume = 1) {
     this.act('Roar', 2);
     snd('dragon_roar', this.root.position, { volume, pitch: 0.55 });

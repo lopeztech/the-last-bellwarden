@@ -802,6 +802,72 @@ test('she snatches him off the road, carries him over whatever is there, and let
     }
   }
 });
+test('any swipe shakes her, and the third gets him free sooner, with road under him and the glints still in reach', () => {
+  for (const road of C.ROADS)
+    for (let i = 0; i < 30; i++) {
+      const course = C.layOut(i, road),
+        { grab } = course;
+      if (!grab) continue;
+      const run = new Dash({ ...course, rows: [], strays: [] }, {}, { ...KNOWS });
+      run.go();
+      let n = 0,
+        end = 0,
+        last = 0;
+      while (run.d < grab.b + 12) {
+        for (const q of run.step(1 / 60)) if (q.what === 'dropped') [end, n] = [run.d, +q.free];
+        if (run.held && run.wriggles < 3 && run.d > grab.a + 4)
+          assert.ok(run.act(['jump', 'roll', 'jump'][run.wriggles]));
+        if (run.held && last) assert.ok(Math.abs(run.h - last) < 0.45, `${road.id} ${i}: let down, not dropped`);
+        last = run.held ? run.h : 0;
+        const gap = course.gaps.find(g => g.a > run.d - 0.1);
+        if (!run.held && gap && gap.a - run.d < 1.1) run.act('jump');
+      }
+      const under = course.gaps.some(g => g.b > grab.a && g.a < grab.b);
+      assert.ok(n === 1 && (under ? end < grab.b + 1 : end < grab.b - 15), `${road.id} ${i}: free at ${end - grab.a}`);
+      assert.equal(run.knocks + run.saves, 0, `${road.id} ${i}`);
+      const missed = run.left.filter(g => !g.taken && g.off === run.off && g.d > grab.a + 1 && g.d < end);
+      assert.ok(!run.left.some(g => !g.taken && g.d > end && g.d < grab.b && g.h > 2.2), `${road.id} ${i}: too high`);
+      assert.ok(
+        !missed.length,
+        `${road.id} ${i}: out of reach ${missed.map(g => [g.d - grab.a, g.h])}, down at ${end - grab.a}`,
+      );
+    }
+});
+test('she never leaves him alone for long, on any road or run, and comes once more near the finish', () => {
+  for (const road of C.ROADS)
+    for (let i = 0; i < 40; i++) {
+      const course = C.layOut(i, road),
+        v = d => C.pace(d, i, road),
+        moves = C.movesOf(course, v);
+      let from = C.START;
+      for (const m of [...moves, { a: C.FINISH, b: C.FINISH }]) {
+        const quiet = (m.a - from) / v(from);
+        assert.ok(quiet < 8.5, `${road.id} ${i}: ${quiet.toFixed(1)} s without her from ${from.toFixed(0)}`);
+        from = Math.max(from, m.b);
+      }
+      assert.ok((C.FINISH - moves.at(-1).b) / v(700) < 5.5, `${road.id} ${i}: nothing near the finish`);
+    }
+  // when Toast is breathing fire she comes all the same, and is burnt
+  const run = new Dash(
+      {
+        ...C.layOut(3),
+        rows: [{ d: 50, len: C.REACH.len, kinds: [null, null, null], way: 1, mark: 'reach', lane: 1 }],
+        ...{ gaps: [], strays: [], lunges: [] },
+      },
+      {},
+      { ...KNOWS },
+    ),
+    saw = [];
+  run.go();
+  while (run.d < 60) {
+    run.ram = 2;
+    saw.push(...run.step(1 / 60));
+  }
+  assert.deepEqual(
+    saw.filter(n => n.what === 'lunge').map(n => n.burnt),
+    [true],
+  );
+});
 test('every friend who comes along helps in a way of its own, and every road can be run with each', () => {
   assert.deepEqual(Object.keys(COMPANY).sort(), [...C.STRAY_KINDS].sort());
   const s = S.parse(null);

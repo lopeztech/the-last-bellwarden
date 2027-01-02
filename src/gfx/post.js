@@ -197,6 +197,14 @@ export class Post {
     draw(this.r, this.histDepth, this.histD);
     this.histValid = true;
   }
+  /** Runs the passes that come and go once, unseen, so that the sun coming into the picture does not hold a frame up */
+  ready(r) {
+    if (!this.q.shafts) return;
+    const s = this.shaft.uniforms;
+    s.t.value = this.half.texture;
+    s.d.value = this.scene.depthTexture;
+    draw(r, this.shaft, this.shaftB);
+  }
   finish(p, camera, dof, flash, punch) {
     const r = this.r,
       q = this.q,
