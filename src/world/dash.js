@@ -10,7 +10,8 @@ import { strayName } from '../data/strays.js';
 import { createActor } from '../actors/character.js';
 import { snd, fx, shake, solidBox, sys, V } from '../actors/field/common.js';
 import { Zone } from './zone.js';
-import { DashHud, pauseCard, resultCard, mapCard } from '../ui/dash.js';
+import { DashHud, pauseCard, resultCard } from '../ui/dash.js';
+import { mapCard } from '../ui/worldmap.js';
 import { albumCard, wardrobeCard, errandsCard } from '../ui/dashbook.js';
 import { Swipes } from '../ui/swipes.js';
 import { checkOwned, locked, sells } from '../core/edition.js';
@@ -311,7 +312,7 @@ export class SkyRun extends Zone {
     if (n.what === 'roll') {
       snd('roll', p);
       fx('dash', p, { dir: V(Math.sin(P.yaw), 0, Math.cos(P.yaw)) });
-      P.char.play('Dodge_Forward', { loop: false, fade: 0.04, speed: 1.1 });
+      P.char.play('Sit_Floor_Idle', { fade: 0.08 });
     }
     if (n.what === 'land') {
       snd('land', p, { volume: 0.5, surface: 'stone' });
@@ -538,7 +539,12 @@ export class SkyRun extends Zone {
     this.#clip(P, over >= far);
     this.#steps(p, dt);
     P.squashG.scale.set(1, 1, 1);
-    P.spinG.rotation.set(R.state === 'running' ? 0.12 : 0, 0, o.lean, 'YXZ');
+    // a slide: down on his back, feet first and a little sideways, so that it is seen from behind
+    const k = (o.slide = dt ? damp(o.slide ?? 0, R.roll > 0.08 ? 1 : 0, R.roll > 0 ? 22 : 13, dt) : 0);
+    P.spinG.position.y = lerp(1.05, 0.68, k);
+    P.spinG.rotation.set(lerp(R.state === 'running' ? 0.12 : 0, -1, k), 1.05 * k, o.lean + 0.2 * k, 'YXZ');
+    if (k > 0.5 && R.roll > 0 && G.time.frame % 3 === 0)
+      fx('dust_skid', p, { dir: V(Math.sin(P.yaw), 0, Math.cos(P.yaw)) });
     P.root.position.copy(p);
     P.root.rotation.y = P.yaw;
     P.char.update(dt);
@@ -623,6 +629,11 @@ export class SkyRun extends Zone {
       look = this.#at(d + (tall ? 6.5 : 7), R.off * 0.7, (tall ? 0.6 : 0.9) + this.air * 0.72, _b);
       fov = (tall ? 70 : 58) + (calmMotion() ? 0 : (R.speed / 15) * 4);
       k = R.time < 1.1 ? 5 : 14;
+    }
+    if (R.state === 'running' && this.pose.slide > 0) {
+      // down with him, for a better look at the slide
+      pos.y -= 1.7 * this.pose.slide;
+      look.y -= 0.5 * this.pose.slide;
     }
     if (W.cut || !dt) {
       W.pos.copy(pos);

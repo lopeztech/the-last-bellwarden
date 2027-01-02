@@ -21,7 +21,7 @@ import { dress } from './creature_looks.js';
 import { BabyDragon, MotherDragon } from './dragons.js';
 import { HollowWarden } from './creatures_warden.js';
 
-// ------------------------------------------------------------------ Murkling: a bell-shaped blob of Murk, its mouth a bell-shaped crack of light
+// ------------------------------------------------------------------ Murkling: a blob of Murk with a grin full of light
 class Murkling extends Creature {
   constructor(o = {}) {
     super('murkling', { height: 1.55, radius: 0.78, ...o });
@@ -75,7 +75,7 @@ class Murkling extends Creature {
     const mat = bodyMat({ rough: 0.24, rim: 0xc46bff, rimAmt: 0.95, rimPower: 2.2, emissive: 0x1a0638, sway });
     this.skin = mesh(g, mat);
     B.add(this.skin);
-    // curl on top: a lick of cloud, like the crown loop of a bell
+    // curl on top: a lick of cloud, like a cowlick
     const curl = tube(
       [
         [0.1, 1.36, -0.08],
@@ -99,17 +99,13 @@ class Murkling extends Creature {
     );
     this.curl = mesh(curl, mat);
     B.add(this.curl);
-    // mouth: a bell of light with cracks running from it
-    const bell = (s, dy = 0) => {
+    // mouth: a wide grin full of light
+    const grin = s => {
       const h = new THREE.Shape();
-      h.moveTo(-0.3 * s, -0.17 * s + dy);
-      h.quadraticCurveTo(-0.19 * s, -0.1 * s + dy, -0.17 * s, 0.06 * s + dy);
-      h.quadraticCurveTo(-0.15 * s, 0.25 * s + dy, 0, 0.27 * s + dy);
-      h.quadraticCurveTo(0.15 * s, 0.25 * s + dy, 0.17 * s, 0.06 * s + dy);
-      h.quadraticCurveTo(0.19 * s, -0.1 * s + dy, 0.3 * s, -0.17 * s + dy);
-      h.quadraticCurveTo(0.12 * s, -0.22 * s + dy, 0.07 * s, -0.21 * s + dy);
-      h.quadraticCurveTo(0, -0.33 * s + dy, -0.07 * s, -0.21 * s + dy);
-      h.quadraticCurveTo(-0.12 * s, -0.22 * s + dy, -0.3 * s, -0.17 * s + dy);
+      h.moveTo(-0.3 * s, 0.1 * s);
+      h.quadraticCurveTo(0, -0.04 * s, 0.3 * s, 0.1 * s);
+      h.quadraticCurveTo(0.24 * s, -0.24 * s, 0, -0.25 * s);
+      h.quadraticCurveTo(-0.24 * s, -0.24 * s, -0.3 * s, 0.1 * s);
       return h;
     };
     const wrap = (geo, lift) => {
@@ -133,35 +129,9 @@ class Murkling extends Creature {
     this.mouthMat = glowMat(0xffc04a, 1.55, { sway });
     this.lipMat = glowMat(0x3a0c66, 1, { sway });
     M.add(
-      mesh(wrap(dense(bell(1.18)), 0.035), this.lipMat, { shadow: false }),
-      mesh(wrap(dense(bell(1)), 0.055), this.mouthMat, { shadow: false }),
+      mesh(wrap(dense(grin(1.18)), 0.035), this.lipMat, { shadow: false }),
+      mesh(wrap(dense(grin(1)), 0.055), this.mouthMat, { shadow: false }),
     );
-    const cr = [];
-    for (const [x0, y0, dx, dy] of [
-      [-0.2, 0.1, -0.26, 0.18],
-      [0.19, 0.16, 0.24, 0.26],
-      [0.3, -0.15, 0.2, -0.02],
-      [-0.3, -0.14, -0.16, -0.12],
-      [0.02, 0.27, -0.09, 0.2],
-    ]) {
-      const s = new THREE.Shape(),
-        q = [
-          [0, 0],
-          [0.35, 0.12],
-          [0.6, -0.08],
-          [1, 0.1],
-        ],
-        w = 0.022;
-      const P = q.map(([t, j]) => [x0 + dx * t - dy * j, y0 + dy * t + dx * j]);
-      s.moveTo(P[0][0], P[0][1] - w);
-      P.slice(1).forEach(p => s.lineTo(p[0], p[1] - w * 0.3));
-      P.slice(1, -1)
-        .reverse()
-        .forEach(p => s.lineTo(p[0], p[1] + w * 0.7));
-      s.lineTo(P[0][0], P[0][1] + w);
-      cr.push(mesh(wrap(new THREE.ShapeGeometry(s, 2), 0.05), this.mouthMat, { shadow: false }));
-    }
-    M.add(...cr);
     const lid = bodyMat({ color: 0x7a38d8, rough: 0.3, vertexColors: false, rim: 0xc46bff, rimAmt: 0.5 });
     this.eyeG = new THREE.Group();
     B.add(this.eyeG);

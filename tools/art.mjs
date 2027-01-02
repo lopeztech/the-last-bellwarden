@@ -16,13 +16,13 @@ const io = new NodeIO()
 export const RUN_CLIPS = [
   'Cheer',
   'Death_A',
-  'Dodge_Forward',
   'Hit_A',
   'Idle',
   'Jump_Idle',
   'Jump_Land',
   'Jump_Start',
   'Running_A',
+  'Sit_Floor_Idle',
   'Walking_A',
 ];
 

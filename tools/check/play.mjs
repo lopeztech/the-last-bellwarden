@@ -834,6 +834,17 @@ check('explore what happens when the runaway bell catches Leo', async page => {
 });
 
 /** Lets the steady player of the plain tests run on until the condition holds */
+/** A frame must stay round its card when what is in the card scrolls */
+const framed = page =>
+  page.evaluate(() => {
+    for (const e of document.querySelectorAll('.layer:not(.leaving) .metal')) {
+      if (!/auto|scroll/.test(getComputedStyle(e).overflowY)) continue;
+      const own = getComputedStyle(e),
+        apart = getComputedStyle(e, '::after');
+      if (apart.content !== 'none' || !own.borderImageSource.includes('url') || !(parseFloat(own.borderTopWidth) > 0))
+        throw new Error(`the frame of "${e.className}" would scroll away with what is in it`);
+    }
+  });
 const runOn = (page, until, limit = 110) =>
   page.evaluate(
     async ([until, limit]) => {
@@ -964,7 +975,30 @@ check(
     assert((await did())[1], 'a swipe up did not jump');
     await sim(page, 0.8);
     await F.swipe(200, 600, 6, 60);
-    assert((await did())[2], 'a swipe down did not roll');
+    assert((await did())[2], 'a swipe down did not slide');
+    // it has to be seen: he goes down, and his legs show beside him and not behind his own helmet
+    const pose = await page.evaluate(async () => {
+      const P = G.player,
+        R = G.zone.run,
+        measure = () => {
+          const at = n => P.char.root.getObjectByName(n).getWorldPosition(new THREE.Vector3()),
+            head = at('head'),
+            foot = at('footl'),
+            sc = v => v.clone().project(P.camera);
+          return { high: head.y - G.zone.way.at(R.d).y, apart: Math.abs(sc(head).x - sc(foot).x) * innerWidth * 0.5 };
+        };
+      R.roll = 0;
+      await G.sim(0.5);
+      const up = measure();
+      R.act('roll');
+      await G.sim(0.3);
+      return { up, down: measure() };
+    });
+    await still(page, 'run-slide');
+    assert(
+      pose.down.high < pose.up.high * 0.75 && pose.down.apart > 25 && pose.up.apart < pose.down.apart / 2,
+      `the slide should be plain to see: ${JSON.stringify(pose)}`,
+    );
 
     page.doing = 'pausing';
     await F.tap('.dpause');
@@ -1059,6 +1093,23 @@ check(
     await F.tap('.dmap');
     await sim(page, 0.4);
     assert(await page.evaluate(() => document.querySelector('.droad.meadow').disabled), 'the meadow should be shut');
+    const world = await page.evaluate(() => {
+      const mid = e => ((e = e.getBoundingClientRect()), { x: e.x + e.width / 2, y: e.y + e.height / 2 }),
+        view = document.querySelector('.dview').getBoundingClientRect(),
+        leo = mid(document.querySelector('.dleo img')),
+        isle = mid(document.querySelector('.droad.sunset .disle'));
+      return {
+        isles: document.querySelectorAll('.droad').length,
+        got: document.querySelectorAll('.dstone.got').length,
+        near: Math.hypot(leo.x - isle.x, leo.y - isle.y),
+        seen: leo.y > view.top && leo.y < view.bottom,
+      };
+    });
+    assert(
+      world.isles === 6 && world.got === 2 && world.near < 90 && world.seen,
+      `the world map should show Leo on the bridge, and two stones of three: ${JSON.stringify(world)}`,
+    );
+    await still(page, 'roads-world');
     await F.tap('.dcard .btn', 'Back');
     assert(await page.evaluate(() => G.zone.run.state === 'ready'), 'looking at the map should not start the run');
 
@@ -1071,6 +1122,11 @@ check(
     if (await page.evaluate(() => !!document.querySelector('.dpick'))) await F.tap('.dpick');
     await sim(page, 0.2);
     await still(page, 'roads-opened');
+    await framed(page);
+    assert(
+      (await page.evaluate(() => document.querySelectorAll('.dstep .got').length)) === 3,
+      'three stones to the meadow',
+    );
     await F.tap('.dcard .btn', 'Go to Morning Meadow');
     await sim(page, 0.5);
     await still(page, 'roads-map');
@@ -1100,7 +1156,7 @@ check(
       await page.evaluate(async () => {
         const b = document.querySelector('.dmap');
         if (!document.querySelector('.dcard')) b.click();
-        else [...document.querySelectorAll('.dcard .btn')].find(x => x.textContent === 'Roads').click();
+        else [...document.querySelectorAll('.dcard .btn')].find(x => x.textContent === 'Map').click();
         await G.sim(0.3);
       });
       await F.tap(`.droad.${id}`);
@@ -1206,6 +1262,7 @@ check(
     const reach = what =>
       page.evaluate(what => {
         for (const e of document.querySelectorAll('.layer:not(.leaving) button')) {
+          if (e.closest('.dview')) continue; // the islands are scrolled to
           const r = e.getBoundingClientRect();
           if (r.left < 0 || r.right > innerWidth || r.top < 20 || r.bottom > innerHeight - 20 || r.height < 44)
             throw new Error(`${what}: "${e.ariaLabel || e.textContent}" is hard to press`);
@@ -1278,11 +1335,14 @@ check(
     assert((await page.evaluate(() => G.zone.toast.actor.growth)) > before, 'he should be bigger');
 
     page.doing = 'opening every road, which only the page offers';
-    await F.tap('.dcard .btn', 'Roads');
+    await F.tap('.dcard .btn', 'Map');
     await sim(page, 0.5);
     await reach('the map');
     await F.tap('.dcard .btn', 'Open them all');
     await sim(page, 0.5);
+    await page.evaluate(() =>
+      document.querySelector('.layer:not(.leaving) .droad.nest').scrollIntoView({ block: 'center' }),
+    );
     await F.tap('.droad.nest');
     await simUntil(page, `G.zone?.way?.id === 'nest' && !G.flow.busy`, { what: 'the nest' });
     assert((await looks()) === 'false,true', 'the hat should go with him');
@@ -1384,9 +1444,10 @@ check(
     assert(s.day.done === 1 && s.ends.sunset === 3 && s.ends.meadow === 3, `kept as ${JSON.stringify(s)}`);
     assert(/100 for today/.test(await words('.dnums')), 'the present should be on the card');
     if (await words('.dpick')) await F.tap('.dpick');
-    await F.tap('.dcard .btn', 'Roads');
+    await F.tap('.dcard .btn', 'Map');
     await sim(page, 0.5);
     assert(/Done/.test(await words('.dextras')), 'the map should say that today is done');
+    await page.evaluate(() => document.querySelector('.droad.sunset').scrollIntoView({ block: 'center' }));
     await F.tap('.droad.sunset');
     await simUntil(page, `G.zone?.way?.id === 'sunset' && !G.zone.run.course.kind && !G.flow.busy`, {
       what: 'the first road again',
@@ -2402,7 +2463,9 @@ check(
     await page.evaluate(() => (document.documentElement.dataset.text = 'large'));
     await fits('the ready screen in large words');
     assert(
-      /Next medal|more times|once more/.test(await page.evaluate(() => document.querySelector('.dopen p').textContent)),
+      /Next medal|more times|once more/.test(
+        await page.evaluate(() => document.querySelector('.dopen p:not(.dwhich)').textContent),
+      ),
       'there should be something to run for',
     );
     await still(page, 'large-ready');
@@ -2411,6 +2474,7 @@ check(
     await page.waitForTimeout(400);
     await fits('the map in large words');
     await still(page, 'large-map');
+    await framed(page);
     page.doing = 'paying before the road was earned';
     await page.evaluate(() => (window.till.next = 'bought'));
     await F.tap('.droad.storm');
