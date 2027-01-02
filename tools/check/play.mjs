@@ -2481,6 +2481,40 @@ check(
     });
     assert(claws.lesson === 'reach' && claws.flies && claws.drawn > 5, JSON.stringify(claws));
     await still(page, 'claws');
+    page.doing = 'her swoop';
+    const swoop = await page.evaluate(async () => {
+      const { helm } = await import('/tools/test/dashbot.mjs'),
+        z = G.zone,
+        M = z.mother.root.position,
+        r = z.run.rows.find(r => r.mark === 'swoop' && r.d > z.run.d),
+        on = async done => {
+          for (let i = 0; i < 900 && !done(); i++) {
+            helm(z.run);
+            await G.sim(1 / 30);
+          }
+        },
+        up = () => M.y - G.player.position.y;
+      await on(() => z.run.d > r.d - 24);
+      Object.assign(z.run, { ram: 0, near: 0, learned: { ...z.run.learned, swoop: true } });
+      await on(() => r.aimed);
+      const from = up(),
+        knocks = z.run.knocks + z.run.saves;
+      let low = 99,
+        down = true;
+      await on(() => {
+        if (z.run.d > r.d && z.run.d < r.d + r.len) {
+          low = Math.min(low, up());
+          down &&= z.run.roll > 0;
+        }
+        return z.run.d > r.d + r.len / 2;
+      });
+      return { from, low, down, hurt: z.run.knocks + z.run.saves - knocks, size: z.mother.size };
+    });
+    assert(
+      swoop.from > 8 && swoop.low < 3 && swoop.down && !swoop.hurt && swoop.size > 0.5,
+      `she should come down over his head from high up: ${JSON.stringify(swoop)}`,
+    );
+    await still(page, 'swoop');
     await runOn(page, `R.state !== 'running'`);
     await simUntil(page, `document.querySelector('.dresult')`, { what: 'the result' });
     await sim(page, 0.5);

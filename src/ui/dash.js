@@ -25,6 +25,7 @@ const LESSONS = {
   blade: ['left right', 'Step away from the blade', 'Step away from the blade'],
   ball: ['left right', 'Snowball! Get out of its way', 'Snowball! Get out of its way'],
   wave: ['up', 'Fire! Jump over it', 'Fire! Jump over it'],
+  swoop: ['down', 'She dives! Swipe down and stay down', 'She dives! Press down and stay down'],
   reach: ['left right', 'Her claws! Change lanes', 'Her claws! Change lanes'],
   strike: ['left right', 'Lightning! Leave the ring', 'Lightning! Leave the ring'],
 };

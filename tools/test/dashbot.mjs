@@ -26,7 +26,9 @@ export function helm(run, { chase = true } = {}) {
             ? next.lane < run.lane
               ? 'left'
               : 'right'
-            : run.lesson,
+            : run.lesson === 'swoop'
+              ? 'roll'
+              : run.lesson,
     );
   if (to !== run.lane) run.act(to < run.lane ? 'left' : 'right');
   const gap = run.course.gaps.find(g => g.a > run.d - 0.1),
@@ -37,4 +39,5 @@ export function helm(run, { chase = true } = {}) {
     ahead = next.d - run.d;
   if (['low', 'wave'].includes(kind) && ahead < v * 0.28 && ahead > 0) run.act('jump');
   if (kind === 'bar' && ahead < v * 0.22 && run.roll < 0.1) run.act('roll');
+  if (kind === 'swoop' && run.learned.swoop && ahead < v * 0.6 && run.roll <= 0) run.act('roll');
 }

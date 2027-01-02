@@ -366,7 +366,16 @@ export class SkyRun extends Zone {
     if (n.what === 'mark') {
       this.#at(n.row.d, (n.row.kinds.findIndex(Boolean) - 1) * LANE, 0.3, _a);
       if (n.row.mark === 'reach') this.mother.reach(n.row);
-      else snd('crystal', _a, { volume: 0.5, pitch: 1.5 });
+      else if (n.row.mark === 'swoop') {
+        this.mother.swoop(n.row);
+        this.hud.say('She dives! Get down!');
+        buzz(40);
+      } else snd('crystal', _a, { volume: 0.5, pitch: 1.5 });
+    }
+    if (n.what === 'under') {
+      snd('toast_cheep', p);
+      this.toast.do('Cheer', 1.1);
+      this.hud.say('Right over your head!');
     }
     if (n.what === 'strike') this.#strike(n.row);
     if (n.what === 'reach') this.#claws(n.row);
@@ -446,7 +455,7 @@ export class SkyRun extends Zone {
     shake(0.16, 0.25);
   }
   #smash(n, how = 'break_wood') {
-    if (!n.row) return;
+    if (!n.row || n.row.mark === 'swoop') return;
     this.#at(n.row.d, (n.lane - 1) * 2.3, 0.7, _a);
     snd(n.row.kinds[n.lane] === 'bar' ? 'break_wood' : 'crumble_fall', _a);
     fx(how, _a, { scale: 1.3 });

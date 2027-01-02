@@ -236,6 +236,8 @@ export const RUSH = 0.9;
 export const WARN = 19;
 /** From the first run but one she reaches down for Toast: over the lane they are in, seen coming for this long in seconds, and all along it for so many units */
 export const REACH = { warn: 1.15, len: 13 };
+/** She dives from behind and skims the road from side to side, low over his head. warn: seconds from her roar to her nose. len: units of the road on which she is over it. rest: seconds until anything else stands there, fewer as runs get harder. */
+export const SWOOP = { warn: 1.25, len: 4, rest: 1.05 };
 /** How high Toast lifts Leo at distance d of a flight */
 export const lift = (f, d) => 3.4 * Math.sin(Math.PI * Math.min(1, Math.max(0, (d - f.a) / (f.b - f.a)))) ** 0.7;
 /** How far right of the middle whatever fills lane i of a row is, with the runner `ahead` units short of it */
@@ -365,6 +367,13 @@ export function layOut(run, road = ROADS[0], more = {}) {
     todo = [],
     big = null,
     reaches = run ? [R.range(0.14, 0.3), R.range(0.4, 0.54), R.range(0.86, 0.9)].slice(run < 3 ? 2 - run : 0) : [];
+  // not where somebody else is behind them. In the first run there is one, to learn it on, and the road with flights has enough in the air with one
+  const S = rng(4001 + road.seed + seed * 53),
+    swoops = road.home
+      ? []
+      : run
+        ? [S.range(0.3, 0.42), S.range(0.74, 0.82)].slice(0, road.flights.length ? 1 : 2)
+        : [0.5];
   const hard = climb(run, more.kind === 'long' ? ROADS[0] : road),
     flip = R() < 0.5;
   while (d < FINISH - 24) {
@@ -379,6 +388,23 @@ export function layOut(run, road = ROADS[0], more = {}) {
       continue;
     }
     const k = d / FINISH;
+    // and she comes down whole, where the road is clear from her roar until she is out of the way
+    if (!todo.length && k > swoops[0]) {
+      const v = pace(d, run, road, more),
+        a = d + (0.35 - 0.2 * hard) * v,
+        b = a + SWOOP.len;
+      if (
+        b < FINISH - 24 &&
+        !shuts.some(g => b > g.a - 9 && a < g.b + 9) &&
+        !MEETINGS.some(m => b > m.a - 9 && a < m.b + 2)
+      ) {
+        swoops.shift();
+        rows.push({ ...row(a, [null, null, null], lane), mark: 'swoop', len: SWOOP.len });
+        d = b + (SWOOP.rest - 0.3 * hard) * v;
+        last = '';
+        continue;
+      }
+    }
     if (!todo.length && run && !big && k > LAST) {
       big = { d, say: BIG[road.id].say };
       todo = BIG[road.id].steps.map(text => ({ text, turned: flip }));
@@ -404,7 +430,7 @@ export function layOut(run, road = ROADS[0], more = {}) {
       lane = r.lane;
       rows.push(r);
       last = '';
-      d += pace(d, run, road, more) * (1.3 - 0.3 * k - 0.16 * hard) * R.range(0.97, 1.05);
+      d += pace(d, run, road, more) * (1.3 - 0.3 * k - 0.2 * hard) * R.range(0.97, 1.05);
       continue;
     }
     const choice =
@@ -458,7 +484,7 @@ export function layOut(run, road = ROADS[0], more = {}) {
       if (hit === 1 && k > 0.3) kinds[2 - lane] = 'wall';
     } else kinds.fill(what);
     rows.push({ ...row(d, kinds, lane), way, mark });
-    d += pace(d, run, road, more) * ((run ? 1.3 : 1.55) - 0.3 * k - 0.16 * hard) * R.range(0.95, 1.15);
+    d += pace(d, run, road, more) * ((run ? 1.3 : 1.55) - 0.3 * k - 0.2 * hard) * R.range(0.95, 1.15);
   }
   // a creature has something to hop over as well, low and never in every lane
   if (run)
@@ -480,6 +506,7 @@ export function layOut(run, road = ROADS[0], more = {}) {
     if (r.rich >= 0) line(r.d, r.rich, r.kinds[r.rich] === 'low' ? 1.25 : 0, r.kinds[r.rich] === 'bar', true);
     // for whoever got out from under her claws, and already on the way past what comes next
     if (r.mark === 'reach') line(r.d + r.len + 5, rows.find(q => q.d > r.d && !q.mark)?.lane ?? 1, 0, false, true);
+    if (r.mark === 'swoop') for (const at of [-5, 3]) line(r.d + at, r.lane, 0, true);
     if (!r.mark && !r.soft)
       line(r.d, r.lane, ['low', 'wave'].includes(r.kinds[r.lane]) ? 1.25 : 0, r.kinds[r.lane] === 'bar');
   }
