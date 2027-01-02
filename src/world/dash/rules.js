@@ -269,7 +269,13 @@ export class Dash {
       this.#tell('mended');
     }
     const { big } = this.course;
-    if (big && !this.big && !this.held && this.d > big.d - 34 && !this.rows.some(r => r.mark === 'swoop' && r.aimed && !r.met)) {
+    if (
+      big &&
+      !this.big &&
+      !this.held &&
+      this.d > big.d - 34 &&
+      !this.rows.some(r => r.mark === 'swoop' && r.aimed && !r.met)
+    ) {
       this.big = true;
       this.#tell('big', { say: big.say });
     }
