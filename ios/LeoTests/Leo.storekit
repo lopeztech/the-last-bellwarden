@@ -1,0 +1,20 @@
+{
+  "identifier" : "1E0D2A6B",
+  "nonRenewingSubscriptions" : [],
+  "products" : [
+    {
+      "displayPrice" : "4.99",
+      "familyShareable" : true,
+      "internalID" : "6A11C0DE",
+      "localizations" : [
+        { "description" : "Opens every road of the Sky Run, for good.", "displayName" : "All roads", "locale" : "en_US" }
+      ],
+      "productID" : "com.lopeztech.leo.roads",
+      "referenceName" : "All roads",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : { "_locale" : "en_US", "_storefront" : "USA", "_storeKitErrors" : [] },
+  "subscriptionGroups" : [],
+  "version" : { "major" : 4, "minor" : 0 }
+}

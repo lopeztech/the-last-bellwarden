@@ -46,6 +46,12 @@ A one-thumb running level for a phone held upright (`src/world/dash.js`): Leo ru
 
 The packer leaves out every prop and animation that the packed code does not name (`tools/art.mjs`), so write those names out in full. The repo keeps whole art kits, and a new prop needs no other step. The playthrough uses the trimmed art too, so a missing prop fails it. The release also leaves out every character but the knight (`CAST` in `tools/build.mjs`), every move the run never makes (`RUN_CLIPS` in `tools/art.mjs`) and the adventure's script. What the run does share with the adventure is listed in `tools/lists/shared.json`, and the packer stops if anything else comes in. The soft shadows that only fast computers draw are a script of their own, so phones never download them. The size is checked too: `npm run check:build` fails if a package grows past its size limit.
 
+### Uploading to itch.io
+
+After every merge to `main` whose checks all passed, `.github/workflows/itch.yml` uploads the very package they played. It needs two things in the repository's settings, under Secrets and variables, Actions: the variable `ITCH_GAME`, which is the account and game as in the page's address (`toastwing/leos-egg`, in lower case), and the secret `BUTLER_API_KEY`, a key from itch.io's settings. Without the variable it does nothing. After the first upload, edit the page on itch.io: set its kind to HTML and mark the file `web` as played in the browser. To upload without a merge, run `itch.io` by hand under Actions.
+
+### Releases and going back
+
 Raise `src/version.js` with every release. Every merge to `main` keeps all the packed games for 90 days under that run's artifacts on GitHub, so an earlier version can be put back without building it:
 
 1. Open the last good commit's run under Actions, Checks, and download `leo-and-the-dragons-egg`.
@@ -53,6 +59,10 @@ Raise `src/version.js` with every release. Every merge to `main` keeps all the p
 3. On `main`, revert the pull request that broke the game and raise `src/version.js`, so that the next release does not bring the fault back.
 
 Progress is kept in the player's browser, not in the package. Before going back, check that the older version can read what the newer one saved.
+
+### The iPhone app
+
+`ios/` is a thin app around `dist-app/`: one web view, Apple's payment (`Shop.swift`), a copy of the progress that iOS backs up (`Progress.swift`) and the buzz. The `iPhone app` check builds it on GitHub's Macs, plays it in a simulator and buys the roads in Apple's test shop, with no Apple account. To open it on a Mac: `npm run build:app`, then `ios/Leo.xcodeproj` in Xcode 26. To ship it somebody must pick a team under Signing, and the product in `docs/store.md` must exist in App Store Connect.
 
 ### The free part
 
