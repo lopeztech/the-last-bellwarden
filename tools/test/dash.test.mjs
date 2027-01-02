@@ -642,7 +642,7 @@ test('no line of the story comes after what it leads up to, and the ending chang
 
 test('her claws mark the lane he is in, can be stepped out from under all along it, and do not reach into fire', () => {
   const go = (lane, moves, ram = 0) => {
-    const rows = [{ d: 50, len: C.REACH.len, kinds: [null, null, null], way: 1, mark: 'reach', lane: 1 }],
+    const rows = [{ d: 50, len: C.STRUCK, kinds: [null, null, null], way: 1, mark: 'reach', lane: 1 }],
       run = new Dash({ ...C.layOut(3), rows, gaps: [], strays: [] }, {}, { ...KNOWS });
     run.go();
     run.lane = lane;
@@ -673,8 +673,9 @@ test('her claws mark the lane he is in, can be stepped out from under all along 
     for (let i = 4; i < 30; i++) {
       const { rows, gaps } = C.layOut(i, road);
       for (const r of rows.filter(r => r.mark === 'reach')) {
-        assert.ok(!rows.some(q => q !== r && q.d > r.d - 4 && q.d < r.d + r.len + 6), `${road.id} ${i}: crowded`);
-        assert.ok(!gaps.some(g => g.b > r.d - 6 && g.a < r.d + r.len + 6));
+        assert.ok(!rows.some(q => q !== r && q.d > r.d - 4 && q.d < r.d + C.REACH.len + 6), `${road.id} ${i}: crowded`);
+        assert.ok(r.mark !== 'reach' || r.len === C.STRUCK, 'an empty lane would hurt him');
+        assert.ok(!gaps.some(g => g.b > r.d - 6 && g.a < r.d + C.REACH.len + 6));
       }
     }
   }
@@ -878,7 +879,7 @@ test('she never leaves him alone for long, on any road or run, and comes once mo
   const run = new Dash(
       {
         ...C.layOut(3),
-        rows: [{ d: 50, len: C.REACH.len, kinds: [null, null, null], way: 1, mark: 'reach', lane: 1 }],
+        rows: [{ d: 50, len: C.STRUCK, kinds: [null, null, null], way: 1, mark: 'reach', lane: 1 }],
         ...{ gaps: [], strays: [], lunges: [] },
       },
       {},

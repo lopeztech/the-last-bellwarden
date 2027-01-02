@@ -454,40 +454,79 @@ body.dashing .coach {
   background: var(--brass);
 }
 
-/* the pages of the ready screen: the map, the album and the wardrobe */
-.dpages {
-  display: flex;
-  justify-content: center;
-  gap: 8px;
-  margin-top: 14px;
-}
-#ui .dpages .fresh {
-  color: var(--brass-hi);
-  background: #6b4a12cc;
-}
-#ui .dpages button {
-  display: flex;
+/* the ready screen: the run in the middle, and the two small ways to everything else */
+.dstart {
+  display: grid;
+  grid-template-columns: 62px 1fr 62px;
   align-items: center;
-  flex-direction: column;
-  justify-content: center;
-  gap: 3px;
-  flex: 1;
-  max-width: 108px;
-  min-height: 66px;
-  border-radius: 14px;
+  margin-top: 12px;
+}
+.dstart b {
+  grid-column: 2;
+  margin: 0;
+}
+#ui .dstart button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
   background: #0b1428b3;
   box-shadow: inset 0 0 0 1.5px var(--brass);
-  font-size: 16px;
   pointer-events: none;
 }
 #ui .dopen.on button {
   pointer-events: auto;
 }
-.dpages span,
-.dpages svg {
+.dstart span,
+.dstart svg {
   display: block;
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
+}
+/* something new is waiting behind it */
+.dstart .fresh::after,
+.dpage.fresh::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--brass-hi);
+  box-shadow: 0 0 0 3px #0b1428;
+}
+/* the backpack */
+#ui .dpage {
+  position: relative;
+  display: grid;
+  grid-template-columns: 78px 1fr;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  margin-top: 12px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: #ffffff12;
+  box-shadow: inset 0 0 0 1px #e9b44c66;
+  text-align: left;
+}
+#ui .dpage.on {
+  box-shadow: inset 0 0 0 2.5px var(--brass-hi);
+}
+.dpage :is(canvas, img) {
+  width: 78px;
+  height: 78px;
+}
+.dpage b {
+  display: block;
+  font: 700 23px/1.15 var(--display);
+}
+.dpage small {
+  font-size: 16px;
+  line-height: 1.25;
 }
 /* after a run: first what to choose, then how it went, and one large button that leads on */
 .choosing > :not(h2, .dstars, .dtale, .dfoot),
@@ -546,42 +585,42 @@ body.dashing .coach {
   text-decoration: underline;
   text-underline-offset: 5px;
 }
-.walking .dunder {
-  display: none;
-}
 .dopen .dwhich {
   margin: 0;
   color: var(--brass-hi);
 }
 
-/* the world map */
-.dworld {
-  display: flex;
-  flex-direction: column;
-  height: calc(100dvh - 24px - var(--st) - var(--sb));
+/* the world map fills the screen, as the game itself does */
+.dcard.dworld {
+  position: relative;
+  width: min(100vw, 560px);
+  max-height: none;
+  height: 100dvh;
+  padding: 0;
   overflow: hidden;
-  padding: 18px 12px 16px;
-}
-.dcard.dworld h2 {
-  flex: none;
-  margin-bottom: 14px;
-  font-size: 30px;
+  background: #2a62b8;
+  animation: none;
 }
 .dview {
-  position: relative;
-  flex: 1;
-  min-height: 0;
+  position: absolute;
+  inset: 0;
   overflow: hidden auto;
-  border-radius: 14px;
-  background: #2f4a8c;
-  box-shadow: 0 0 0 1.5px var(--brass);
   scrollbar-width: none;
+  overscroll-behavior: none;
 }
 .dland {
   position: relative;
-  aspect-ratio: 360 / 1080;
-  max-width: 400px;
-  margin: 0 auto;
+  /* the last island can be scrolled out from under what lies over the map */
+  margin-bottom: calc(40px + var(--sb));
+}
+.dworld:has(.dextras) .dland {
+  margin-bottom: calc(110px + var(--sb));
+}
+.dworld:has(.dunder .btn) .dland {
+  margin-bottom: calc(170px + var(--sb));
+}
+.dview:has(.dland) {
+  background: linear-gradient(#2a62b8 50%, #9a78c8 50%);
 }
 .dsky {
   position: absolute;
@@ -589,73 +628,79 @@ body.dashing .coach {
   width: 100%;
   height: 100%;
 }
+.dgold path {
+  fill: #ffd76a;
+  stroke: #6b3c08;
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+}
+/* an island that is still shut: asleep, in the blue of the night */
+.dshade {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  filter: grayscale(0.75) brightness(0.42);
+}
 #ui .droad {
   position: absolute;
-  display: grid;
-  justify-items: center;
-  width: 48%;
+  display: block;
+  width: 47%;
+  aspect-ratio: 1 / 1.08;
   padding: 0;
-  transform: translate(-50%, -46%);
+  transform: translate(-50%, -50%);
   background: none;
   text-align: center;
+}
+.disle {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+}
+.disle svg {
+  width: 30px;
+  height: 30px;
+  padding: 11px;
+  border-radius: 50%;
+  background: #0d1b2ecc;
+  box-shadow: 0 0 0 2px #c8d4ec88;
+}
+.dplate {
+  position: absolute;
+  left: 50%;
+  top: 76%;
+  display: grid;
+  justify-items: center;
+  width: max-content;
+  padding: 6px 13px 7px;
+  transform: translateX(-50%);
+  border-radius: 13px;
+  background: #0c192be0;
+  box-shadow: 0 0 0 1.5px var(--brass);
   line-height: 1.15;
-  text-shadow:
-    0 1px 2px #0a142b,
-    0 0 7px #0a142b;
 }
-.disle,
-.disle svg {
-  display: block;
-  width: 100%;
-}
-.disle svg {
-  margin-bottom: -12%;
-  filter: drop-shadow(0 7px 6px #0006);
-}
-.shut .disle {
-  filter: grayscale(0.75) brightness(0.62);
+.shut .dplate {
+  box-shadow: 0 0 0 1.5px #c8d4ec55;
+  color: #d5deee;
 }
 .droad b {
-  position: relative;
-  font: 700 21px/1.05 var(--display);
+  font: 700 20px/1.1 var(--display);
+  white-space: nowrap;
 }
 .droad small {
-  position: relative;
-  margin-top: 2px;
   font-size: 15px;
   font-weight: 700;
 }
-.here small {
+.here .dplate {
+  box-shadow: 0 0 0 2.5px var(--brass-hi);
+}
+:is(.here, .fresh) small {
   color: var(--brass-hi);
 }
-.droad .dpips {
-  position: relative;
-  margin-top: 5px;
+#ui .droad.on .dplate {
+  box-shadow: 0 0 0 3px #fff;
 }
-.dnum {
-  position: absolute;
-  left: 2%;
-  top: 0;
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  background: #0d1b2e;
-  box-shadow: 0 0 0 2px var(--brass-hi);
-  font: 700 17px/1 var(--display);
-}
-.shut .dnum {
-  box-shadow: 0 0 0 2px var(--mute);
-}
-.dnum svg {
-  width: 16px;
-  height: 16px;
-}
-#ui .droad.on .disle svg {
-  filter: drop-shadow(0 0 7px var(--brass-hi));
-}
-#ui .droad.fresh .disle {
+#ui .droad.fresh .dplate {
   animation: dtap 1s ease-in-out infinite alternate;
 }
 .dleo {
@@ -666,63 +711,113 @@ body.dashing .coach {
     left 1.6s ease-in-out 0.5s,
     top 1.6s ease-in-out 0.5s;
 }
-.dleo img {
+.dleo canvas {
   display: block;
-  width: 50px;
-  height: 50px;
-  margin: -92px 0 0 -25px;
-  border-radius: 50%;
-  background: #2b4f86;
-  box-shadow:
-    0 0 0 3px var(--brass-hi),
-    0 5px 9px #0008;
-  animation: dbob 0.9s ease-in-out infinite alternate;
+  width: 92px;
+  height: 92px;
+  margin: -62px 0 0 -46px;
+  filter: drop-shadow(0 3px 3px #0009);
+}
+.walking .dleo canvas {
+  animation: dbob 0.2s ease-in-out 13 alternate;
 }
 @keyframes dbob {
   to {
-    transform: translateY(-6px);
+    transform: translateY(-9px);
   }
 }
+.dover {
+  position: absolute;
+  inset: 0 0 auto;
+  display: grid;
+  grid-template-columns: 50px 1fr 50px;
+  align-items: center;
+  padding: calc(10px + var(--st)) 14px 22px;
+  background: linear-gradient(#0b1b3cf2 62%, #0b1b3c00);
+  pointer-events: none;
+}
+.dcard.dworld h2 {
+  grid-column: 2;
+  font-size: 28px;
+  white-space: nowrap;
+  text-align: center;
+  text-shadow: 0 2px 5px #0a142b;
+}
+#ui .dback {
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 50px;
+  padding: 0;
+  border-radius: 50%;
+  background: #0c192be0;
+  box-shadow: inset 0 0 0 1.5px var(--brass);
+  pointer-events: auto;
+}
+.dback svg {
+  display: block;
+  width: 26px;
+  height: 26px;
+}
 .dunder {
-  margin-top: 12px;
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  justify-items: center;
+  padding: 0 12px calc(12px + max(var(--sb), 12px));
+  pointer-events: none;
 }
-.dunder .dextras {
-  margin: 0 0 10px;
+.dunder > * {
+  pointer-events: auto;
 }
-.dunder .cbs {
-  flex-wrap: nowrap;
+#ui .dcard .dunder .btn.quiet {
+  min-height: 50px;
+  border-radius: 12px;
+  clip-path: none;
+  background: #0c192bf0 !important;
+  color: #e6ecf8;
 }
-.dunder .btn {
-  padding-inline: 14px;
-  font-size: 17px !important;
+.walking .dunder {
+  display: none;
 }
-
 .dextras {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 10px;
-  margin: 12px 0 14px;
+  gap: 8px;
+  width: 100%;
+  margin-top: 8px;
 }
 #ui .dextra {
-  min-height: 66px;
-  padding: 8px 10px;
-  border-radius: 12px;
-  background: linear-gradient(100deg, #7a5212, #b9812a);
-  box-shadow: inset 0 0 0 1px #ffe2a088;
-  text-shadow: 0 1px 3px #000a;
+  display: grid;
+  grid-template-columns: 50px 1fr;
+  align-items: center;
+  gap: 9px;
+  min-height: 68px;
+  padding: 7px 8px;
+  border-radius: 14px;
+  background: #0c192be6;
+  box-shadow: inset 0 0 0 1.5px var(--brass);
+  text-align: left;
 }
 #ui .dextra.on {
   box-shadow: inset 0 0 0 3px var(--brass-hi);
 }
+.dpic {
+  display: block;
+  width: 50px;
+  height: 50px;
+  border-radius: 10px;
+  object-fit: cover;
+}
 .dextra b {
   display: block;
-  font: 700 20px/1.15 var(--display);
+  font: 700 18px/1.1 var(--display);
 }
 .dextra small {
-  font-size: 15px;
-  line-height: 1.2;
+  display: block;
+  font-size: 14px;
+  line-height: 1.15;
 }
-
 /* the album, and the wardrobe's shelves */
 .dcells,
 .dshelf {
@@ -895,14 +990,6 @@ body:has(.dlow) .dopen {
   }
 }
 @media (max-height: 500px) and (orientation: landscape) {
-  .dworld .dunder {
-    display: flex;
-    gap: 10px;
-  }
-  .dworld .dextras {
-    flex: 1;
-    margin: 0;
-  }
   .dcard {
     width: min(620px, 80vw);
     padding: 14px 22px;
@@ -1089,32 +1176,22 @@ body:has(.dlow) .dopen {
   width: min(420px, 80vw);
   max-height: calc((100dvh - 24px - var(--st) - var(--sb)) / 1.14);
 }
+/* the map keeps to the screen, and only its words grow */
+[data-text='large'] .dcard.dworld {
+  zoom: 1;
+  width: min(100vw, 560px);
+  max-height: none;
+}
+[data-text='large'] .dplate {
+  zoom: 1.1;
+}
+[data-text='large'] .dextra :is(b, small) {
+  zoom: 1.08;
+}
 [data-text='large'] :is(.dsay, .dteach, .dcount, .dfar, .dopen h2, .dopen p, .dopen b) {
   zoom: 1.16;
 }
 
-/* Today's Road, offered where a run begins */
-#ui .dtoday {
-  margin-top: 12px;
-  padding: 9px 14px;
-  border-radius: 14px;
-  background: linear-gradient(100deg, #7a5212e6, #b9812ae6);
-  box-shadow: inset 0 0 0 1.5px #ffe2a0;
-  pointer-events: none;
-}
-#ui .dtoday b {
-  display: block;
-  margin: 0;
-  font: 700 21px/1.15 var(--display);
-  animation: none;
-}
-.dtoday small {
-  font-size: 15px;
-}
-.dopen .dwith {
-  font-size: 17px;
-  color: var(--cyan);
-}
 /* errands */
 .derrand {
   display: flex;

@@ -7,9 +7,9 @@ import { buildMeadow, MEADOW_SHAPES } from './meadow.js';
 import { buildPass, PASS_SHAPES } from './pass.js';
 
 export const PLACES = {
-  sunset: { preset: 'title', build: buildBridge },
-  meadow: { preset: 'skystair', step: 'grass', music: 'field', build: buildMeadow, shapes: MEADOW_SHAPES },
-  vault: { preset: 'vault', build: buildVault, shapes: VAULT_SHAPES },
+  sunset: { preset: 'title', music: 'bridge', build: buildBridge },
+  meadow: { preset: 'skystair', step: 'grass', music: 'meadow', build: buildMeadow, shapes: MEADOW_SHAPES },
+  vault: { preset: 'vault', music: 'vault', build: buildVault, shapes: VAULT_SHAPES },
   storm: { preset: 'nightstorm', music: 'battle', build: buildStorm, shapes: STORM_SHAPES, paints: STORM_PAINTS },
   nest: {
     preset: 'firesea',
